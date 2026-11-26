@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A root service can read its own settings** (`HmgApi.settings()`, `saveSettings()`): the
+  daemon sees such a service as root, so the client names its mod (`HMGAPI_MOD`).
 - **Bluetooth Low Energy scanner and GATT central** (`"ble": {"central": true}` in
   `mod.json`, `hmgapi.client.Ble` in `hmgapi-client.jar`): scan for BLE peripherals,
   connect (up to four at once, shared across mods), negotiate ATT MTU and read, write or
