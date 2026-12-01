@@ -144,9 +144,13 @@ public final class HomeWifiFlightLog {
                 String prevPower = f.length > 4 ? sanitizeToken(f[4]) : "unknown";
                 String prevEvent = f.length > 5 ? sanitizeInline(f[5]) : "unknown";
 
-                String cutKind = !prevBootTag.equals(curBootTag)
-                        ? "COLD_BOOT_CUT"
-                        : "PROC_RESTART_SAME_BOOT";
+                boolean sameBoot = prevBootTag.equals(curBootTag);
+                boolean tcuWakeEnd = !sameBoot
+                        && ("off".equalsIgnoreCase(prevPower) || "delay_mode".equalsIgnoreCase(prevPower));
+                String eventType = tcuWakeEnd ? "PRIOR_TCU_WAKE_END" : "UNEXPECTED_POWER_CUT";
+                String cutKind = tcuWakeEnd
+                        ? "TCU_WAKE_OFF"
+                        : (!sameBoot ? "COLD_BOOT_CUT" : "PROC_RESTART_SAME_BOOT");
                 long wallDeltaSec = (wallEpochSec > 1000000000L && prevWallSec > 1000000000L && wallEpochSec >= prevWallSec)
                         ? (wallEpochSec - prevWallSec)
                         : -1L;
@@ -157,7 +161,7 @@ public final class HomeWifiFlightLog {
                         + " prevPower=" + prevPower
                         + (wallDeltaSec >= 0 ? (" wallGapSec=" + wallDeltaSec) : "")
                         + " last=" + prevEvent;
-                recordEvent(wallEpochSec, elapsedMs, curBootTag, "UNEXPECTED_POWER_CUT", detail, scrubPublic(detail), true);
+                recordEvent(wallEpochSec, elapsedMs, curBootTag, eventType, detail, scrubPublic(detail), true);
             } catch (Exception ignored) {
             } finally {
                 activeMarker.delete();

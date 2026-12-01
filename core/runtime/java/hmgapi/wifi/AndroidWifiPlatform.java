@@ -467,10 +467,14 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             }
             // On Gen5W, BCM.onIgnitionChanged(1) arrives ~1.0s before IMicomPowerService transitions
             // power from "adm" (2) to "on" (0). Promoting power="on" immediately on ign==1 prevents
-            // misclassifying the car as still parked away-from-home and restores Mode 2 SoftAP right away.
-            if (!"on".equalsIgnoreCase(power) && !"logic_on".equalsIgnoreCase(power)
-                    && (liveMicomIgn == 1 || "adm".equalsIgnoreCase(power) || "delay_mode".equalsIgnoreCase(power))
-                    && isDirectMicomIgnitionOn()) {
+            // misclassifying the car as still parked away-from-home and restores Mode 2 SoftAP right away,
+            // while keeping locked/closed delay_mode (parked Remote Climate) in parked standby.
+            if ((liveMicomIgn == 1
+                    || "adm".equalsIgnoreCase(power)
+                    || "delay_mode".equalsIgnoreCase(power)
+                    || "system_ready".equalsIgnoreCase(power))
+                    && WifiPlatform.shouldPromoteIgnitionToPowerOn(
+                            power, isDirectMicomIgnitionOn(), liveMicomDoorsLocked, doorsClosed)) {
                 power = "on";
                 parked = false;
             }
@@ -484,7 +488,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         } catch (Exception e) {
             VehicleSnapshot prev = lastGoodVehicle;
             String directPower = readDirectMicomPowerNameFallback();
-            if (!"on".equalsIgnoreCase(directPower) && isDirectMicomIgnitionOn()) {
+            int fallbackDoorsClosed = liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : (prev != null ? prev.doorsClosed : -1);
+            int fallbackDoorsLocked = liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : (prev != null ? prev.doorsLocked : -1);
+            if (WifiPlatform.shouldPromoteIgnitionToPowerOn(
+                    directPower, isDirectMicomIgnitionOn(), fallbackDoorsLocked, fallbackDoorsClosed)) {
                 directPower = "on";
             }
             if (!directPower.isEmpty()) {

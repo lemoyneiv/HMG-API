@@ -56,6 +56,7 @@ public final class HomeWifiControllerTest {
         testSilentDelayModeBackgroundWakeFastRelease();
         testDoorWakeSquashedProjectionSoftApRestoredOnIgOn();
         testDriverEntryGraceProjectionPreStartAndBootSoftApSelfHeal();
+        testRemoteClimateIgnitionGuardAndTcuWakeClassification();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1339,6 +1340,49 @@ public final class HomeWifiControllerTest {
             check("Cold power=on boot triggers fastStartProjectionStack",
                     Integer.valueOf(1), Integer.valueOf(onPlat.fastStartCalls));
             check("Cold power=on fast-start reason is power_on", "power_on", onPlat.lastFastStartReason);
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testRemoteClimateIgnitionGuardAndTcuWakeClassification() throws Exception {
+        // 1. Ignition promotion guard: ADM always promotes on ign=1, locked/closed delay_mode stays parked
+        checkTrue("ADM promotes ign=1 to power=on even with doors locked",
+                WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 1, 1));
+        checkTrue("Locked+closed delay_mode (Remote Climate) does NOT promote ign=1 to power=on",
+                !WifiPlatform.shouldPromoteIgnitionToPowerOn("delay_mode", true, 1, 1));
+        checkTrue("Cold-boot delay_mode with unknown lock state does NOT prematurely promote ign=1",
+                !WifiPlatform.shouldPromoteIgnitionToPowerOn("delay_mode", true, -1, -1));
+        checkTrue("Unlocked delay_mode promotes ign=1 to power=on immediately on driver approach",
+                WifiPlatform.shouldPromoteIgnitionToPowerOn("delay_mode", true, 0, 1));
+        checkTrue("Open-door delay_mode promotes ign=1 to power=on immediately",
+                WifiPlatform.shouldPromoteIgnitionToPowerOn("delay_mode", true, 1, 0));
+        checkTrue("preparing_off and off never promote ign=1 to power=on",
+                !WifiPlatform.shouldPromoteIgnitionToPowerOn("preparing_off", true, 0, 0)
+                        && !WifiPlatform.shouldPromoteIgnitionToPowerOn("off", true, 0, 0));
+
+        // 2. Clean overnight TCU wake classification vs same-boot restart
+        File root = Files.createTempDirectory("hmg-wifi-tcu-wake").toFile();
+        try {
+            HomeWifiFlightLog fl = new HomeWifiFlightLog(new File(root, "wifi"));
+            fl.recordDaemonStart("boot-tcu-1", 1700000000L, 5000L, 0L);
+            fl.markSessionActive("boot-tcu-1", 1700000180L, 185000L, "searching", "delay_mode", "pwr=delay_mode");
+
+            // Next cold boot after MICOM shut down unattended TCU wake without PREPARE_OFF
+            fl.recordDaemonStart("boot-drive-2", 1700028800L, 4200L, 0L);
+            String pubAfterTcu = fl.readPublicTail(65536);
+            checkTrue("Cross-boot delay_mode marker logged as PRIOR_TCU_WAKE_END (TCU_WAKE_OFF)",
+                    pubAfterTcu.contains("PRIOR_TCU_WAKE_END")
+                            && pubAfterTcu.contains("outcome=TCU_WAKE_OFF")
+                            && !pubAfterTcu.contains("UNEXPECTED_POWER_CUT"));
+
+            // Same-boot daemon crash/restart during delay_mode MUST still log UNEXPECTED_POWER_CUT
+            fl.markSessionActive("boot-drive-2", 1700028900L, 104200L, "searching", "delay_mode", "pwr=delay_mode");
+            fl.recordDaemonStart("boot-drive-2", 1700028905L, 109200L, 0L);
+            String pubAfterSameBoot = fl.readPublicTail(65536);
+            checkTrue("Same-boot process restart in delay_mode still logs UNEXPECTED_POWER_CUT",
+                    pubAfterSameBoot.contains("UNEXPECTED_POWER_CUT")
+                            && pubAfterSameBoot.contains("outcome=PROC_RESTART_SAME_BOOT"));
         } finally {
             deleteRec(root);
         }
