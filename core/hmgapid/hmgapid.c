@@ -1226,12 +1226,18 @@ static void svc_start(struct svc *v, long now)
         if (lf >= 0) { x_dup2(lf, 1); x_dup2(lf, 2); }
         x_chdir(data);
         if (x_geteuid() == 0) {   /* off-car tests run unprivileged: no switch */
-            /* A mod's service runs with MOD_GID or HOME_GID as its effective group (svc_gid): the
-             * firewall (net.sh) tells mods' traffic from the car's own by it, as root and system are
-             * shared. Its own group stays a supplementary one. */
-            if (uid != 0 && ng < 19) gids[ng++] = (u32)uid;
+            /* A mod's service runs with MOD_GID or HOME_GID as its real and effective group (svc_gid):
+             * the firewall (net.sh) tells mods' traffic from the car's own by it, while rgid == egid
+             * avoids AT_SECURE=1 on child execve()s (which makes Android 4.4's linker strip
+             * LD_LIBRARY_PATH and leaves Dalvik's java.library.path empty). Its own group stays
+             * a supplementary one. */
+            if (egid != uid && ng < 19) {
+                int has_own = 0, gi;
+                for (gi = 0; gi < ng; gi++) if (gids[gi] == (u32)uid) { has_own = 1; break; }
+                if (!has_own) gids[ng++] = (u32)uid;
+            }
             if (uid != 0 || egid != uid) {
-                if (x_setgroups(ng, gids) < 0 || x_setresgid(uid, egid, uid) < 0 || x_setresuid(uid, uid, uid) < 0) x_exit(126);
+                if (x_setgroups(ng, gids) < 0 || x_setresgid(egid, egid, egid) < 0 || x_setresuid(uid, uid, uid) < 0) x_exit(126);
             }
         }
         x_execve(argv[0], argv, envp);

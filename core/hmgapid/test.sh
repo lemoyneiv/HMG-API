@@ -396,16 +396,17 @@ wait $bw1 $bw2 2>/dev/null || true
 mkdir -p "$T/busy/root/state"
 printf '#!/bin/sh\nexit 0\n' > "$T/busy/root/state/wifi.sh"
 chmod +x "$T/busy/root/state/wifi.sh"
-python3 - "hmgapi-wifi-busy-$$" <<'PY' &
-import socket, sys, time
+python3 - "hmgapi-wifi-busy-$$" "$T/busy/wifi-listening" <<'PY' &
+import pathlib, socket, sys, time
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind("\0" + sys.argv[1])
 s.listen(4)
+pathlib.Path(sys.argv[2]).write_text("ok")
 time.sleep(5)
 s.close()
 PY
 WP=$!
-sleep 0.3
+waitfor '[ -f "$T/busy/wifi-listening" ]' || true
 t0=$(date +%s)
 set +e; wout=$("$T/busy/hmgapid" wifi status 2>&1); wrc=$?; set -e
 dt=$(( $(date +%s) - t0 ))
