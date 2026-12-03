@@ -125,6 +125,7 @@ final class BleGatt {
         volatile int waitingAttReqOpcode = -1;
         volatile byte[] waitingAttResponse = null;
         volatile CountDownLatch waitingAttLatch = null;
+        final CountDownLatch disconnectCompleteLatch = new CountDownLatch(1);
 
         final AtomicInteger inFlightAclFragments = new AtomicInteger(0);
         final List<GattServiceDef> services = new ArrayList<GattServiceDef>();

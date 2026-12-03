@@ -106,6 +106,44 @@ public final class BtcmFastConnectTest {
                         true, false, false, true, "waiting",
                         12, 13, 2, true, true, false, false, false, true));
 
+        // 7. Post-enable stack-reset recovery (e.g. Morning Drive 131559: BTCM_REQ_INIT_BY_STACKRESET
+        //    clears BTCMConnecting at +1.8s, leaving BTCMService idle with 0 connected phones at +3.3s)
+        check("BtcmFastConnect: waits before +3.2s post-enable settle window",
+                BtcmFastConnect.Action.WAIT,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, true, true, true, false, false, false, 1800L));
+        check("BtcmFastConnect: waits while BTCMStateMachine is actively paging a phone (btcmIsBusy)",
+                BtcmFastConnect.Action.WAIT,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, true, true, true, true, false, false, 3500L));
+        check("BtcmFastConnect: dispatches recovery at +3.3s when STACKRESET cleared BTCMConnecting",
+                BtcmFastConnect.Action.DISPATCH,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, true, true, true, false, false, false, 3300L));
+        check("BtcmFastConnect: never dispatches recovery when a BT phone is already connected",
+                BtcmFastConnect.Action.DONE_ALREADY_ACTIVE,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, true, true, true, false, true, false, 3500L));
+        check("BtcmFastConnect: never dispatches recovery when no phones are bonded",
+                BtcmFastConnect.Action.DONE_ALREADY_ACTIVE,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, false, true, true, false, false, false, 3500L));
+        check("BtcmFastConnect: never re-pages after normal 8.5s no-phone page timeout",
+                BtcmFastConnect.Action.DONE_ALREADY_ACTIVE,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, true, "waiting",
+                        12, 13, 2, true, true, true, false, false, false, 8600L));
+        check("BtcmFastConnect: suppresses post-enable recovery on unapproved silent wake",
+                BtcmFastConnect.Action.WAIT,
+                BtcmFastConnect.evaluatePostEnableRecovery(
+                        true, false, false, false, "waiting",
+                        12, 13, 2, true, true, true, false, false, false, 3500L));
+
         if (fails > 0) {
             System.err.println("FAIL  " + fails + " of " + checks + " BtcmFastConnect checks failed");
             System.exit(1);

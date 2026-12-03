@@ -57,6 +57,7 @@ public final class BleTest {
         testDiscoveryFailureCleansUpZombieLink();
         testPriorLeHostSupportRestoredOnIdle();
         testKitKatSocketOutputStreamNeverClosedByBleSession();
+        testCloseThenImmediateReconnectWaitsForDisconnectionComplete();
         System.exit(fail);
     }
 
@@ -918,6 +919,59 @@ public final class BleTest {
                 Boolean.FALSE, Boolean.valueOf(rawOutClosed.get()));
     }
 
+    // -------------------------------------------------------------------------
+    // 13. Rapid close-then-reconnect waits for HCI Disconnection Complete (no 0x0B)
+    // -------------------------------------------------------------------------
+    private static void testCloseThenImmediateReconnectWaitsForDisconnectionComplete() throws Exception {
+        final FakeController ctl = new FakeController();
+        ctl.disconnectCompleteDelayMs = 120L;
+        final BleCentral central = new BleCentral(ctl);
+
+        StreamPair sp1 = new StreamPair(32768);
+        startServerWorker(central, sp1, "brake-indicator-gen5w");
+        final CountDownLatch ready1 = new CountDownLatch(1);
+        Ble ble1 = Ble.attach(sp1.clientIn, sp1.clientOut, sp1.clientClose, new Ble.SimpleListener() {
+            @Override
+            public void onGattReady(String mac, int mtu) {
+                ready1.countDown();
+            }
+        });
+        ble1.connectDevice("AA:BB:CC:11:22:33", 0, "fff0");
+        checkTrue("disc-race: session #1 connected and ready", ready1.await(4, TimeUnit.SECONDS));
+
+        // Close session #1 (triggers HCI_Disconnect with 120 ms radio teardown delay) and
+        // immediately open session #2 to the same MAC 5 ms later.
+        ble1.close();
+        Thread.sleep(5);
+
+        StreamPair sp2 = new StreamPair(32768);
+        startServerWorker(central, sp2, "brake-indicator-gen5w");
+        final CountDownLatch ready2 = new CountDownLatch(1);
+        final AtomicReference<String> err2 = new AtomicReference<String>(null);
+        Ble ble2 = Ble.attach(sp2.clientIn, sp2.clientOut, sp2.clientClose, new Ble.SimpleListener() {
+            @Override
+            public void onGattReady(String mac, int mtu) {
+                ready2.countDown();
+            }
+
+            @Override
+            public void onError(String mac, String error) {
+                err2.set(error);
+            }
+        });
+        ble2.connectDevice("AA:BB:CC:11:22:33", 0, "fff0");
+        checkTrue("disc-race: immediate reconnect waits for Disconnection Complete and reaches READY",
+                ready2.await(4, TimeUnit.SECONDS));
+        check("disc-race: zero CONNECT_ALREADY_EXISTS (0x0B) error emitted", null, err2.get());
+        check("disc-race: controller never rejected HCI_LE_Create_Connection with 0x0B",
+                Integer.valueOf(0), Integer.valueOf(ctl.rejected0BCount.get()));
+
+        ble2.close();
+        for (int i = 0; i < 60 && ctl.listening.get(); i++) Thread.sleep(25);
+        sp1.closeAll();
+        sp2.closeAll();
+    }
+
     private static void waitUntilScanState(FakeController ctl, boolean want) throws InterruptedException {
         for (int i = 0; i < 40 && ctl.scanCurrentlyEnabled.get() != want; i++) {
             Thread.sleep(25);
@@ -1092,6 +1146,9 @@ public final class BleTest {
         final AtomicBoolean rejectNextCreateConnWith0C = new AtomicBoolean(false);
         final AtomicBoolean failDiscoveryReads = new AtomicBoolean(false);
         final AtomicInteger initCount = new AtomicInteger(0);
+        final AtomicInteger rejected0BCount = new AtomicInteger(0);
+        final Set<Integer> liveControllerHandles = Collections.synchronizedSet(new HashSet<Integer>());
+        volatile long disconnectCompleteDelayMs = 0L;
 
         void setLeHostSupport(int leSupported, int simultaneous) {
             this.leSupportedHost = leSupported & 0xFF;
@@ -1142,6 +1199,7 @@ public final class BleTest {
             ready.set(false);
             listening.set(false);
             trackedHandles.clear();
+            liveControllerHandles.clear();
             shutdownCount.incrementAndGet();
         }
 
@@ -1352,15 +1410,21 @@ public final class BleTest {
                     emitCommandStatus(opcode, 0x0C);
                     return;
                 }
-                emitCommandStatus(opcode, 0x00);
                 int addrType = params[5] & 0xFF;
                 byte[] peerLe = Arrays.copyOfRange(params, 6, 12);
                 int handle = (peerLe[5] == (byte) 0xAA || peerLe[5] == (byte) 0x66) ? 0x0041 : 0x0042;
+                if (liveControllerHandles.contains(Integer.valueOf(handle))) {
+                    rejected0BCount.incrementAndGet();
+                    emitCommandStatus(opcode, 0x0B);
+                    return;
+                }
+                emitCommandStatus(opcode, 0x00);
                 int connStatus = 0x00;
                 if (veepeakRequiresRandomAddr && peerLe[5] == (byte) 0x66 && addrType == 0) {
                     connStatus = 0x02;
                 } else {
                     lastConnectedAddrType.set(addrType);
+                    liveControllerHandles.add(Integer.valueOf(handle));
                 }
                 byte[] connEvt = new byte[21];
                 connEvt[0] = 0x3E;
@@ -1392,14 +1456,35 @@ public final class BleTest {
                 return;
             }
             if (opcode == BleCentral.HCI_DISCONNECT && params.length >= 3) {
-                int h = (params[0] & 0xFF) | ((params[1] & 0xFF) << 8);
+                final int h = (params[0] & 0xFF) | ((params[1] & 0xFF) << 8);
+                final byte reason = params[2];
                 emitCommandStatus(opcode, 0x00);
-                emitEvent(new byte[] {
-                    0x05, 0x04, 0x00,
-                    (byte) (h & 0xFF), (byte) ((h >> 8) & 0xFF),
-                    params[2]
-                });
-                if (h == 0x0041) disconnectHandle41Latch.countDown();
+                final long delay = disconnectCompleteDelayMs;
+                if (delay > 0L) {
+                    Thread t = new Thread("fake-hci-disc") {
+                        @Override
+                        public void run() {
+                            try { Thread.sleep(delay); } catch (InterruptedException ignored) {}
+                            liveControllerHandles.remove(Integer.valueOf(h));
+                            emitEvent(new byte[] {
+                                0x05, 0x04, 0x00,
+                                (byte) (h & 0xFF), (byte) ((h >> 8) & 0xFF),
+                                reason
+                            });
+                            if (h == 0x0041) disconnectHandle41Latch.countDown();
+                        }
+                    };
+                    t.setDaemon(true);
+                    t.start();
+                } else {
+                    liveControllerHandles.remove(Integer.valueOf(h));
+                    emitEvent(new byte[] {
+                        0x05, 0x04, 0x00,
+                        (byte) (h & 0xFF), (byte) ((h >> 8) & 0xFF),
+                        reason
+                    });
+                    if (h == 0x0041) disconnectHandle41Latch.countDown();
+                }
                 return;
             }
             emitCommandComplete(opcode, new byte[] { 0x00 });
