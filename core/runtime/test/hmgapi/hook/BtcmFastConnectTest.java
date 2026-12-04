@@ -144,6 +144,21 @@ public final class BtcmFastConnectTest {
                         true, false, false, false, "waiting",
                         12, 13, 2, true, true, true, false, false, false, 3500L));
 
+        // 8. Parked-wake pre-gate skips BluetoothAdapter.getState() Binder calls when mService is null
+        check("BtcmFastConnect: probes BluetoothAdapter on approved non-standby boot",
+                Boolean.FALSE,
+                Boolean.valueOf(BtcmFastConnect.shouldSkipBluetoothProbe(false, true, "waiting")));
+        check("BtcmFastConnect: skips BluetoothAdapter probe while BtStandby marker active",
+                Boolean.TRUE,
+                Boolean.valueOf(BtcmFastConnect.shouldSkipBluetoothProbe(true, true, "waiting")));
+        check("BtcmFastConnect: skips BluetoothAdapter probe on unapproved parked TCU wake",
+                Boolean.TRUE,
+                Boolean.valueOf(BtcmFastConnect.shouldSkipBluetoothProbe(false, false, "waiting")));
+        check("BtcmFastConnect: skips BluetoothAdapter probe while Home Wi-Fi is up/searching",
+                Boolean.TRUE,
+                Boolean.valueOf(BtcmFastConnect.shouldSkipBluetoothProbe(false, true, "up")
+                        && BtcmFastConnect.shouldSkipBluetoothProbe(false, true, "searching")));
+
         if (fails > 0) {
             System.err.println("FAIL  " + fails + " of " + checks + " BtcmFastConnect checks failed");
             System.exit(1);

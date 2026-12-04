@@ -208,6 +208,36 @@ public final class BtcmFastConnect {
         return !b.isEmpty() && b.equals(m);
     }
 
+    public static boolean shouldSkipBluetoothProbe(
+            boolean btStandbySuppressed,
+            boolean powerOrGraceApproved,
+            String homeWifiPublicState) {
+        if (btStandbySuppressed || !powerOrGraceApproved) {
+            return true;
+        }
+        String hw = homeWifiPublicState == null ? "" : homeWifiPublicState.trim();
+        return "up".equals(hw) || "searching".equals(hw);
+    }
+
+    private static boolean isCurrentlyPreGateSuppressed(boolean[] outStandby) {
+        String curBoot = readSmallAscii(BOOT_ID_FILE);
+        boolean btStandby = BtStandby.shouldSuppressEnable(
+                1002,
+                curBoot,
+                readSmallAscii(BtStandby.OPENLINK_BT_MARKER),
+                readSmallAscii(BtStandby.BOUNCE_BT_MARKER));
+        if (outStandby != null && outStandby.length > 0) {
+            outStandby[0] = btStandby;
+        }
+        if (btStandby) {
+            return true;
+        }
+        boolean approved = matchesBootMarker(curBoot, readSmallAscii(PROJ_FASTSTART_MARKER))
+                || isDirectMicomPowerOn();
+        String hwState = parseHomeWifiState(readSmallAscii(PUBLIC_WIFI_JSON));
+        return shouldSkipBluetoothProbe(false, approved, hwState);
+    }
+
     static void init(LoadedApp app) {
         btApp = app;
         if (app != null && app.context != null) {
@@ -228,10 +258,12 @@ public final class BtcmFastConnect {
         }
         installHooksOnceLocked(app.classLoader);
         ensureReceiverLocked(ctx);
-        if (!firedThisBoot.get()) {
+        boolean[] standby = new boolean[1];
+        boolean skipProbe = isCurrentlyPreGateSuppressed(standby);
+        if (!firedThisBoot.get() && !standby[0]) {
             scheduleColdBootPollLocked(250L);
         }
-        if (readBluetoothAdapterState() == BT_STATE_ON && btEnabledAtElapsedMs == 0L) {
+        if (!skipProbe && readBluetoothAdapterState() == BT_STATE_ON && btEnabledAtElapsedMs == 0L) {
             btEnabledAtElapsedMs = Math.max(1L, SystemClock.elapsedRealtime());
             scheduleRecoveryLocked(POST_ENABLE_RECOVERY_MIN_MS + 100L);
         }
@@ -348,6 +380,7 @@ public final class BtcmFastConnect {
         btEnabledAtElapsedMs = 0L;
         recoveryFiredForCycle.set(false);
         if (mainHandler != null) {
+            mainHandler.removeCallbacks(pollRunnable);
             mainHandler.removeCallbacks(recoveryRunnable);
         }
     }
@@ -397,16 +430,35 @@ public final class BtcmFastConnect {
             return;
         }
 
-        Object svc = btcmInstance;
         String curBoot = readSmallAscii(BOOT_ID_FILE);
         boolean btStandby = BtStandby.shouldSuppressEnable(
                 1002,
                 curBoot,
                 readSmallAscii(BtStandby.OPENLINK_BT_MARKER),
                 readSmallAscii(BtStandby.BOUNCE_BT_MARKER));
+        if (btStandby) {
+            stopColdBootPollingLocked();
+            return;
+        }
         boolean approved = matchesBootMarker(curBoot, readSmallAscii(PROJ_FASTSTART_MARKER))
                 || isDirectMicomPowerOn();
         String hwState = parseHomeWifiState(readSmallAscii(PUBLIC_WIFI_JSON));
+        if (shouldSkipBluetoothProbe(false, approved, hwState)) {
+            synchronized (BtcmFastConnect.class) {
+                if (firedThisBoot.get() || !wirelessEnabled) {
+                    stopColdBootPollingLocked();
+                    return;
+                }
+                if (++pollCount < MAX_POLLS && mainHandler != null) {
+                    mainHandler.postDelayed(pollRunnable, POLL_INTERVAL_MS);
+                } else {
+                    stopColdBootPollingLocked();
+                }
+            }
+            return;
+        }
+
+        Object svc = btcmInstance;
         int btState = readBluetoothAdapterState();
         int[] ap = readSoftApStateAndMode();
 
@@ -492,9 +544,23 @@ public final class BtcmFastConnect {
                 curBoot,
                 readSmallAscii(BtStandby.OPENLINK_BT_MARKER),
                 readSmallAscii(BtStandby.BOUNCE_BT_MARKER));
+        if (btStandby) {
+            synchronized (BtcmFastConnect.class) {
+                if (mainHandler != null) {
+                    mainHandler.removeCallbacks(recoveryRunnable);
+                }
+            }
+            return;
+        }
         boolean approved = matchesBootMarker(curBoot, readSmallAscii(PROJ_FASTSTART_MARKER))
                 || isDirectMicomPowerOn();
         String hwState = parseHomeWifiState(readSmallAscii(PUBLIC_WIFI_JSON));
+        if (shouldSkipBluetoothProbe(false, approved, hwState)) {
+            if (elapsedSinceBtOn + RECOVERY_POLL_INTERVAL_MS <= POST_ENABLE_RECOVERY_MAX_MS) {
+                scheduleRecoveryLocked(RECOVERY_POLL_INTERVAL_MS);
+            }
+            return;
+        }
         int btState = readBluetoothAdapterState();
         int[] ap = readSoftApStateAndMode();
         boolean bonded = hasBondedDevices();

@@ -115,5 +115,34 @@ if [ -n "$AJ" ]; then
         core/runtime/java/hmgapi/hook/BtcmFastConnect.java \
         core/runtime/test/hmgapi/hook/BtcmFastConnectTest.java
     java -cp "$AJ:$CP:$T/sms:$T/btcm-cls" hmgapi.hook.BtcmFastConnectTest || fail=1
+
+    mkdir -p "$T/proj-cls" "$T/proj-stubs/hmgapi/hook" "$T/proj-stubs/android/location"
+    cat > "$T/proj-stubs/android/location/Location.java" <<'J'
+package android.location;
+public class Location {
+    private boolean hasSpd, hasBrg;
+    private float spd, brg;
+    public Location(String p) {}
+    public Location(Location o) { if (o != null) { hasSpd = o.hasSpd; spd = o.spd; hasBrg = o.hasBrg; brg = o.brg; } }
+    public boolean hasSpeed() { return hasSpd; }
+    public float getSpeed() { return spd; }
+    public void setSpeed(float s) { spd = s; hasSpd = true; }
+    public boolean hasBearing() { return hasBrg; }
+    public float getBearing() { return brg; }
+    public void setBearing(float b) { brg = b; hasBrg = true; }
+}
+J
+    printf 'package hmgapi.hook;\npublic class Points { public static void hook(ClassLoader cl, String id, MethodHook h) {} public static Object get(ClassLoader cl, String id, Object o) { return Integer.valueOf(3); } public static Class<?> cls(ClassLoader cl, String id) { return Object.class; } }\n' > "$T/proj-stubs/hmgapi/hook/Points.java"
+    printf 'package hmgapi.hook;\npublic class Mods { static String read(java.io.File f) { return "{}"; } }\n' > "$T/proj-stubs/hmgapi/hook/Mods.java"
+    printf 'package hmgapi.hook;\npublic class Live { static final java.io.File STATE = new java.io.File("/nonexistent"); }\n' > "$T/proj-stubs/hmgapi/hook/Live.java"
+    javac --release 8 -Xlint:-options -nowarn -cp "$AJ:$CP:$T/sms:$T/btcm-cls" -d "$T/proj-cls" \
+        "$T/bt/hmgapi/hook/HmgApi.java" \
+        "$T/proj-stubs/android/location/Location.java" \
+        "$T/proj-stubs/hmgapi/hook/Points.java" \
+        "$T/proj-stubs/hmgapi/hook/Mods.java" \
+        "$T/proj-stubs/hmgapi/hook/Live.java" \
+        core/runtime/java/hmgapi/hook/ProjectionHooks.java \
+        core/runtime/test/hmgapi/hook/ProjectionHooksLocationTest.java
+    java -cp "$T/proj-cls:$AJ:$CP:$T/sms:$T/btcm-cls" hmgapi.hook.ProjectionHooksLocationTest || fail=1
 fi
 exit $fail
