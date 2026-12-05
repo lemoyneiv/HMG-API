@@ -141,17 +141,19 @@ public final class BleAuth {
         return null;
     }
 
+    /**
+     * The mod whose running service leads the caller's session, or null. Only the session id
+     * is matched, as hmgapid's own mod_of_pid does: a service is its own session leader, so
+     * it's covered, while a caller's bare pid that happens to equal an exited service's (pid
+     * reuse before services.txt is rewritten) is not.
+     */
     static String modOfService(int pid, EnvReader env) {
         if (pid <= 0 || env == null) return null;
         Map<Integer, String> byPid = parseServices(env.readServices());
         if (byPid.isEmpty()) return null;
-        String direct = byPid.get(Integer.valueOf(pid));
-        if (direct != null) return direct;
         int sid = sessionLeader(env.readProcStat(pid));
-        if (sid > 0 && sid != pid) {
-            return byPid.get(Integer.valueOf(sid));
-        }
-        return null;
+        if (sid <= 0) return null;
+        return byPid.get(Integer.valueOf(sid));
     }
 
     static Map<Integer, String> parseServices(String raw) {

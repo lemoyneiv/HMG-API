@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor;
 
 import hmgapi.ble.BleAuth;
 import hmgapi.ble.BleCentral;
+import hmgapi.ble.BleClients;
 import hmgapi.ble.BleTransport;
 
 import java.io.Closeable;
@@ -64,7 +65,7 @@ final class BleHooks {
             if (central == null) {
                 central = new BleCentral(new NativeTransport());
             }
-            central.retainEnabledMods(next.enabledBleMods);
+            central.retainEnabledModsAsync(next.enabledBleMods);
             ensureServerStartedLocked(ctx, central);
         } else {
             stopServerLocked(ctx);
@@ -149,51 +150,100 @@ final class BleHooks {
             HmgApi.i("ble: stopped @" + BleCentral.SOCKET + " (no enabled BLE mods)");
         }
         if (central != null) {
-            central.retainEnabledMods(Collections.<String>emptySet());
+            central.retainEnabledModsAsync(Collections.<String>emptySet());
         }
     }
 
+    /** Connections being served, capped: each one holds a thread in this process. */
+    private static final BleClients clients = new BleClients();
+    /** How long a client has to send its first line. */
+    private static final int FIRST_LINE_MS = 5000;
+    private static final int SHUT_RDWR = 2;   // <sys/socket.h>, the same on every Linux
+
+    /**
+     * Runs on the accept thread: the caller is authorized from its peer credentials before any
+     * thread is started for it. A caller that isn't an enabled BLE mod (or root), or one past
+     * its share of connections, is closed at once; the rest get a thread and must send their
+     * first line within FIRST_LINE_MS.
+     */
     private static void dispatchClient(final BleCentral c, final LocalSocket s) {
         final Closeable wakeCloser = wakeOnlyClose(s);
         final Closeable finalCloser = singleClose(s);
-        Thread worker = new Thread("hmgapi-ble-client") {
-            @Override
-            public void run() {
-                try {
-                    Credentials cred = s.getPeerCredentials();
-                    int uid = cred.getUid();
-                    int pid = cred.getPid();
-                    String[] pkgs = null;
-                    Context ctx = btContext;
-                    if (ctx != null && uid >= 10000) {
-                        PackageManager pm = ctx.getPackageManager();
-                        if (pm != null) pkgs = pm.getPackagesForUid(uid);
-                    }
-                    String owner = BleAuth.authorize(uid, pid, pkgs, authState, BleAuth.SYSTEM_ENV);
-                    c.serve(s.getInputStream(), s.getOutputStream(), wakeCloser, owner);
-                } catch (Throwable t) {
-                    HmgApi.e("ble client", t);
-                } finally {
-                    try { finalCloser.close(); } catch (IOException ignored) {}
-                }
+        final String owner;
+        try {
+            Credentials cred = s.getPeerCredentials();
+            int uid = cred.getUid();
+            int pid = cred.getPid();
+            String[] pkgs = null;
+            Context ctx = btContext;
+            if (ctx != null && uid >= 10000) {
+                PackageManager pm = ctx.getPackageManager();
+                if (pm != null) pkgs = pm.getPackagesForUid(uid);
             }
-        };
-        worker.setDaemon(true);
-        worker.start();
+            owner = BleAuth.authorize(uid, pid, pkgs, authState, BleAuth.SYSTEM_ENV);
+        } catch (Throwable t) {
+            HmgApi.e("ble client", t);
+            try { finalCloser.close(); } catch (IOException ignored) {}
+            return;
+        }
+        if (owner == null || !clients.acquire(owner)) {
+            if (owner != null) HmgApi.i("ble: " + owner + " has too many connections open, closing one");
+            try { finalCloser.close(); } catch (IOException ignored) {}
+            return;
+        }
+        boolean started = false;
+        try {
+            try { s.setSoTimeout(FIRST_LINE_MS); } catch (IOException ignored) {}
+            Thread worker = new Thread("hmgapi-ble-client") {
+                @Override
+                public void run() {
+                    try {
+                        c.serve(s.getInputStream(), s.getOutputStream(), wakeCloser, owner, new Runnable() {
+                            @Override
+                            public void run() {
+                                try { s.setSoTimeout(0); } catch (IOException ignored) {}
+                            }
+                        });
+                    } catch (Throwable t) {
+                        HmgApi.e("ble client", t);
+                    } finally {
+                        try { finalCloser.close(); } catch (IOException ignored) {}
+                        clients.release(owner);
+                    }
+                }
+            };
+            worker.setDaemon(true);
+            worker.start();
+            started = true;
+        } finally {
+            if (!started) {
+                try { finalCloser.close(); } catch (IOException ignored) {}
+                clients.release(owner);
+            }
+        }
     }
 
     /**
      * Cross-thread wakeup handle passed into {@link BleCentral#serve}: calls only
-     * {@code shutdownInput()}/{@code shutdownOutput()} so a blocked {@code read()} in
-     * {@code hmgapi-ble-client} returns EOF cleanly without nulling {@code LocalSocketImpl.fd}
-     * mid-JNI ({@code jniGetFDFromFileDescriptor} SIGSEGV on Android 4.4 KitKat).
+     * {@code shutdown(SHUT_RDWR)} so a blocked {@code read()} in {@code hmgapi-ble-client}
+     * AND any blocked {@code write()} in {@code hmgapi-ble-out-N} wake immediately without
+     * nulling {@code LocalSocketImpl.fd} mid-JNI ({@code jniGetFDFromFileDescriptor} SIGSEGV
+     * on Android 4.4 KitKat). {@code finalCloser} then closes the fd on the reader's finally.
      */
     private static Closeable wakeOnlyClose(final LocalSocket s) {
+        java.io.FileDescriptor captured = null;
+        try { captured = s.getFileDescriptor(); } catch (Throwable ignored) {}
+        final java.io.FileDescriptor acceptedFd = captured;
         final AtomicBoolean done = new AtomicBoolean(false);
         return new Closeable() {
             @Override
             public void close() {
                 if (!done.compareAndSet(false, true)) return;
+                try {
+                    if (acceptedFd != null && acceptedFd.valid() && libcore.io.Libcore.os != null) {
+                        libcore.io.Libcore.os.shutdown(acceptedFd, SHUT_RDWR);
+                    }
+                } catch (Throwable ignored) {}
                 try { s.shutdownOutput(); } catch (Throwable ignored) {}
                 try { s.shutdownInput(); } catch (Throwable ignored) {}
             }
@@ -201,7 +251,8 @@ final class BleHooks {
     }
 
     /**
-     * Closes an accepted LocalSocket's fd at most once after the reader thread has exited.
+     * Closes an accepted LocalSocket's fd at most once after the reader thread has exited
+     * (or immediately on the accept thread when rejected before starting a worker).
      * On KitKat (API 19), {@code LocalServerSocket.accept()} leaves the accepted fd unowned,
      * so {@code LocalSocket.close()} alone leaks the fd without sending EOF (#164).
      */
@@ -218,10 +269,11 @@ final class BleHooks {
                 if (fd == null) {
                     try { fd = s.getFileDescriptor(); } catch (Throwable ignored) {}
                 }
-                try { s.shutdownOutput(); } catch (Throwable ignored) {}
-                try { s.shutdownInput(); } catch (Throwable ignored) {}
                 try {
                     if (fd != null && fd.valid() && libcore.io.Libcore.os != null) {
+                        try {
+                            libcore.io.Libcore.os.shutdown(fd, SHUT_RDWR);
+                        } catch (Throwable ignored) {}
                         libcore.io.Libcore.os.close(fd);
                     }
                 } catch (Throwable t) {

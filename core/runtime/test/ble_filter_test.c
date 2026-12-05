@@ -11,6 +11,7 @@
  *   - hook health check on HCI callback replacement + clean pointer restore on n_bleShutdown.
  */
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -324,6 +325,29 @@ int main(void)
         n_bleShutdown(0, 0);
         check_int("native: n_bleShutdown clears hook_installed", 0, n_bleStat(0, 0, 0));
         check_true("native: n_bleShutdown restores original PROT_READ BPlus pointer", p_cbacks == bplus_ro);
+
+        /* Bluedroid's receive thread loaded our table before the swap and calls us after
+           shutdown cleared g_orig_*: a Classic Command Complete must still reach Bluedroid */
+        {
+            u1 cc[] = { 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x00 };
+            hc_bt_hdr_t *b = mk_pkt(MSG_HC_TO_STACK_HCI_EVT, cc, (int)sizeof cc);
+            g_forwarded = g_dealloc_freed = g_gki_freed = 0;
+            call_ind(b);
+            check_int("native: in-flight 0x0E after shutdown still forwarded", 1, g_forwarded);
+            check_int("native: ... and not freed twice", 0, g_dealloc_freed + g_gki_freed);
+            free(b);
+        }
+
+        /* a full LE handle table is counted (n_bleStat 7), never silently ignored */
+        {
+            int h;
+            clear_le_handles();
+            for (h = 0x41; h < 0x41 + MAX_TRACKED_LE_HANDLES; h++) track_le_handle((u2)h);
+            check_int("native: no full-table misses while slots remain", 0, n_bleStat(0, 0, 7));
+            track_le_handle(0x0E00);
+            check_int("native: a link past the table is counted", 1, n_bleStat(0, 0, 7));
+            clear_le_handles();
+        }
     }
 
     /* 9. AOSP 4.4 7-word callback table + GKI_freebuf fallback + unknown layout rejection */

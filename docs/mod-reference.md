@@ -437,7 +437,13 @@ ble.startScan();
 - **Who may connect:** your mod's own apps (`"apps"`, matched by UID) and
   `"services"` (matched by `hmgapid` session ID), while the mod is enabled. Turning
   the mod off closes its BLE sessions (`closeReason() == "MOD_DISABLED"`) and
-  disconnects its peripherals at once without touching other mods.
+  disconnects its peripherals at once without touching other mods. Anyone else's
+  connection is closed straight away (so `Ble.available()` is false for them).
+- **Limits:** each connection runs in the Bluetooth process, so a mod gets at most 3 at
+  once (8 across all mods): its session plus a short `available()` or status check. The
+  first line must come within 5 s. A session runs at most 4 commands at once with 16
+  waiting; past that a command is answered `ERR BUSY`, so wait for results before
+  sending more.
 
 ## Files and settings that several mods share
 

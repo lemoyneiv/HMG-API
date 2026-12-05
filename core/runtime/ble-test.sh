@@ -45,4 +45,6 @@ javac --release 8 -Xlint:-options -nowarn -d "$T/classes" \
     core/runtime/java/hmgapi/ble/*.java \
     core/client/java/hmgapi/client/Ble.java \
     core/runtime/test/hmgapi/ble/BleTest.java
-java -cp "$T/classes" hmgapi.ble.BleTest
+# the native filter's LE handle slots (core/loader/ble.c), for BleTest's check that links stay below them
+SLOTS=$(sed -n 's/^#define MAX_TRACKED_LE_HANDLES *\([0-9][0-9]*\).*/\1/p' core/loader/ble.c)
+java -Dble.native_slots="$SLOTS" -cp "$T/classes" hmgapi.ble.BleTest

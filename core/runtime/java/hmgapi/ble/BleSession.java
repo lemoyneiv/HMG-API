@@ -8,7 +8,13 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Per-client streaming session on {@code @hmgapi-ble} with a bounded, non-blocking
@@ -50,12 +56,44 @@ final class BleSession {
     volatile int preferredMaxServerMtu = BleGatt.ATT_MAX_SUPPORTED_MTU;
     final Set<String> ownedMacs = Collections.synchronizedSet(new HashSet<String>());
 
+    /**
+     * A session's GATT and connect work runs here, not on a thread per command: at most
+     * TASK_THREADS at once (one per link it may hold) and TASK_QUEUE waiting. Past that a
+     * command is refused (ERR BUSY), so a mod looping READ/WRITE can't fill the Bluetooth
+     * process with threads.
+     */
+    static final int TASK_THREADS = 4, TASK_QUEUE = 16;
+    private final AtomicInteger taskSeq = new AtomicInteger();
+    private final ThreadPoolExecutor tasks;
+
     BleSession(int id, String owner, Closeable closeable, BufferedWriter writer, OverflowHandler overflowHandler) {
         this.id = id;
         this.owner = owner;
         this.closeable = closeable;
         this.writer = writer;
         this.overflowHandler = overflowHandler;
+        final int sid = id;
+        tasks = new ThreadPoolExecutor(TASK_THREADS, TASK_THREADS, 5, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<Runnable>(TASK_QUEUE), new ThreadFactory() {
+                    @Override
+                    public Thread newThread(Runnable r) {
+                        Thread t = new Thread(r, "hmgapi-ble-task-" + sid + "-" + taskSeq.incrementAndGet());
+                        t.setDaemon(true);
+                        return t;
+                    }
+                });
+        tasks.allowCoreThreadTimeOut(true);
+    }
+
+    /** Runs a command's work on this session's bounded pool; false when it's full or closed. */
+    boolean runTask(Runnable r) {
+        if (closed.get()) return false;
+        try {
+            tasks.execute(r);
+            return true;
+        } catch (RejectedExecutionException e) {
+            return false;
+        }
     }
 
     void startWriter() {
@@ -216,6 +254,7 @@ final class BleSession {
             queueLock.notifyAll();
         }
         if (first) {
+            tasks.shutdown();   // work already running finishes and sees the session closed
             closeTransportOnly();
         }
     }

@@ -54,6 +54,11 @@ void *dlsym(void *h, const char *name);
 const char *dlerror(void);
 int pthread_create(pthread_t *t, const void *attr, void *(*fn)(void *), void *arg);
 int pthread_detach(pthread_t t);
+/* Bionic 4.4's pthread_mutex_t (32-bit): one int, 0 = a normal unlocked mutex */
+typedef struct { volatile int value; } pthread_mutex_t;
+#define PTHREAD_MUTEX_INITIALIZER { 0 }
+int pthread_mutex_lock(pthread_mutex_t *m);
+int pthread_mutex_unlock(pthread_mutex_t *m);
 
 #define BLE_TAG "HMG-API"
 #define BLE_LOGI(...) __android_log_print(4, BLE_TAG, __VA_ARGS__)
@@ -131,6 +136,14 @@ static void                  ***g_pp_bt_hc_cbacks = 0;
 static void                   **g_orig_cbacks_ptr = 0;
 static void                    *g_my_cbacks[MAX_CBACKS_WORDS];
 static int                      g_data_ind_idx    = -1;
+/*
+ * The last original data_ind/dealloc we hooked, never cleared. Bluedroid's HCI receive
+ * thread can be inside my_data_ind (it loaded our table before n_bleShutdown swapped the
+ * original back) when shutdown clears g_orig_*: it then falls back to these, so every frame
+ * is still forwarded or freed. They are code addresses in a library that stays loaded.
+ */
+static data_ind_cb              g_last_data_ind   = 0;
+static dealloc_cb               g_last_dealloc    = 0;
 #ifndef BLE_HOST_TEST
 static gki_getbuf_fn            g_GKI_getbuf      = 0;
 static gki_send_msg_fn          g_GKI_send_msg    = 0;
@@ -140,7 +153,12 @@ static const bt_hc_interface_t *g_bt_hc_if        = 0;
 static volatile int g_rx_write_fd   = -1;
 static volatile int g_ble_listening = 0;
 static volatile u2  g_le_handles[MAX_TRACKED_LE_HANDLES];
-static volatile int g_rx_pipe_lock  = 0;
+/*
+ * Guards g_rx_write_fd. Taken on Bluedroid's HCI receive thread for one non-blocking write(),
+ * and by the Java side when it opens or closes the pipe. A mutex, not a spinlock: if the
+ * holder is preempted, the receive thread sleeps instead of spinning against it.
+ */
+static pthread_mutex_t g_rx_pipe_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static volatile int   g_pkt_rx_count     = 0;
 static volatile int   g_pkt_tx_count     = 0;
@@ -159,6 +177,8 @@ static int is_tracked_le_handle(u2 h)
     return 0;
 }
 
+static volatile int g_le_track_full = 0;   /* links we had no slot for (n_bleStat 7) */
+
 static void track_le_handle(u2 h)
 {
     int i;
@@ -172,6 +192,10 @@ static void track_le_handle(u2 h)
             return;
         }
     }
+    /* Can't happen while BleCentral caps links below MAX_TRACKED_LE_HANDLES (BleTest checks
+       that); if it ever did, this link's ACL would go to stock Bluedroid instead of us. */
+    g_le_track_full++;
+    BLE_LOGE("ble: no slot to track LE handle 0x%03x", (unsigned)h);
 }
 
 static void untrack_le_handle(u2 h)
@@ -200,14 +224,12 @@ static int count_le_handles(void)
 
 static void lock_rx_pipe(void)
 {
-    while (__sync_lock_test_and_set(&g_rx_pipe_lock, 1)) {
-        /* spin briefly: critical section is one non-blocking write() syscall */
-    }
+    pthread_mutex_lock(&g_rx_pipe_lock);
 }
 
 static void unlock_rx_pipe(void)
 {
-    __sync_lock_release(&g_rx_pipe_lock);
+    pthread_mutex_unlock(&g_rx_pipe_lock);
 }
 
 static int read_exact(int fd, u1 *buf, int len)
@@ -232,7 +254,8 @@ static void emit_rx_packet(u1 pkt_type, const u1 *payload, int len)
     u1 frame[1040];
     int fd, pkt_len, total_len;
     long r;
-    if (len <= 0 || len > 1024) return;
+    if (len <= 0) return;
+    if (len > 1024) { g_pkt_drop_count++; return; }
     pkt_len = 1 + len;
     total_len = 2 + pkt_len;
     frame[0] = (u1)((pkt_len >> 8) & 0xFF);
@@ -259,7 +282,11 @@ static void free_rx_buf(dealloc_cb orig_dealloc, void *p_transac, char *p_buf)
 static int forward_orig_data_ind(data_ind_cb orig_ind, void *p_transac, char *p_buf, int buf_len)
 {
     int rc;
-    if (!orig_ind) return 0;
+    if (!orig_ind) {
+        /* never hooked: nothing to forward to, but the buffer must not leak */
+        free_rx_buf(g_last_dealloc, p_transac, p_buf);
+        return 0;
+    }
     if (!p_transac) return orig_ind(p_transac, p_buf, buf_len);
     g_active_transac = p_transac;
     __sync_synchronize();
@@ -274,6 +301,10 @@ static int my_data_ind(void *p_transac, char *p_buf, int buf_len)
     data_ind_cb orig_ind = g_orig_data_ind;
     dealloc_cb orig_dealloc = g_orig_dealloc;
     hc_bt_hdr_t *hdr;
+
+    /* n_bleShutdown may have cleared g_orig_* after Bluedroid called us: see g_last_data_ind */
+    if (!orig_ind) orig_ind = g_last_data_ind;
+    if (!orig_dealloc) orig_dealloc = g_last_dealloc;
     u2 evt_mask;
     u1 *raw;
     int len;
@@ -438,6 +469,9 @@ static int install_cbacks_hook(void ***pp_cbacks)
         g_orig_dealloc = (dealloc_cb)cur[dealloc_idx];
         g_orig_data_ind = (data_ind_cb)cur[data_ind_idx];
         g_data_ind_idx = data_ind_idx;
+        g_last_dealloc = g_orig_dealloc;
+        g_last_data_ind = g_orig_data_ind;
+        __sync_synchronize();
     }
 
     for (i = 0; i < n_words; i++) {
@@ -728,6 +762,7 @@ int n_bleStat(void *env, void *cls, int which)
     case 4: return g_pkt_drop_count;
     case 5: return g_ble_listening;
     case 6: return count_le_handles();
+    case 7: return g_le_track_full;
     default: return -1;
     }
 }

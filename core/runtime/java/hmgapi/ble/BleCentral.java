@@ -64,7 +64,8 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
     public static final int HCI_LE_CONN_UPDATE        = 0x2013;
     public static final int HCI_LE_LTK_REQ_NEG_REPLY  = 0x201B;
 
-    private static final int MAX_CONCURRENT_CONNECTIONS = 4;
+    /** Below core/loader/ble.c's MAX_TRACKED_LE_HANDLES (8), or a link's ACL would go to Bluedroid (BleTest checks). */
+    static final int MAX_CONCURRENT_CONNECTIONS = 4;
     private static final long ADV_MERGE_TTL_MS = 2500L;
 
     private final BleTransport transport;
@@ -86,7 +87,6 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
 
     private volatile boolean leStackInitialized = false;
     private volatile byte[] savedLeHostSupport = null;
-
     private volatile int waitingCmdOpcode = -1;
     private volatile byte[] waitingCmdResult = null;
     private volatile CountDownLatch waitingCmdLatch = null;
@@ -125,6 +125,28 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
 
     private void warn(String msg) {
         transport.log(5, "ble: " + msg);
+    }
+
+    /**
+     * {@link #retainEnabledMods} on the BLE idle executor, so the caller (Live.sync, under its
+     * lock) doesn't wait on the sessions' drain and HCI/ATT teardown, which can take seconds.
+     * New connections from a mod that was turned off are refused at once by BleAuth's state;
+     * the executor is single-threaded, so successive calls apply in order.
+     */
+    public void retainEnabledModsAsync(Set<String> enabledBleMods) {
+        final Set<String> allowed = enabledBleMods == null
+                ? Collections.<String>emptySet()
+                : Collections.unmodifiableSet(new java.util.HashSet<String>(enabledBleMods));
+        try {
+            idleExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    retainEnabledMods(allowed);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            retainEnabledMods(allowed);
+        }
     }
 
     /**
@@ -283,11 +305,21 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
      * {@code null} when the caller is not authorized (only {@code PING} is answered then).
      */
     public void serve(InputStream rawIn, OutputStream rawOut, Closeable closeable, String owner) throws IOException {
+        serve(rawIn, rawOut, closeable, owner, null);
+    }
+
+    /**
+     * As above; {@code firstLineRead} runs once the first line is in, so the caller can lift
+     * the socket's first-line timeout before a stream session waits on its commands.
+     */
+    public void serve(InputStream rawIn, OutputStream rawOut, Closeable closeable, String owner,
+                      Runnable firstLineRead) throws IOException {
         BufferedReader reader = new BufferedReader(new InputStreamReader(rawIn, "UTF-8"), 1024);
         BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(rawOut, "UTF-8"), 1024);
 
         String first = reader.readLine();
         if (first == null) return;
+        if (firstLineRead != null) firstLineRead.run();
         String trimmed = first.trim();
         String upper = trimmed.toUpperCase(Locale.US);
 
@@ -643,14 +675,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             }
             final int finalAddrType = addrType;
             final String finalSvcFilter = svcFilter;
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     performConnectAndDiscover(session, mac, finalAddrType, finalSvcFilter);
                 }
-            }, "hmgapi-ble-conn-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(mac, "ERR BUSY");
+            }
             return true;
         }
         if ("DISCONNECT_ALL".equals(cmd)) {
@@ -690,14 +722,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
 
         if ("REQUEST_MTU".equals(cmd)) {
             final int reqMtu = parts.length >= 2 ? BleGatt.parseIntSafe(parts[1], 185) : 185;
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performMtuExchange(session, link, reqMtu);
                 }
-            }, "hmgapi-ble-mtu-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
         if ("PROTECT_CHAR".equals(cmd)) {
@@ -719,14 +751,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             final String uuidToken = parts[1];
             final boolean enable = "ENABLE_NOTIFY".equals(cmd);
             final boolean indicate = parts.length >= 3 && "INDICATE".equalsIgnoreCase(parts[2]);
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performSetNotify(session, link, uuidToken, enable, indicate);
                 }
-            }, "hmgapi-ble-ntf-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
         if ("READ_CHAR".equals(cmd)) {
@@ -735,14 +767,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
                 return true;
             }
             final String uuidToken = parts[1];
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performReadChar(session, link, uuidToken);
                 }
-            }, "hmgapi-ble-rd-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
         if ("READ_BLOB".equals(cmd)) {
@@ -752,14 +784,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             }
             final String uuidToken = parts[1];
             final int offset = BleGatt.parseIntSafe(parts[2], 0);
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performReadBlob(session, link, uuidToken, offset);
                 }
-            }, "hmgapi-ble-rblob-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
         if ("READ_LONG_CHAR".equals(cmd)) {
@@ -768,14 +800,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
                 return true;
             }
             final String uuidToken = parts[1];
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performReadLongChar(session, link, uuidToken);
                 }
-            }, "hmgapi-ble-rlong-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
         if ("WRITE_CHAR".equals(cmd) || "WRITE_CHAR_NR".equals(cmd)) {
@@ -790,14 +822,14 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
                 return true;
             }
             final boolean withRsp = "WRITE_CHAR".equals(cmd);
-            Thread worker = new Thread(new Runnable() {
+            if (!session.runTask(new Runnable() {
                 @Override
                 public void run() {
                     gatt.performWriteChar(session, link, uuidToken, payload, withRsp);
                 }
-            }, "hmgapi-ble-wr-" + session.id);
-            worker.setDaemon(true);
-            worker.start();
+            })) {
+                session.sendDeviceEvent(link.mac, "ERR BUSY");
+            }
             return true;
         }
 

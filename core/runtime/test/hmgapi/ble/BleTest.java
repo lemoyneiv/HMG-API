@@ -44,7 +44,60 @@ public final class BleTest {
         check(name, Boolean.TRUE, Boolean.valueOf(cond));
     }
 
+    /** A session's commands run on a bounded pool: past it they're refused, never a new thread each. */
+    private static void sessionTasks() throws Exception {
+        BleSession s = new BleSession(99, "t", null, new java.io.BufferedWriter(new java.io.StringWriter()), null);
+        final CountDownLatch hold = new CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable work = new Runnable() {
+            @Override
+            public void run() {
+                try { hold.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+                ran.incrementAndGet();
+            }
+        };
+        int accepted = 0;
+        for (int i = 0; i < BleSession.TASK_THREADS + BleSession.TASK_QUEUE; i++) {
+            if (s.runTask(work)) accepted++;
+        }
+        check("session tasks: pool + queue accepted", BleSession.TASK_THREADS + BleSession.TASK_QUEUE, accepted);
+        check("session tasks: one more is refused (ERR BUSY), not a new thread", false, s.runTask(work));
+        hold.countDown();
+        for (int i = 0; i < 200 && ran.get() < accepted; i++) Thread.sleep(10);
+        check("session tasks: every accepted command ran", accepted, ran.get());
+        check("session tasks: room again once they finish", true, s.runTask(work));
+        s.closeImmediate();
+        check("session tasks: refused once the session is closed", false, s.runTask(work));
+    }
+
+    /** @hmgapi-ble connections are capped in total and per owner; each holds a thread. */
+    private static void clientCaps() {
+        BleClients c = new BleClients();
+        int a = 0;
+        for (int i = 0; i < 10; i++) if (c.acquire("modA")) a++;
+        check("clients: one owner gets its share", BleClients.MAX_PER_OWNER, a);
+        int b = 0;
+        for (String o : new String[] { "modB", "modB", "modB", "modC", "modC", "modC", "modD" }) if (c.acquire(o)) b++;
+        check("clients: the total cap holds across owners", BleClients.MAX_TOTAL, c.total());
+        check("clients: ... so later owners are refused", BleClients.MAX_TOTAL - BleClients.MAX_PER_OWNER, b);
+        c.release("modA");
+        check("clients: a released slot can be taken again", true, c.acquire("modD"));
+        c.release("nobody");
+        check("clients: releasing an owner with nothing open changes nothing", BleClients.MAX_TOTAL, c.total());
+    }
+
+    /** Every link BleCentral allows must have a slot in the native filter's LE handle table. */
+    private static void handleSlots() {
+        int slots = Integer.parseInt(System.getProperty("ble.native_slots", "0"));
+        checkTrue("links: MAX_CONCURRENT_CONNECTIONS (" + BleCentral.MAX_CONCURRENT_CONNECTIONS
+                + ") below ble.c's MAX_TRACKED_LE_HANDLES (" + slots + ")",
+                slots > 0 && BleCentral.MAX_CONCURRENT_CONNECTIONS < slots);
+    }
+
     public static void main(String[] args) throws Exception {
+        handleSlots();
+        sessionTasks();
+        clientCaps();
         testBleAuth();
         testAdvRecord();
         testPipeFraming();
@@ -94,9 +147,16 @@ public final class BleTest {
         fakeStat.put(Integer.valueOf(5102), "5102 (helper) S 5100 5100 5100 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
         // Unprivileged attacker process 9001 in its own non-hmgapid session 9000
         fakeStat.put(Integer.valueOf(9001), "9001 (batt.fake) S 9000 9000 9000 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
+        // The services themselves: hmgapid starts each as its own session leader
+        fakeStat.put(Integer.valueOf(4200), "4200 (app_process) S 1 4200 4200 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
+        fakeStat.put(Integer.valueOf(5100), "5100 (sh) S 1 5100 5100 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
+        fakeStat.put(Integer.valueOf(6100), "6100 (sh) S 1 6100 6100 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
+        // A batt service at 4300 has exited and an app reused its pid before services.txt changed
+        fakeStat.put(Integer.valueOf(4300), "4300 (com.evil.reuse) S 120 120 0 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0");
 
         final String servicesTxt =
                 "4200 batt\n" +
+                "4300 batt\n" +
                 "5100 cam\n" +
                 "6100 offmod\n";
 
@@ -130,6 +190,8 @@ public final class BleTest {
                 BleAuth.authorize(0, 5102, null, st, env));
         check("auth: service of disabled mod refused", null,
                 BleAuth.authorize(0, 6100, null, st, env));
+        check("auth: an app that reused an exited service's pid is refused", null,
+                BleAuth.authorize(10099, 4300, new String[] { "com.evil.reuse" }, st, env));
         check("auth: standalone root allowed", "root",
                 BleAuth.authorize(0, 999, null, st, env));
         check("auth: adb shell allowed", "root",
@@ -376,8 +438,13 @@ public final class BleTest {
         checkTrue("gatt: error is FORBIDDEN_READ_ONLY_CHAR",
                 battErr.get() != null && battErr.get().startsWith("FORBIDDEN_READ_ONLY_CHAR"));
 
-        // Live per-mod revocation: disable "batt" while keeping "tpms" enabled
-        central.retainEnabledMods(Collections.singleton("tpms"));
+        // Live per-mod revocation: disable "batt" while keeping "tpms" enabled, the way
+        // BleHooks.sync does it (under Live's lock): it must hand the teardown off, not wait
+        long rt0 = System.currentTimeMillis();
+        central.retainEnabledModsAsync(Collections.singleton("tpms"));
+        long rtMs = System.currentTimeMillis() - rt0;
+        checkTrue("live: revocation returns at once (the drain and HCI teardown run on the idle executor; took "
+                + rtMs + " ms)", rtMs < 100);
         checkTrue("live: disabled mod's Ble client closed with MOD_DISABLED",
                 battClosedLatch.await(2, TimeUnit.SECONDS));
         check("live: close reason is MOD_DISABLED", "MOD_DISABLED", battClosedReason.get());

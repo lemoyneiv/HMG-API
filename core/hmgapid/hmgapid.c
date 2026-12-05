@@ -1075,7 +1075,10 @@ static void mkdir_owned(const char *p, int mode, int uid, int gid)
 
 static void write_status(void)
 {
-    static char st[8192], pub[4096];
+    /* last_pub: public/services.txt as last written ("" = not there: the daemon removes it
+       at start). It only changes when a service starts or stops, so it's rewritten (with an
+       fsync) only then, not on every state change. */
+    static char st[8192], pub[4096], last_pub[4096];
     int i;
     st[0] = 0; pub[0] = 0;
     for (i = 0; i < nsvc; i++) {
@@ -1091,8 +1094,14 @@ static void write_status(void)
         }
     }
     write_small(ROOTDIR "/state/services.status", st);
-    mkdir_owned(ROOTDIR "/public", 0755, -1, -1);
-    write_mode(ROOTDIR "/public/services.txt", pub, 0644);
+    if (!seq(pub, last_pub)) {
+        mkdir_owned(ROOTDIR "/public", 0755, -1, -1);
+        if (write_mode(ROOTDIR "/public/services.txt", pub, 0644) == 0) {
+            ul k = 0;
+            while (pub[k] && k + 1 < sizeof last_pub) { last_pub[k] = pub[k]; k++; }
+            last_pub[k] = 0;
+        }
+    }
     status_dirty = 0;
 }
 
