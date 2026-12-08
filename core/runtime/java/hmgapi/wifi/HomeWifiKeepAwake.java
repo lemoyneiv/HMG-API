@@ -18,6 +18,7 @@ public final class HomeWifiKeepAwake {
     public static final String DEFAULT_PLUGGED = "plugged";
 
     public static final long UNLIMITED_MS = -1L;
+    public static final long IDLE_PLUGGED_CAP_MS = 30L * 60L * 1000L; // 30m post-charge / idle-EVSE cap when charging=false
     public static final long UNPLUG_GRACE_MS = 60000L;
     public static final long PEER_FRESH_MS = 25000L;
     public static final long HOME_ACQUIRE_TIMEOUT_MS = 120000L;    // 2 min when no saved Home Wi-Fi seen
@@ -123,11 +124,13 @@ public final class HomeWifiKeepAwake {
     }
 
     private long parkedStartMs = -1L;
+    private long lastPluggedOrChargingAnchorMs = -1L;
     private long acquireWindowStartMs = -1L;
     private long disconnectedSinceMs = -1L;
     private long unplugGraceUntilMs = 0L;
     private boolean wasPluggedIn = false;
     private boolean wasRawPluggedIn = false;
+    private boolean wasCharging = false;
     private boolean latchedPluggedWhileLocked = false;
     private boolean everConnectedThisPark = false;
     private boolean awayTimedOut = false;
@@ -137,11 +140,13 @@ public final class HomeWifiKeepAwake {
 
     public void reset() {
         parkedStartMs = -1L;
+        lastPluggedOrChargingAnchorMs = -1L;
         acquireWindowStartMs = -1L;
         disconnectedSinceMs = -1L;
         unplugGraceUntilMs = 0L;
         wasPluggedIn = false;
         wasRawPluggedIn = false;
+        wasCharging = false;
         latchedPluggedWhileLocked = false;
         everConnectedThisPark = false;
         awayTimedOut = false;
@@ -238,25 +243,34 @@ public final class HomeWifiKeepAwake {
 
         if (parkedStartMs < 0L) {
             parkedStartMs = nowElapsedMs;
+            lastPluggedOrChargingAnchorMs = nowElapsedMs;
             acquireWindowStartMs = nowElapsedMs;
             wasPluggedIn = effectivePlugged;
             wasRawPluggedIn = rawPlugged;
+            wasCharging = veh.charging;
         } else {
-            if (!wasRawPluggedIn && rawPlugged) {
-                // Newly plugged in while parked: clear any prior unplugged timer expiration and
-                // grant a fresh 2-min home check if not yet connected (connects at home; sleeps at public EVSE).
+            if ((!wasRawPluggedIn && rawPlugged) || (!wasCharging && veh.charging)) {
+                // Newly plugged in or scheduled TOU charging started while parked: clear any prior
+                // timer expiration and grant a fresh 2-min home check if not yet connected.
                 timerExpiredThisPark = false;
+                lastPluggedOrChargingAnchorMs = nowElapsedMs;
                 if (!wifiConnected) {
                     acquireWindowStartMs = nowElapsedMs;
                     disconnectedSinceMs = -1L;
                     awayTimedOut = false;
                 }
+            } else if (!wasPluggedIn && effectivePlugged) {
+                lastPluggedOrChargingAnchorMs = nowElapsedMs;
             } else if (wasPluggedIn && !effectivePlugged) {
                 unplugGraceUntilMs = nowElapsedMs + UNPLUG_GRACE_MS;
                 timerExpiredThisPark = false;
             }
+            if (veh.charging) {
+                lastPluggedOrChargingAnchorMs = nowElapsedMs;
+            }
             wasPluggedIn = effectivePlugged;
             wasRawPluggedIn = rawPlugged;
+            wasCharging = veh.charging;
         }
 
         // Home detection: require connecting to an allowed Home Wi-Fi SSID within 2m (3m if seen/associating),
@@ -331,9 +345,17 @@ public final class HomeWifiKeepAwake {
         boolean ownActive = false;
 
         if (!awayTimedOut && !timerExpiredThisPark) {
-            ownUnlimited = (ownDurMs == UNLIMITED_MS);
-            if (ownUnlimited) {
-                ownActive = true;
+            if (ownDurMs == UNLIMITED_MS) {
+                if (effectivePlugged && veh.charging) {
+                    ownUnlimited = true;
+                    ownActive = true;
+                } else {
+                    long unpluggedFbMs = durationMsForCode(uCode, false);
+                    long idleCapMs = unpluggedFbMs > IDLE_PLUGGED_CAP_MS ? unpluggedFbMs : IDLE_PLUGGED_CAP_MS;
+                    long anchorMs = Math.max(parkedStartMs, lastPluggedOrChargingAnchorMs);
+                    ownExpiresAt = Math.max(anchorMs + idleCapMs, unplugGraceUntilMs);
+                    ownActive = nowElapsedMs < ownExpiresAt;
+                }
             } else if (ownDurMs > 0L) {
                 ownExpiresAt = Math.max(parkedStartMs + ownDurMs, unplugGraceUntilMs);
                 ownActive = nowElapsedMs < ownExpiresAt;

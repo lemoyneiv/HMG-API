@@ -427,23 +427,39 @@ public final class HomeWifiControllerTest {
             checkTrue("SoftAP restored immediately when car turns ON", plat.softApActive);
             checkTrue("keepawake.json cleared when car turns ON", !kaFile.isFile());
 
-            // 2. Park PLUGGED IN (scheduled TOU charge: pluggedIn=true, charging=false!)
+            // 2. Park PLUGGED IN while idle (at target SoC / waiting for TOU: pluggedIn=true, charging=false!)
             plat.nowMs = 3000000L;
             plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, false, 85, false);
             ctl.tickVehicleAndHealth();
             ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
-            checkTrue("Plugged-in idle session holds power", plat.holdParkedPower);
+            checkTrue("Plugged-in idle session holds power for 30m window", plat.holdParkedPower);
+            check("Idle EVSE (charging=false) is bounded (not unlimited)",
+                    Boolean.FALSE, Json.object(ctl.statusJson()).get("keepAwakeUnlimited"));
 
-            // Advance +4 hours while plugged in -> STILL awake ("plugged" = unlimited while plugged in)!
-            plat.nowMs = 3000000L + 4L * 3600L * 1000L;
+            // At +30m + 1s while still idle (charging=false) -> sleeps cleanly instead of draining 12V overnight!
+            plat.nowMs = 3000000L + 30L * 60000L + 1000L;
+            ctl.tickVehicleAndHealth();
+            checkTrue("Idle EVSE sleeps cleanly after 30m cap",
+                    !plat.holdParkedPower && "sleep".equals(Json.object(ctl.statusJson()).get("phase")));
+
+            // Scheduled TOU charging begins (charging: false -> true) -> wakes into unlimited keep-awake!
+            plat.nowMs += 60000L;
+            long touStartMs = plat.nowMs;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, true, 90, false);
+            ctl.tickVehicleAndHealth();
+            ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+            checkTrue("TOU charging start holds parked power", plat.holdParkedPower);
+
+            // Advance +4 hours while actively charging -> STILL awake ("plugged" = unlimited while charging=true)!
+            plat.nowMs = touStartMs + 4L * 3600L * 1000L;
             ctl.tickVehicleAndHealth();
             Map<String, Object> stPlug4h = Json.object(ctl.statusJson());
-            check("Unlimited while plugged in after 4 hours", Boolean.TRUE, stPlug4h.get("keepAwakeUnlimited"));
-            checkTrue("Power still held at +4h while plugged in", plat.holdParkedPower);
+            check("Unlimited while actively charging after 4 hours", Boolean.TRUE, stPlug4h.get("keepAwakeUnlimited"));
+            checkTrue("Power still held at +4h while charging", plat.holdParkedPower);
 
             // Unplug cable at +4 hours -> 60s grace window for final sync, then sleeps!
             plat.nowMs += 1000L;
-            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 84, false);
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 89, false);
             ctl.tickVehicleAndHealth();
             checkTrue("60s unplug sync grace keeps Wi-Fi/power briefly", plat.holdParkedPower);
 
@@ -937,8 +953,8 @@ public final class HomeWifiControllerTest {
             FakeWifiPlatform plat = new FakeWifiPlatform();
             plat.bootId = "2b7445cc-overnight";
             plat.nowMs = 10000L;
-            // Car parked, EVSE plugged in, HV charging already completed (charging=false), doors closed & locked
-            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, false, 89, false, 1, 1);
+            // Car parked, EVSE plugged in, HV charging active (charging=true), doors closed & locked
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, true, 90, false, 1, 1);
             HomeWifiController ctl = new HomeWifiController(store, plat);
             ctl.start();
             ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
@@ -950,26 +966,35 @@ public final class HomeWifiControllerTest {
                     -58, 5180, ip, ip, gw, ipToInt(255, 255, 255, 0), gw, 0);
             ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
 
-            checkTrue("Plugged & locked session holds parked power", plat.holdParkedPower);
-            check("Status reports unlimited plugged remainingSec=-1",
+            checkTrue("Plugged & charging session holds parked power", plat.holdParkedPower);
+            check("Status reports unlimited plugged remainingSec=-1 while charging",
                     Long.valueOf(-1), Json.object(ctl.statusJson()).get("keepAwakeRemainingSec"));
 
-            // At +87 minutes (03:19 AM), E-GMP ICCU 12V Aux. Battery Saver+ starts at 80% -> 92%
-            // and VCMS HS-CAN sleeps, dropping raw pluggedIn=false while doors stay closed (1) & locked (1)!
-            long t87m = 10000L + 87L * 60000L;
-            plat.nowMs = t87m;
-            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 80, false, 1, 1);
+            // Advance +5 hours of active overnight L2 charging -> still unlimited!
+            long tChargeDone = 10000L + 5L * 3600L * 1000L;
+            plat.nowMs = tChargeDone;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, true, 91, false, 1, 1);
             ctl.tickVehicleAndHealth();
-            checkTrue("ICCU Aux Saver+ conn=0 drop while locked keeps holdParkedPower=true", plat.holdParkedPower);
+            checkTrue("Remains unlimited 5+ hours during active overnight L2 charge", plat.holdParkedPower);
+            check("Still unlimited while charging",
+                    Long.valueOf(-1), Json.object(ctl.statusJson()).get("keepAwakeRemainingSec"));
 
-            // Advance +3 hours past CAN sleep while still locked & closed -> must NOT expire after 60s!
-            long t4h = t87m + 3L * 3600L * 1000L;
+            // 10 minutes after charge completes (charging=false), VCMS HS-CAN sleeps and drops
+            // raw pluggedIn=false while doors stay closed (1) & locked (1) -> stays awake in 30m post-charge window!
+            long tCanSleep = tChargeDone + 10L * 60000L;
+            plat.nowMs = tCanSleep;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 90, false, 1, 1);
+            ctl.tickVehicleAndHealth();
+            checkTrue("VCMS CAN sleep conn=0 drop while locked keeps holdParkedPower=true during 30m post-charge window",
+                    plat.holdParkedPower);
+
+            // At +17 minutes after charge completion (still inside 30m post-charge window): still awake!
+            long t4h = tChargeDone + 17L * 60000L;
             plat.nowMs = t4h;
             plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 91, false, 1, 1);
             ctl.tickVehicleAndHealth();
-            checkTrue("Remains awake 3+ hours after VCMS CAN sleep while cabin stays locked", plat.holdParkedPower);
-            check("Still unlimited while latched in locked cabin",
-                    Long.valueOf(-1), Json.object(ctl.statusJson()).get("keepAwakeRemainingSec"));
+            checkTrue("Remains awake during 30m post-charge window after VCMS CAN sleep while cabin stays locked",
+                    plat.holdParkedPower);
 
             // Verify stricter 65% MIN_12V_UNPLUGGED floor applies whenever raw pluggedIn==false && !charging:
             HomeWifiKeepAwake kaCheck = new HomeWifiKeepAwake();
