@@ -8,6 +8,8 @@ CP=$(mktemp -d); T=$(mktemp -d); trap 'rm -rf "$T" "$CP"' EXIT
 sh tools/engine-classes.sh "$CP" 2>/dev/null
 javac --release 8 -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/MapProbeTest.java
 java -cp "$CP" hmgapi.engine.MapProbeTest "$T/probe"
+javac --release 8 -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/MapCheckTest.java
+java -cp "$CP" hmgapi.engine.MapCheckTest
 javac --release 8 -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/MapProbeMethodTest.java
 java -cp "$CP" hmgapi.engine.MapProbeMethodTest "$T/probe-method" "$(python3 -I -c 'import sys; sys.path.insert(0, "tools"); import dexsig; print(dexsig.SAMPLE_SIG)')"
 # a field's accesses: tools/map-car.py and MapProbe agree on a real dex (the engine's own classes,
