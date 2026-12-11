@@ -1,6 +1,30 @@
 {
   "about": "Mod authors HMG-API knows, by author key UUID. A mod from a key not listed here still installs, with a warning; updates to any installed mod must come from the key it was first installed with. To be listed, add your mod to the catalogue (catalog/, tools/catalog.py add; see the wiki's Making mods page): that pull request lists your key here.",
   "authors": {
+    "28ad71e0-07c0-8e61-8bf3-380cc71f9280": {
+      "name": "lemoyneiv",
+      "repos": [
+        "https://github.com/lemoyneiv/hmgapi-comfort",
+        "https://github.com/lemoyneiv/hmgapi-tile-manager"
+      ]
+    },
+    "49624245-2eef-8b12-b385-823361d61309": {
+      "name": "zpoon",
+      "repos": [
+        "https://github.com/zpoon/gen5w-BatteryWatchdog"
+      ]
+    },
+    "5aa22839-7070-8177-9660-14941b7463c5": {
+      "name": "lemoyneiv",
+      "repos": [
+        "https://github.com/lemoyneiv/gen5w-suite",
+        "https://github.com/lemoyneiv/hmgapi-comfort",
+        "https://github.com/lemoyneiv/hmgapi-openlink",
+        "https://github.com/lemoyneiv/brake-indicator-gen5w",
+        "https://github.com/lemoyneiv/hmgapi-bounce",
+        "https://github.com/alexkozler/Gen5W-EQ-Engine"
+      ]
+    },
     "7251ce71-a146-8a1e-958b-dbffc6af7359": {
       "name": "VysseCodes",
       "projects": "HMG-API, its example mods, wireless CarPlay + Android Auto, ADB, adbd, NEMESIS in the app menu",
@@ -18,19 +42,6 @@
         "https://github.com/DeFlight/hmgapi-gen5w-button-mapper",
         "https://github.com/DeFlight/hmgapi-gen5w-split-screen-blocker",
         "https://github.com/DeFlight/gen5w-basic-seats-comfort"
-      ]
-    },
-    "28ad71e0-07c0-8e61-8bf3-380cc71f9280": {
-      "name": "lemoyneiv",
-      "repos": [
-        "https://github.com/lemoyneiv/hmgapi-comfort",
-        "https://github.com/lemoyneiv/hmgapi-tile-manager"
-      ]
-    },
-    "49624245-2eef-8b12-b385-823361d61309": {
-      "name": "zpoon",
-      "repos": [
-        "https://github.com/zpoon/gen5w-BatteryWatchdog"
       ]
     }
   }
