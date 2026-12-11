@@ -213,17 +213,19 @@ hasnt "down: the cellular chain gone" "HMGAPI_CELL" "$(ipt -S OUTPUT)"
 check "down: netd's wlan0 DNS ranges cleared too" "resolver clearifaceforuidrange wlan0 10091 10091
 resolver clearifaceforuidrange wlan0 10072 10072" "$(cat "$F/fw/ndc.log")"
 check "... table 95 empty" "" "$(grep 'table 95' "$F/fw/ip4.route" || true)"
-# Verify net.sh seeds rmnet0 carrier DNS in netd when rmnet0 holds the main-table default route in /proc/net/route
-mkdir -p "$F/fw/props"
-printf '172.16.172.10' > "$F/fw/props/dhcp.rmnet0.dns1"
-printf '172.16.172.20' > "$F/fw/props/dhcp.rmnet0.dns2"
-printf 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\nrmnet0\t00000000\t01004064\t0003\t0\t0\t0\t00000000\t0\t0\t0\n' > "$F/fw/proc.route"
+# Verify net.sh harvests rmnet0 QMI RIL /32 carrier DNS host routes in /proc/net/route even when dhcp.rmnet0.dns* is empty
+mkdir -p "$F/fw/props" "$D/public"
+printf 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\nrmnet0\t00000000\t2D1F8B0A\t0003\t0\t0\t0\t00000000\t0\t0\t0\nrmnet0\t2D1F8B0A\t00000000\t0005\t0\t0\t0\tFFFFFFFF\t0\t0\t0\nrmnet0\t140ABB67\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\nrmnet0\t0AAC10AC\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\nrmnet0\t14AC10AC\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n' > "$F/fw/proc.route"
 : > "$F/fw/ndc.log"
 HMGAPI_PROCROUTE="$F/fw/proc.route" keeper once >/dev/null
-has "net.sh seeds rmnet0 carrier DNS in netd" "resolver setifdns rmnet0  172.16.172.10 172.16.172.20" "$(cat "$F/fw/ndc.log")"
+has "net.sh seeds rmnet0 carrier DNS in netd from /32 host routes" "resolver setifdns rmnet0   172.16.172.10 172.16.172.20" "$(cat "$F/fw/ndc.log")"
 has "net.sh sets default resolver interface to rmnet0" "resolver setdefaultif rmnet0" "$(cat "$F/fw/ndc.log")"
+check "net.sh publishes public/cell-dns.txt" "172.16.172.10
+172.16.172.20" "$(cat "$D/public/cell-dns.txt")"
+check "net.sh restores net.dns1" "172.16.172.10" "$(cat "$F/fw/props/net.dns1")"
+check "net.sh restores net.dns2" "172.16.172.20" "$(cat "$F/fw/props/net.dns2")"
 keeper down >/dev/null
-rm -rf "$F/fw/props" "$F/fw/proc.route"; : > "$F/fw/ip4.route"; : > "$F/fw/ndc.log"
+rm -rf "$F/fw/props" "$F/fw/proc.route" "$D/public/cell-dns.txt"; : > "$F/fw/ip4.route"; : > "$F/fw/ndc.log"
 : > "$D/settings/allow/home_wifi"
 eng publish-state
 

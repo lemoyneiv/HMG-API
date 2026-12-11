@@ -39,6 +39,7 @@ final class BleHooks {
 
     static final String PACKAGE = BleGate.PACKAGE;
     private static final String ACTION_BT_STATE_CHANGED = "android.bluetooth.adapter.action.STATE_CHANGED";
+    private static final String ACTION_SHUTDOWN = "android.intent.action.ACTION_SHUTDOWN";
     private static final String EXTRA_BT_STATE = "android.bluetooth.adapter.extra.STATE";
     private static final int BT_STATE_OFF = 10;
     private static final int BT_STATE_ON = 12;
@@ -138,7 +139,20 @@ final class BleHooks {
             BroadcastReceiver receiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (intent == null || !ACTION_BT_STATE_CHANGED.equals(intent.getAction())) return;
+                    if (intent == null) return;
+                    String action = intent.getAction();
+                    if (ACTION_SHUTDOWN.equals(action)) {
+                        Thread t = new Thread("hmgapi-ble-shutdown") {
+                            @Override
+                            public void run() {
+                                c.disconnectAllLinks("system shutdown");
+                            }
+                        };
+                        t.setDaemon(true);
+                        t.start();
+                        return;
+                    }
+                    if (!ACTION_BT_STATE_CHANGED.equals(action)) return;
                     int state = intent.getIntExtra(EXTRA_BT_STATE, -1);
                     if (state == BT_STATE_TURNING_OFF || state == BT_STATE_OFF) {
                         Thread t = new Thread("hmgapi-ble-btstate") {
@@ -161,7 +175,9 @@ final class BleHooks {
                     }
                 }
             };
-            ctx.registerReceiver(receiver, new IntentFilter(ACTION_BT_STATE_CHANGED));
+            IntentFilter filter = new IntentFilter(ACTION_BT_STATE_CHANGED);
+            filter.addAction(ACTION_SHUTDOWN);
+            ctx.registerReceiver(receiver, filter);
             btStateReceiver = receiver;
         }
 

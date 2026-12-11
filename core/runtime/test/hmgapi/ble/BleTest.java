@@ -114,6 +114,7 @@ public final class BleTest {
         testSessionClosedMidConnectDoesNotLeakLink();
         testControllerVersionAndCarReportQuery();
         testOwnerSwitchClientBehavior();
+        testOrphanedControllerLeHandleRecoveryOn0BAndShutdownDisconnect();
         System.exit(fail);
     }
 
@@ -1225,6 +1226,55 @@ public final class BleTest {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // 17. Orphaned controller LE handle recovery on 0x0B & clean shutdown disconnect
+    // -------------------------------------------------------------------------
+    private static void testOrphanedControllerLeHandleRecoveryOn0BAndShutdownDisconnect() throws Exception {
+        final FakeController ctl = new FakeController();
+        // Simulate an active Classic BR/EDR link (0x000B, e.g. Pixel 7 Pro HFP/A2DP/Wireless AA)
+        // AND an orphaned LE ACL link (0x0041) left in BCM4358 controller firmware across warm reboot.
+        ctl.classicHandles.add(Integer.valueOf(0x000B));
+        ctl.liveControllerHandles.add(Integer.valueOf(0x0041));
+        ctl.disconnectCompleteDelayMs = 40L;
+
+        final BleCentral central = new BleCentral(ctl);
+        final CountDownLatch readyLatch = new CountDownLatch(1);
+        final CountDownLatch discLatch = new CountDownLatch(1);
+
+        StreamPair sp = new StreamPair(16384);
+        startServerWorker(central, sp, "brake");
+        Ble ble = Ble.attach(sp.clientIn, sp.clientOut, sp.clientClose, new Ble.SimpleListener() {
+            @Override
+            public void onGattReady(String mac, int mtu) {
+                readyLatch.countDown();
+            }
+
+            @Override
+            public void onConnectionStateChanged(String mac, boolean connected, int handleOrReason) {
+                if (!connected) discLatch.countDown();
+            }
+        });
+
+        ble.connectDevice("AA:BB:CC:11:22:33", 0, "fff0");
+        checkTrue("orphan-0b: connect recovers orphaned LE handle 0x0041 and reaches GATT_READY",
+                readyLatch.await(5, TimeUnit.SECONDS));
+        checkTrue("orphan-0b: saw two 0x0B rejections before orphan probe healed controller",
+                ctl.rejected0BCount.get() >= 2);
+        checkTrue("orphan-0b: Classic BR/EDR handle 0x000B left completely untouched",
+                ctl.classicHandles.contains(Integer.valueOf(0x000B)) && !ctl.classicDisconnected.get());
+
+        // Verify disconnectAllLinks("system shutdown") disconnects active BLE links cleanly while
+        // keeping @hmgapi-ble alive if Android stays up (e.g. QuickBoot)
+        central.disconnectAllLinks("system shutdown");
+        checkTrue("shutdown-disc: active BLE link disconnected cleanly on system shutdown",
+                discLatch.await(2, TimeUnit.SECONDS));
+        checkTrue("shutdown-disc: controller LE handle 0x0041 cleared before reboot",
+                !ctl.liveControllerHandles.contains(Integer.valueOf(0x0041)));
+
+        ble.close();
+        sp.closeAll();
+    }
+
     private static void waitUntilScanState(FakeController ctl, boolean want) throws InterruptedException {
         for (int i = 0; i < 40 && ctl.scanCurrentlyEnabled.get() != want; i++) {
             Thread.sleep(25);
@@ -1401,6 +1451,8 @@ public final class BleTest {
         final AtomicInteger initCount = new AtomicInteger(0);
         final AtomicInteger rejected0BCount = new AtomicInteger(0);
         final Set<Integer> liveControllerHandles = Collections.synchronizedSet(new HashSet<Integer>());
+        final Set<Integer> classicHandles = Collections.synchronizedSet(new HashSet<Integer>());
+        final AtomicBoolean classicDisconnected = new AtomicBoolean(false);
         volatile long disconnectCompleteDelayMs = 0L;
 
         void setLeHostSupport(int leSupported, int simultaneous) {
@@ -1733,6 +1785,23 @@ public final class BleTest {
                 connUpdateLatch.countDown();
                 return;
             }
+            if (opcode == BleCentral.HCI_LE_READ_CHANNEL_MAP && params.length >= 2) {
+                int h = ((params[1] & 0xFF) << 8 | (params[0] & 0xFF)) & 0x0FFF;
+                // Per BT Core Spec Vol 2 Part E §7.8.27: succeeds (0x00) ONLY on active LE ACL handles;
+                // returns 0x02 (Unknown Connection Identifier) for unused or Classic BR/EDR handles.
+                if (liveControllerHandles.contains(Integer.valueOf(h)) && !classicHandles.contains(Integer.valueOf(h))) {
+                    emitCommandComplete(opcode, new byte[] {
+                        0x00, params[0], params[1],
+                        (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 0x1F
+                    });
+                } else {
+                    emitCommandComplete(opcode, new byte[] {
+                        0x02, params[0], params[1],
+                        0x00, 0x00, 0x00, 0x00, 0x00
+                    });
+                }
+                return;
+            }
             if (opcode == BleCentral.HCI_LE_LTK_REQ_NEG_REPLY && params.length >= 2) {
                 emitCommandComplete(opcode, new byte[] { 0x00, params[0], params[1] });
                 ltkNegReplyLatch.countDown();
@@ -1741,6 +1810,9 @@ public final class BleTest {
             if (opcode == BleCentral.HCI_DISCONNECT && params.length >= 3) {
                 final int h = (params[0] & 0xFF) | ((params[1] & 0xFF) << 8);
                 final byte reason = params[2];
+                if (classicHandles.remove(Integer.valueOf(h))) {
+                    classicDisconnected.set(true);
+                }
                 emitCommandStatus(opcode, 0x00);
                 final long delay = disconnectCompleteDelayMs;
                 if (delay > 0L) {

@@ -18,15 +18,26 @@ public final class HomeWifiRouter {
     public static final String IFACE = "wlan0";
     public static final int TABLE = 95;
     public static final int HOME_GID = 2951;
+    public static final int HOME_SOURCE_PRIO = 904;
     public static final int ADB_PORT = 5555;
     public static final int ADB_SOURCE_PRIO = 906;
     public static final String CHAIN_HOMEADB = "HMGAPI_HOMEADB";
+    /**
+     * Single-space {@code <domains>} argument for Android 4.4 {@code /system/bin/ndc}: KitKat's
+     * {@code ndc.c} only quotes arguments containing {@code ' '} ({@code strchr(arg, ' ')}), so an
+     * empty {@code ""} is collapsed by {@code netd}'s {@code FrameworkListener} (shifting
+     * {@code dns1} into {@code <domains>} or failing with {@code 500 Missing argument} when only
+     * one DNS server is supplied). {@code " "} is quoted over {@code @netd} and tokenizes into zero
+     * search domains in Bionic's {@code _resolv_set_nameservers_for_iface}.
+     */
+    private static final String NDC_EMPTY_DOMAINS = " ";
 
     private static final long EXEC_TIMEOUT_MS = 2500L;
     private static final long ADBD_BOUNCE_SLEEP_MS = 450L;
 
     private String activeLeaseSignature = "";
     private String activeAppliedSignature = "";
+    private String activeSourceRuleIp = "";
     private String activeAdbIp = "";
     private final Object adbdLock = new Object();
     private boolean desiredAdbTcp = false;
@@ -79,11 +90,25 @@ public final class HomeWifiRouter {
             execCode("ip", "route", "replace", subnet, "dev", IFACE, "table", String.valueOf(TABLE));
         }
 
-        restoreCellularResolver();
+        // Install source-IP policy rule 904 (from <wlanIp>/32 table 95) so allow_cellular mods
+        // (e.g. OpenLink, Brake Indicator) that bind sockets to wlan0 route cleanly over Home Wi-Fi.
+        String srcPrio = String.valueOf(HOME_SOURCE_PRIO);
+        if (validIpv4(ip)) {
+            if (!ip.equals(activeSourceRuleIp) || !hasIpRulePriority(HOME_SOURCE_PRIO)) {
+                for (int i = 0; i < 4; i++) {
+                    if (execCode("ip", "rule", "del", "priority", srcPrio) != 0) break;
+                }
+                execCode("ip", "rule", "add", "priority", srcPrio,
+                        "from", ip + "/32", "table", String.valueOf(TABLE));
+                activeSourceRuleIp = ip;
+            }
+        }
+
+        restoreCellularResolver(false);
         if (d2 != null && !d2.isEmpty()) {
-            execCode("ndc", "resolver", "setifdns", IFACE, "", d1, d2);
+            execCode("ndc", "resolver", "setifdns", IFACE, NDC_EMPTY_DOMAINS, d1, d2);
         } else {
-            execCode("ndc", "resolver", "setifdns", IFACE, "", d1);
+            execCode("ndc", "resolver", "setifdns", IFACE, NDC_EMPTY_DOMAINS, d1);
         }
 
         writeSystemLeaseQuietly(gw, d1, d2, ip);
@@ -114,32 +139,95 @@ public final class HomeWifiRouter {
         return true;
     }
 
-    /**
-     * Gen5W dhcpcd sets dhcp.rmnet0.dns1/dns2 without calling ndc resolver setifdns rmnet0, and
-     * ConnectivityService flushes netd DNS when wlan0 toggles. Seed rmnet0's carrier DNS servers
-     * whenever setting rmnet0 as netd's default interface so stock apps and cellular-allowed mods resolve.
-     */
     public static void restoreCellularResolver() {
-        String cd1 = validProp("dhcp.rmnet0.dns1");
-        if (cd1 == null) cd1 = validProp("net.rmnet0.dns1");
-        String cd2 = validProp("dhcp.rmnet0.dns2");
-        if (cd2 == null) cd2 = validProp("net.rmnet0.dns2");
+        restoreCellularResolver(true);
+    }
+
+    /**
+     * Gen5W configures {@code rmnet0} via QMI RIL (leaving {@code dhcp.rmnet0.dns*} and
+     * {@code net.rmnet0.dns*} empty) while installing carrier DNS servers (e.g. {@code 172.16.172.10},
+     * {@code 172.16.172.20}) as {@code /32} gateway host routes on {@code rmnet0}, and
+     * {@code ConnectivityService} wipes {@code net.dns1/2} and {@code netd} whenever {@code wlan0}
+     * toggles. Re-seeds {@code rmnet0}'s carrier DNS in {@code netd} (with KitKat-safe {@code " "}
+     * domain quoting), publishes {@code /data/hmgapi/public/cell-dns.txt}, and restores
+     * {@code net.dns1/2} when tearing down {@code wlan0}.
+     */
+    public static void restoreCellularResolver(boolean updateNetDnsProps) {
+        List<String> dns = resolveCellularDnsServers();
+        String cd1 = dns.size() >= 1 ? dns.get(0) : null;
+        String cd2 = dns.size() >= 2 ? dns.get(1) : null;
         if (cd1 != null) {
             if (cd2 != null && !cd2.equals(cd1)) {
-                execCode("ndc", "resolver", "setifdns", "rmnet0", "", cd1, cd2);
+                execCode("ndc", "resolver", "setifdns", "rmnet0", NDC_EMPTY_DOMAINS, cd1, cd2);
             } else {
-                execCode("ndc", "resolver", "setifdns", "rmnet0", "", cd1);
+                execCode("ndc", "resolver", "setifdns", "rmnet0", NDC_EMPTY_DOMAINS, cd1);
+            }
+            writePublicCellDnsQuietly(cd1, cd2);
+            if (updateNetDnsProps) {
+                execCode("setprop", "net.dns1", cd1);
+                if (cd2 != null && !cd2.equals(cd1)) {
+                    execCode("setprop", "net.dns2", cd2);
+                }
             }
         }
         execCode("ndc", "resolver", "setdefaultif", "rmnet0");
     }
 
+    static List<String> resolveCellularDnsServers() {
+        Set<String> out = new LinkedHashSet<String>();
+        for (String p : new String[] { "dhcp.rmnet0.dns1", "net.rmnet0.dns1", "dhcp.rmnet0.dns2", "net.rmnet0.dns2" }) {
+            String v = validProp(p);
+            if (v != null) out.add(v);
+        }
+        // Harvest /32 gateway host routes on rmnet* from /proc/net/route (or ip route show dev rmnet0),
+        // ordering RFC1918 / CGNAT carrier DNS servers ahead of public requestRouteToHost endpoints.
+        List<String> privHostRoutes = new ArrayList<String>(4);
+        List<String> pubHostRoutes = new ArrayList<String>(4);
+        String procRoutePath = System.getenv("HMGAPI_PROCROUTE");
+        if ((procRoutePath != null && !procRoutePath.isEmpty()) || !isHostTestMode()) {
+            java.io.File pr = new java.io.File(
+                    (procRoutePath != null && !procRoutePath.isEmpty()) ? procRoutePath : "/proc/net/route");
+            collectRmnetHostRoutesFromProc(pr, privHostRoutes, pubHostRoutes);
+        }
+        String rmnetRoutes = execOut("ip", "route", "show", "dev", "rmnet0");
+        if (!rmnetRoutes.isEmpty()) {
+            for (String line : rmnetRoutes.split("\n")) {
+                String t = line.trim();
+                if (t.isEmpty()) continue;
+                String[] parts = t.split("\\s+");
+                if (parts.length >= 3 && "via".equals(parts[1]) && !"default".equals(parts[0])) {
+                    String candidate = parts[0].endsWith("/32")
+                            ? parts[0].substring(0, parts[0].length() - 3)
+                            : parts[0];
+                    if (candidate.indexOf('/') < 0 && validIpv4(candidate)) {
+                        if (isPrivateOrCgnatIpv4(candidate)) {
+                            if (!privHostRoutes.contains(candidate)) privHostRoutes.add(candidate);
+                        } else {
+                            if (!pubHostRoutes.contains(candidate)) pubHostRoutes.add(candidate);
+                        }
+                    }
+                }
+            }
+        }
+        out.addAll(privHostRoutes);
+        out.addAll(pubHostRoutes);
+        if (out.isEmpty()) {
+            readSavedCellDnsQuietly(out);
+        }
+        return new ArrayList<String>(out);
+    }
+
     public synchronized void routeDown() {
         setAdbOverWifi(false, "", false);
+        String srcPrio = String.valueOf(HOME_SOURCE_PRIO);
+        for (int i = 0; i < 4; i++) {
+            if (execCode("ip", "rule", "del", "priority", srcPrio) != 0) break;
+        }
+        activeSourceRuleIp = "";
         execCode("ip", "route", "flush", "table", String.valueOf(TABLE));
         execCode("iptables", "-t", "nat", "-F", "HMGAPI_HOMEDNS");
         clearDnsHostRoutes();
-        restoreCellularResolver();
+        restoreCellularResolver(true);
         activeLeaseSignature = "";
         activeAppliedSignature = "";
         java.io.File lf = new java.io.File("/data/hmgapi/wifi/lease");
@@ -385,6 +473,124 @@ public final class HomeWifiRouter {
             execCode("ip", "route", "del", r, "dev", IFACE);
         }
         activeDnsHostRoutes.clear();
+    }
+
+    static void collectRmnetHostRoutesFromProc(java.io.File procRoute, List<String> privOut, List<String> pubOut) {
+        if (procRoute == null || !procRoute.isFile()) return;
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(procRoute);
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1024];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            String text = b.toString(StandardCharsets.UTF_8.name());
+            for (String line : text.split("\n")) {
+                String t = line.trim();
+                if (t.isEmpty() || t.startsWith("Iface")) continue;
+                String[] cols = t.split("\\s+");
+                if (cols.length < 8 || !cols[0].startsWith("rmnet")) continue;
+                String destHex = cols[1];
+                String gwHex = cols[2];
+                String flagsHex = cols[3];
+                String maskHex = cols[7];
+                if ("00000000".equals(destHex) || "00000000".equals(gwHex) || !"FFFFFFFF".equalsIgnoreCase(maskHex)) {
+                    continue;
+                }
+                int flags;
+                try {
+                    flags = Integer.parseInt(flagsHex, 16);
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if ((flags & 0x3) != 0x3) continue; // RTF_UP | RTF_GATEWAY
+                String ip = decodeLittleEndianHexIpv4(destHex);
+                if (!validIpv4(ip)) continue;
+                if (isPrivateOrCgnatIpv4(ip)) {
+                    if (!privOut.contains(ip)) privOut.add(ip);
+                } else {
+                    if (!pubOut.contains(ip)) pubOut.add(ip);
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    static String decodeLittleEndianHexIpv4(String hex) {
+        if (hex == null || hex.length() != 8) return null;
+        try {
+            int b4 = Integer.parseInt(hex.substring(0, 2), 16);
+            int b3 = Integer.parseInt(hex.substring(2, 4), 16);
+            int b2 = Integer.parseInt(hex.substring(4, 6), 16);
+            int b1 = Integer.parseInt(hex.substring(6, 8), 16);
+            return b1 + "." + b2 + "." + b3 + "." + b4;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    static boolean isPrivateOrCgnatIpv4(String ip) {
+        if (!validIpv4(ip)) return false;
+        String[] parts = ip.split("\\.");
+        int o1 = Integer.parseInt(parts[0]);
+        int o2 = Integer.parseInt(parts[1]);
+        if (o1 == 10) return true;
+        if (o1 == 172 && o2 >= 16 && o2 <= 31) return true;
+        if (o1 == 192 && o2 == 168) return true;
+        return o1 == 100 && o2 >= 64 && o2 <= 127;
+    }
+
+    private static java.io.File resolvePublicCellDnsFile() {
+        String fw = System.getenv("FW");
+        if (fw != null && !fw.isEmpty()) {
+            return new java.io.File(fw, "cell-dns.txt");
+        }
+        return new java.io.File("/data/hmgapi/public/cell-dns.txt");
+    }
+
+    private static void writePublicCellDnsQuietly(String cd1, String cd2) {
+        try {
+            java.io.File target = resolvePublicCellDnsFile();
+            java.io.File dir = target.getParentFile();
+            if (dir == null || !dir.isDirectory()) return;
+            java.io.File tmp = new java.io.File(dir, ".cell-dns.tmp");
+            String text = cd1 + (cd2 != null && !cd2.isEmpty() && !cd2.equals(cd1) ? ("\n" + cd2) : "") + "\n";
+            java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+            try {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            } finally {
+                out.close();
+            }
+            tmp.setReadable(true, false);
+            tmp.setWritable(false, false);
+            tmp.setWritable(true, true);
+            tmp.renameTo(target);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void readSavedCellDnsQuietly(Set<String> out) {
+        java.io.File f = resolvePublicCellDnsFile();
+        if (!f.isFile()) return;
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(f);
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[256];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            for (String line : b.toString(StandardCharsets.UTF_8.name()).split("\n")) {
+                String v = line.trim();
+                if (validIpv4(v)) out.add(v);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) {}
+            }
+        }
     }
 
     private static String validProp(String prop) {

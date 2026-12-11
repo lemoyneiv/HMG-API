@@ -1068,9 +1068,13 @@ public final class HomeWifiControllerTest {
         checkTrue("Off-subnet DNS host route installed", routes.contains("10.10.10.100/32 via 10.4.0.1 dev wlan0 metric 1000"));
 
         String ndcLog = HomeWifiStore.readText(new File(fw, "ndc.log"));
-        checkTrue("rmnet0 carrier DNS seeded on routeUp", ndcLog.contains("resolver setifdns rmnet0  172.16.172.10 172.16.172.20"));
+        checkTrue("rmnet0 carrier DNS seeded on routeUp with KitKat-safe quoted space domain",
+                ndcLog.contains("resolver setifdns rmnet0   172.16.172.10 172.16.172.20"));
         checkTrue("Car default DNS kept on rmnet0", ndcLog.contains("resolver setdefaultif rmnet0"));
-        checkTrue("wlan0 DNS set for mods", ndcLog.contains("resolver setifdns wlan0  10.10.10.100"));
+        checkTrue("wlan0 DNS set for mods with KitKat-safe quoted space domain",
+                ndcLog.contains("resolver setifdns wlan0   10.10.10.100"));
+        checkTrue("Priority 904 source-IP rule installed for wlan0-bound allow_cellular mods",
+                HomeWifiStore.readText(new File(fw, "ip4.rule")).contains("904:\tfrom 10.4.0.22/32 table 95"));
 
         String homedns = HomeWifiStore.readText(new File(fw, "4/nat/HMGAPI_HOMEDNS"));
         checkTrue("Mod service UDP DNS DNAT installed", homedns.contains("-m owner --gid-owner 2951 -p udp --dport 53 -j DNAT --to-destination 10.10.10.100"));
@@ -1095,17 +1099,48 @@ public final class HomeWifiControllerTest {
         check("adbd stopped and restarted onto TCP 5555",
                 "adbd", HomeWifiStore.readText(new File(fw, "props/ctl.start")));
 
-        // Verify routeDown() tears down HMGAPI_HOMEADB, ip rule 906, restores rmnet0 DNS, and resets volatile service.adb.tcp.port=-1
+        // Verify routeDown() tears down HMGAPI_HOMEADB, ip rules 904 & 906, restores rmnet0 DNS (even when dhcp.rmnet0.dns* is empty, via /32 host routes!), and resets volatile service.adb.tcp.port=-1
+        new File(fw, "props/dhcp.rmnet0.dns1").delete();
+        new File(fw, "props/dhcp.rmnet0.dns2").delete();
+        new File(fw, "cell-dns.txt").delete();
+        File procSample = new File(fw, "proc.route.sample");
+        Files.write(procSample.toPath(),
+                ("Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n"
+                        + "rmnet0\t00000000\t2D1F8B0A\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+                        + "rmnet0\t2D1F8B0A\t00000000\t0005\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n"
+                        + "rmnet0\t140ABB67\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n"
+                        + "rmnet0\t0AAC10AC\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n"
+                        + "rmnet0\t14AC10AC\t2D1F8B0A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n").getBytes("UTF-8"));
+        List<String> privProc = new ArrayList<String>();
+        List<String> pubProc = new ArrayList<String>();
+        HomeWifiRouter.collectRmnetHostRoutesFromProc(procSample, privProc, pubProc);
+        check("QMI RIL /32 carrier DNS routes prioritized over public telematics host route",
+                Arrays.asList("172.16.172.10", "172.16.172.20"), privProc);
+        check("Public /32 telematics host route classified separately (gateway link route excluded)",
+                Arrays.asList("103.187.10.20"), pubProc);
+
+        // Also seed fake ip4.route with the Ioniq 5's rmnet0 /32 host routes (no dhcp.rmnet0.dns* props!)
+        Files.write(new File(fw, "ip4.route").toPath(),
+                (HomeWifiStore.readText(new File(fw, "ip4.route"))
+                        + "103.187.10.20 via 10.139.31.45 dev rmnet0 table main\n"
+                        + "172.16.172.10 via 10.139.31.45 dev rmnet0 table main\n"
+                        + "172.16.172.20 via 10.139.31.45 dev rmnet0 table main\n").getBytes("UTF-8"));
         Files.write(new File(fw, "ndc.log").toPath(), new byte[0]);
         router.routeDown();
         String ndcDown = HomeWifiStore.readText(new File(fw, "ndc.log"));
-        checkTrue("rmnet0 carrier DNS restored on routeDown", ndcDown.contains("resolver setifdns rmnet0  172.16.172.10 172.16.172.20"));
+        checkTrue("rmnet0 carrier DNS harvested from /32 host routes on routeDown",
+                ndcDown.contains("resolver setifdns rmnet0   172.16.172.10 172.16.172.20"));
         checkTrue("rmnet0 default resolver restored on routeDown", ndcDown.contains("resolver setdefaultif rmnet0"));
+        check("net.dns1 restored on routeDown", "172.16.172.10", HomeWifiStore.readText(new File(fw, "props/net.dns1")));
+        check("net.dns2 restored on routeDown", "172.16.172.20", HomeWifiStore.readText(new File(fw, "props/net.dns2")));
+        check("cell-dns.txt published for cellular-allowed mods",
+                "172.16.172.10\n172.16.172.20", HomeWifiStore.readText(new File(fw, "cell-dns.txt")).trim());
         String routesAfter = HomeWifiStore.readText(new File(fw, "ip4.route"));
         checkTrue("Table 95 flushed on routeDown", !routesAfter.contains("table 95"));
         checkTrue("HMGAPI_HOMEADB chain removed on routeDown", !new File(fw, "4/filter/HMGAPI_HOMEADB").exists());
-        checkTrue("ip rule 906 removed on routeDown",
-                !HomeWifiStore.readText(new File(fw, "ip4.rule")).contains("906:"));
+        String rulesAfter = HomeWifiStore.readText(new File(fw, "ip4.rule"));
+        checkTrue("ip rule 904 removed on routeDown", !rulesAfter.contains("904:"));
+        checkTrue("ip rule 906 removed on routeDown", !rulesAfter.contains("906:"));
         check("Volatile service.adb.tcp.port reset to -1 (USB-only)",
                 "-1", HomeWifiStore.readText(new File(fw, "props/service.adb.tcp.port")));
 

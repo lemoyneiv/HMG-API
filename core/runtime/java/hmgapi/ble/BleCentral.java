@@ -63,6 +63,7 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
     public static final int HCI_LE_CREATE_CONN        = 0x200D;
     public static final int HCI_LE_CREATE_CONN_CANCEL = 0x200E;
     public static final int HCI_LE_CONN_UPDATE        = 0x2013;
+    public static final int HCI_LE_READ_CHANNEL_MAP   = 0x2015;
     public static final int HCI_LE_LTK_REQ_NEG_REPLY  = 0x201B;
 
     /** Below core/loader/ble.c's MAX_TRACKED_LE_HANDLES (8), or a link's ACL would go to Bluedroid (BleTest checks). */
@@ -108,6 +109,7 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
 
     private final ConcurrentHashMap<String, BleGatt.Link> linksByMac = new ConcurrentHashMap<String, BleGatt.Link>();
     private final ConcurrentHashMap<Integer, BleGatt.Link> linksByHandle = new ConcurrentHashMap<Integer, BleGatt.Link>();
+    private final ConcurrentHashMap<Integer, CountDownLatch> orphanDisconnectLatches = new ConcurrentHashMap<Integer, CountDownLatch>();
     private final CopyOnWriteArrayList<BleSession> activeSessions = new CopyOnWriteArrayList<BleSession>();
     private final AtomicInteger sessionIdSeq = new AtomicInteger(1);
 
@@ -261,6 +263,21 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
         }
     }
 
+    /**
+     * Cleanly disconnects all active BLE peripheral links without shutting down {@code @hmgapi-ble}
+     * or internal executors (used on {@code ACTION_SHUTDOWN} before warm reboot so BCM4358 drops
+     * LE ACL links instead of leaving them orphaned across reboot).
+     */
+    public void disconnectAllLinks(String reason) {
+        String r = (reason == null || reason.isEmpty()) ? "shutdown" : reason;
+        List<BleGatt.Link> links = new ArrayList<BleGatt.Link>(linksByHandle.values());
+        for (BleGatt.Link link : links) {
+            disconnectLinkInternal(link, r);
+            awaitLinkDisconnectionComplete(link, 600);
+        }
+        reconcileIdleController();
+    }
+
     /** Tears down every active BLE session and restores controller settings. */
     public void shutdownAll() {
         List<BleSession> sessions = new ArrayList<BleSession>(activeSessions);
@@ -295,6 +312,10 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             pendingConnectResultHandle = -1;
             connLatch.countDown();
         }
+        for (CountDownLatch l : orphanDisconnectLatches.values()) {
+            l.countDown();
+        }
+        orphanDisconnectLatches.clear();
     }
 
     @Override
@@ -1309,6 +1330,22 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
                 pendingConnectLatch = latch;
                 cmdStatus = sendHciCommandSync(HCI_LE_CREATE_CONN, params, 2000);
             }
+            if (cmdStatus != null && cmdStatus.length >= 1 && (cmdStatus[0] & 0xFF) == 0x0B
+                    && !linksByMac.containsKey(mac) && !session.isClosing() && transport.isReady()) {
+                pendingConnectLatch = null;
+                int recovered = recoverOrphanedControllerLeLinks(session);
+                if (recovered > 0 && !session.isClosing() && transport.isReady()) {
+                    try { Thread.sleep(200); } catch (InterruptedException ignored) {}
+                    if (!session.isClosing() && transport.isReady()) {
+                        latch = new CountDownLatch(1);
+                        pendingConnectMac = mac;
+                        pendingConnectResultHandle = -1;
+                        pendingConnectStatus = -1;
+                        pendingConnectLatch = latch;
+                        cmdStatus = sendHciCommandSync(HCI_LE_CREATE_CONN, params, 2000);
+                    }
+                }
+            }
         }
 
         if (cmdStatus == null || cmdStatus.length < 1 || cmdStatus[0] != 0x00) {
@@ -1351,6 +1388,71 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             link = registerConnectedLink(mac, addrType, pendingConnectResultHandle);
         }
         return link;
+    }
+
+    /**
+     * Probes the controller for orphaned LE ACL handles (handles active in controller firmware
+     * that are absent from {@link #linksByHandle}, e.g. left over across a warm reboot that did
+     * not power-cycle BCM4358 or when {@code 0x3E} was masked during Bluedroid bring-up) using
+     * {@code HCI_LE_Read_Channel_Map (0x2015)}. Per Bluetooth Core Spec Vol 2 Part E §7.8.27,
+     * {@code 0x2015} succeeds ({@code status == 0x00}) exclusively on active LE ACL handles and
+     * never matches Classic BR/EDR links.
+     */
+    private int recoverOrphanedControllerLeLinks(BleSession session) {
+        int recovered = 0;
+        // 1. Scan Broadcom BCM43xx / BCM4358 dedicated LE handle block (0x0040..0x004F) first
+        recovered += probeAndDisconnectOrphanRange(session, 0x0040, 0x004F);
+        // 2. Fall back to 0x0001..0x003F and 0x0050..0x007F for non-Broadcom LE controllers
+        if (recovered == 0 && !session.isClosing() && transport.isReady()) {
+            recovered += probeAndDisconnectOrphanRange(session, 0x0001, 0x003F);
+        }
+        if (recovered == 0 && !session.isClosing() && transport.isReady()) {
+            recovered += probeAndDisconnectOrphanRange(session, 0x0050, 0x007F);
+        }
+        return recovered;
+    }
+
+    private int probeAndDisconnectOrphanRange(BleSession session, int startHandle, int endHandle) {
+        int recovered = 0;
+        for (int h = startHandle; h <= endHandle; h++) {
+            if (session.isClosing() || !transport.isReady()) break;
+            Integer key = Integer.valueOf(h);
+            if (linksByHandle.containsKey(key)) continue;
+            byte[] req = new byte[] { (byte) (h & 0xFF), (byte) ((h >> 8) & 0xFF) };
+            byte[] rsp;
+            try {
+                rsp = sendHciCommandSync(HCI_LE_READ_CHANNEL_MAP, req, 400);
+            } catch (IOException e) {
+                break;
+            }
+            if (rsp == null || rsp.length < 3 || (rsp[0] & 0xFF) != 0x00) continue;
+            int echoed = ((rsp[2] & 0xFF) << 8 | (rsp[1] & 0xFF)) & 0x0FFF;
+            if (echoed != h || linksByHandle.containsKey(key)) continue;
+
+            warn(String.format(Locale.US,
+                    "disconnecting orphaned controller LE link handle=0x%04x after 0x0b", h));
+            CountDownLatch discLatch = new CountDownLatch(1);
+            orphanDisconnectLatches.put(key, discLatch);
+            transport.trackHandle(h);
+            try {
+                byte[] dStatus = sendHciCommandSync(HCI_DISCONNECT, new byte[] {
+                    (byte) (h & 0xFF), (byte) ((h >> 8) & 0xFF), 0x13
+                }, 1500);
+                if (dStatus != null && dStatus.length >= 1 && dStatus[0] == 0x00) {
+                    try {
+                        discLatch.await(1000, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException ignored) {}
+                }
+            } catch (IOException ignored) {
+            } finally {
+                orphanDisconnectLatches.remove(key, discLatch);
+                if (!linksByHandle.containsKey(key)) {
+                    transport.untrackHandle(h);
+                }
+            }
+            recovered++;
+        }
+        return recovered;
     }
 
     private BleGatt.Link registerConnectedLink(String mac, int addrType, int connHandle) {
@@ -1526,6 +1628,10 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             int status = evt[2] & 0xFF;
             int h = ((evt[4] & 0xFF) << 8 | (evt[3] & 0xFF)) & 0x0FFF;
             int reason = evt[5] & 0xFF;
+            CountDownLatch orphanLatch = orphanDisconnectLatches.remove(Integer.valueOf(h));
+            if (orphanLatch != null) {
+                orphanLatch.countDown();
+            }
             if (status == 0x00) {
                 handlePeripheralDisconnected(h, reason);
             }
@@ -1568,16 +1674,27 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
     }
 
     private void handleLeConnectionComplete(int status, int connHandle, int peerAddrType, String peerMac) {
+        CountDownLatch latch = pendingConnectLatch;
         if (status == 0x00 && connHandle > 0) {
             String effectiveMac = (pendingConnectMac != null && peerMac.equalsIgnoreCase(pendingConnectMac))
                     ? pendingConnectMac : peerMac;
             if (peerAddrType == 0x00 || peerAddrType == 0x01) {
                 seenAddrTypes.put(effectiveMac, Integer.valueOf(peerAddrType));
             }
-            registerConnectedLink(effectiveMac, peerAddrType, connHandle);
+            final BleGatt.Link link = registerConnectedLink(effectiveMac, peerAddrType, connHandle);
+            if (latch == null) {
+                submitIdle(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (link.owners.isEmpty()) {
+                            disconnectLinkInternal(link, "late unowned connect complete");
+                        }
+                    }
+                });
+                return;
+            }
         }
 
-        CountDownLatch latch = pendingConnectLatch;
         if (latch != null) {
             pendingConnectStatus = status;
             pendingConnectResultHandle = (status == 0x00) ? connHandle : -1;

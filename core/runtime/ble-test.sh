@@ -112,6 +112,7 @@ cat > "$T/src/android/content/IntentFilter.java" <<'J'
 package android.content;
 public class IntentFilter {
     public IntentFilter(String action) {}
+    public void addAction(String action) {}
 }
 J
 cat > "$T/src/android/content/BroadcastReceiver.java" <<'J'
