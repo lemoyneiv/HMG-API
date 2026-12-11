@@ -70,6 +70,26 @@ printf '{"id": "m", "version": "2.2.0", "hmgapi": ">=1.1.0", "hooks": {"points":
 check "check-points: ... its points from the SDK's own list" 0 "$(set +e; python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" >/dev/null 2>&1; echo $?)"
 printf '{"id": "m", "version": "2.2.0", "hmgapi": ">=1.1.0", "hooks": {"points": {"c.point": "observe"}}}\n' > "$CP/m/m/mod.json"
 check "check-points: ... a point it doesn't have: fails" 1 "$(set +e; python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" >/dev/null 2>&1; echo $?)"
+# optional points ({"mode": ..., "optional": true}): the object form needs a 2.0.0 floor; one the
+# floor release lacks is a warning when this SDK has it
+cpt() {   # cpt <"hmgapi"> <hooks.points>: exit code, then the last line
+    printf '{"id": "m", "version": "3.0.0", "hmgapi": "%s", "hooks": {"points": %s}}\n' "$1" "$2" > "$CP/m/m/mod.json"
+    set +e; out=$(HMGAPI_FLOOR_POINTS="$CP/floor.txt" python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" 2>&1); rc=$?; set -e
+    echo "$rc ${out##*
+}"
+}
+printf 'a.point\nb.point\nnew.point\n' > "$CP/sdk/points.txt"; echo 2.1.0 > "$CP/sdk/VERSION"; printf 'a.point\nb.point\n' > "$CP/floor.txt"
+check "check-points: object form on a 1.1.0 floor: fails" "1 FAIL  m: hook points in the object form (new.point) need \"hmgapi\" >=2.0.0: an older HMG-API doesn't load the mod" \
+    "$(cpt '>=1.1.0' '{"new.point": {"mode": "observe", "optional": true}}')"
+check "check-points: optional point newer than the floor, in the SDK: passes" "0 ok    m: \"hmgapi\" '>=2.0.0', SDK 2.1.0, 2 hook points all in 2.0.0" \
+    "$(cpt '>=2.0.0' '{"a.point": "observe", "new.point": {"mode": "observe", "optional": true}}')"
+check "check-points: ... with a warning" "warn  m: optional hook point new.point isn't in HMG-API 2.0.0: the mod loads without that hook there" \
+    "$(printf '{"id": "m", "version": "3.0.0", "hmgapi": ">=2.0.0", "hooks": {"points": {"new.point": {"mode": "observe", "optional": true}}}}\n' > "$CP/m/m/mod.json"; HMGAPI_FLOOR_POINTS="$CP/floor.txt" python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" | grep '^warn')"
+check "check-points: the same point, not optional: fails" "1 FAIL  m: not in HMG-API 2.0.0's hook points: new.point (raise \"hmgapi\" to the release that has them)" \
+    "$(cpt '>=2.0.0' '{"new.point": "observe"}')"
+check "check-points: an optional point the SDK doesn't have either (a typo): fails" "1 FAIL  m: not in HMG-API 2.0.0's hook points: typo.point (raise \"hmgapi\" to the release that has them)" \
+    "$(cpt '>=2.0.0' '{"typo.point": {"mode": "observe", "optional": true}}')"
+rm -f "$CP/floor.txt"
 
 # NEMESIS's package-version
 pv() { python3 tools/nemesis-version.py "$1" 2>/dev/null || echo none; }

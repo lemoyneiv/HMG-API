@@ -120,8 +120,8 @@ final class Mods {
     /**
      * What the hook plan gives a mod, at boot (load) and on a live load (lateLoad) alike: each
      * point it declared, with its mode, the points it doesn't hook because it declared more
-     * than they allow, and the points of apps this car doesn't install (idle) (ModContext.hook
-     * answers those with null and a log line).
+     * than they allow, the points of apps this car doesn't install (idle) and the optional
+     * points it can't hook here (skipped) (ModContext.hook answers those with null and a log line).
      */
     static void fromPlan(ModContext ctx, hmgapi.engine.HookPlan plan, String id) {
         for (Map.Entry<String, Map<String, String>> e : plan.points.entrySet()) {
@@ -137,6 +137,11 @@ final class Mods {
         if (idle != null) {
             ctx.capped.putAll(idle);
             for (String why : idle.values()) HmgApi.i("mods: " + id + ": " + why);
+        }
+        Map<String, String> skipped = plan.skipped.get(id);   // an optional point it can't hook here: the same
+        if (skipped != null) {
+            ctx.capped.putAll(skipped);
+            for (String why : skipped.values()) HmgApi.i("mods: " + id + ": " + why);
         }
     }
 

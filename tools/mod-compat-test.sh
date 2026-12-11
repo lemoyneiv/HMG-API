@@ -9,6 +9,7 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum 
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: wanted [$2], got [$3]"; fail=1; fi; }
 has() { case "$3" in *"$2"*) echo "ok    $1" ;; *) echo "FAIL  $1: wanted [$2] in [$3]"; fail=1 ;; esac; }
+hasnt() { case "$3" in *"$2"*) echo "FAIL  $1: [$2] in [$3]"; fail=1 ;; *) echo "ok    $1" ;; esac; }
 java -cp "$CP" hmgapi.engine.Signing keygen "$T/author.key" > /dev/null
 POINT=$(python3 -I -c 'import json, glob; print(sorted(p["id"] for f in glob.glob("core/hookpoints/*.json") for p in json.load(open(f))["points"])[0])')
 mk() {   # mk <id> <"hmgapi"> [hooks.points json]: a signed mod zip and its catalogue entry
@@ -43,6 +44,10 @@ has "... the engine's reason" "needs HMG-API >=99.0.0" "$out"
 mk gone ">=1.0.0" '{"framework.no_such_point": "before"}'
 run "$T/gone.json"
 has "a hook point this HMG-API doesn't have: fails, naming it" "hook points this HMG-API doesn't have: framework.no_such_point" "$out"
+mk soon ">=1.0.0" "{\"$POINT\": \"before\", \"framework.no_such_point\": {\"mode\": \"observe\", \"optional\": true}}"
+run "$T/soon.json"
+check "an optional point this HMG-API doesn't have: works (the engine loads the mod without it)" 0 $rc
+hasnt "... not named as missing" "doesn't have" "$out"
 
 run "$T/good.json" "$T/future.json"
 check "one bad mod among others: exit 1" 1 $rc

@@ -224,6 +224,52 @@ public final class HookPlanTest {
         p = HookPlan.late(loaded, "ev", json("ev"), on, KNOWN, null);
         check("live: optional not there: loads", why(p, "ev") == null, p.refused);
 
+        // optional hook points ({"mode": ..., "optional": true}): a mod loads without one it can't hook here
+        Map<String, String> lacks = new LinkedHashMap<String, String>();
+        lacks.put("androidauto.SensorSource.shutdown", "newer than this map");
+        Map<String, Map<String, Object>> opt = new LinkedHashMap<String, Map<String, Object>>();
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"observe\","
+                + " \"androidauto.SensorSource.shutdown\": {\"mode\": \"change\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("optional point not mapped here: the mod loads", why(p, "opt") == null && "observe".equals(p.points.get("launcher.MenuList.load").get("opt")), p.refused);
+        check("... without that hook", !p.points.containsKey("androidauto.SensorSource.shutdown"), p.points);
+        check("... and says why", has(p.skipped.get("opt") == null ? null : p.skipped.get("opt").get("androidauto.SensorSource.shutdown"),
+                "optional hook point androidauto.SensorSource.shutdown isn't mapped on this car (newer than this map): the mod loads without that hook"), p.skipped);
+        check("... in the plan's lines", has(String.valueOf(p.report()), "hooks    opt: optional hook point androidauto.SensorSource.shutdown isn't mapped"), p.report());
+        Set<String> withIt = new HashSet<String>(KNOWN);
+        withIt.add("androidauto.SensorSource.shutdown");
+        p = HookPlan.of(opt, withIt, null);
+        check("optional point mapped here: hooked with its mode", "change".equals(p.points.get("androidauto.SensorSource.shutdown").get("opt")) && p.skipped.isEmpty(), p.points);
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional point this HMG-API doesn't have: loads without it", why(p, "opt") == null
+                && has(String.valueOf(p.skipped.get("opt")), "isn't one this HMG-API has"), p.refused + " " + p.skipped);
+        p = HookPlan.of(opt, withIt, null, new HashSet<String>(Arrays.asList("androidauto.SensorSource.shutdown")));
+        check("optional point mapped on this unit only, change hook: loads without it", why(p, "opt") == null
+                && has(String.valueOf(p.skipped.get("opt")), "is mapped on this car only"), p.refused + " " + p.skipped);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"androidauto.SensorSource.shutdown\": \"change\"}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("the same point not optional: the mod's hooks don't load, as before", has(why(p, "opt"), "isn't mapped on this car"), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"framework.PgsService\": {\"mode\": \"observe\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional doesn't get round a safety point", has(why(p, "opt"), "a safety function"), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"androidauto.SensorSource.shutdown\": {\"mode\": \"watch\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("optional with an unknown mode: refused, as any point", has(why(p, "opt"), "mode \"watch\""), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": {\"mode\": \"observe\"}}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("object form without optional: a plain point", "observe".equals(p.points.get("launcher.MenuList.load").get("opt")), p.points);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": {\"mode\": \"replace\", \"optional\": true}}}}"));
+        opt.put("rep", Json.object("{\"id\": \"aaa\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"replace\"}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional mapped, a second replace: a conflict, as any point", has(why(p, "rep"), "both replace launcher.MenuList.load"), p.refused);
+        opt.remove("rep");
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"observe\","
+                + " \"androidauto.SensorSource.shutdown\": {\"mode\": \"change\", \"optional\": true}}}}"));
+        loaded.clear();
+        on.clear();
+        p = HookPlan.late(loaded, "opt", opt.get("opt"), on, KNOWN, lacks);
+        check("live: optional point not mapped: loads, skipped", why(p, "opt") == null && p.skipped.containsKey("opt"), p.refused + " " + p.skipped);
+
         // ModContext.modOn
         Set<String> here = new HashSet<String>(Arrays.asList("wire", "ev"));
         Map<String, Object> state = Json.object("{\"wire\": {\"enabled\": true}, \"ev\": {\"enabled\": false}, \"zwire\": {\"enabled\": true}}");

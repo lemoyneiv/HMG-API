@@ -66,6 +66,33 @@ runs at a low priority (nice 10, the lowest best-effort I/O priority) unless it 
 `"priority": "normal"`; ask only for work the driver waits on. In safe mode (the wiki's
 Troubleshooting page) no mod's service runs, `"boot"` ones included.
 
+### Optional hook points
+
+Each point a mod hooks is declared in `hooks.points` with its mode: `"observe"` (reads
+only), `"change"` (arguments or result) or `"replace"` (may skip the original). A declared
+point that a car's map lacks keeps all of the mod's hooks from loading on that car, so the
+mod never runs half-hooked.
+
+A point your mod can do without goes in the object form, with `"optional": true`
+(HMG-API 2.0.0 and later: `"hmgapi": ">=2.0.0"`; an older one doesn't load the mod):
+
+    "hooks": {"jar": "hooks.jar", "entry": "my.Entry", "points": {
+        "androidauto.SensorSource.init": "observe",
+        "androidauto.SensorSource.shutdown": {"mode": "observe", "optional": true}
+    }}
+
+Where the car's map has it, it works as any other point. Where it doesn't (not mapped on
+that car yet, not in the HMG-API the owner runs, or mapped on the car itself and your hook
+isn't `"observe"`), the mod loads without that hook. `ctx.hook(...)` returns null for it and
+logs why, so test for null and do without, or find the member another way. The install
+screen, `engine plan` and the Car Report (`hooks_skipped`) say which points were skipped.
+A safety point, an unknown mode or a second `"replace"` keep the mod from loading as before,
+optional or not.
+
+The SDK's checks (`check-points.py`) let an optional point be one the `"hmgapi"` floor
+release doesn't have yet, with a warning, if the SDK has it; the per-car plan tests don't
+count an optional point a car's map lacks.
+
 ### Points mapped on the car itself
 
 A point newer than HMG-API's map for a car is listed as missing there until a maintainer
