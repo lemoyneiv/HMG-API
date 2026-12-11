@@ -2,6 +2,26 @@
   "framework.Activity": {
     "class": "android.app.Activity"
   },
+  "framework.Activity.onNewIntent": {
+    "method": "onNewIntent",
+    "params": [
+      "android.content.Intent"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.Activity.onPause": {
+    "method": "onPause",
+    "params": [],
+    "ret": "void",
+    "static": false
+  },
+  "framework.Activity.onResume": {
+    "method": "onResume",
+    "params": [],
+    "ret": "void",
+    "static": false
+  },
   "framework.Activity.startActivityForResult": {
     "method": "startActivityForResult",
     "params": [
@@ -143,6 +163,38 @@
     "field": "processName",
     "static": false,
     "type": "java.lang.String"
+  },
+  "framework.AudioManager": {
+    "class": "android.media.AudioManager"
+  },
+  "framework.AudioManager.abandonAudioFocus": {
+    "method": "abandonAudioFocus",
+    "params": [
+      "android.media.AudioManager$OnAudioFocusChangeListener"
+    ],
+    "ret": "int",
+    "static": false
+  },
+  "framework.AudioManager.requestAudioFocus": {
+    "method": "requestAudioFocus",
+    "params": [
+      "android.media.AudioManager$OnAudioFocusChangeListener",
+      "int",
+      "int"
+    ],
+    "ret": "int",
+    "static": false
+  },
+  "framework.AudioManager.requestAudioFocusForMode": {
+    "method": "requestAudioFocus",
+    "params": [
+      "android.media.AudioManager$OnAudioFocusChangeListener",
+      "int",
+      "int",
+      "int"
+    ],
+    "ret": "int",
+    "static": false
   },
   "framework.BcmListener": {
     "class": "com.hkmc.bcm.IBCMListener"
@@ -405,6 +457,26 @@
       "android.content.Intent"
     ],
     "ret": "android.content.ComponentName",
+    "static": false
+  },
+  "framework.ContextWrapper": {
+    "class": "android.content.ContextWrapper"
+  },
+  "framework.ContextWrapper.startActivity": {
+    "method": "startActivity",
+    "params": [
+      "android.content.Intent"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.ContextWrapper.startActivityWithOptions": {
+    "method": "startActivity",
+    "params": [
+      "android.content.Intent",
+      "android.os.Bundle"
+    ],
+    "ret": "void",
     "static": false
   },
   "framework.CrossroadName": {
@@ -1067,6 +1139,17 @@
     "ret": "java.lang.String",
     "static": true
   },
+  "framework.NaviTbtTrapInfo": {
+    "class": "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
+  },
+  "framework.NaviTbtTrapInfo.barGraphLevel": {
+    "field": "barGraphLevel",
+    "static": false,
+    "type": "int"
+  },
+  "framework.NaviTbtTrapInfo.new": {
+    "ctor": []
+  },
   "framework.NavigationCluster": {
     "class": "com.hkmc.cluster.NavigationCluster"
   },
@@ -1217,6 +1300,38 @@
       "float",
       "int",
       "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.NavigationCluster.updateTbtTrapInfo": {
+    "method": "updateTBTTrapInfo",
+    "params": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.NavigationCluster.updateTbtTrapInfoNew": {
+    "method": "updateTBTTrapInfoNew",
+    "params": [
+      "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
     ],
     "ret": "void",
     "static": false
@@ -1967,49 +2082,6 @@
     "params": [
       "android.content.ComponentName",
       "boolean"
-    ],
-    "ret": "void",
-    "static": false
-  },
-  "framework.NaviTbtTrapInfo": {
-    "class": "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
-  },
-  "framework.NaviTbtTrapInfo.barGraphLevel": {
-    "field": "barGraphLevel",
-    "static": false,
-    "type": "int"
-  },
-  "framework.NaviTbtTrapInfo.new": {
-    "ctor": []
-  },
-  "framework.NavigationCluster.updateTbtTrapInfo": {
-    "method": "updateTBTTrapInfo",
-    "params": [
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int",
-      "int"
-    ],
-    "ret": "void",
-    "static": false
-  },
-  "framework.NavigationCluster.updateTbtTrapInfoNew": {
-    "method": "updateTBTTrapInfoNew",
-    "params": [
-      "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
     ],
     "ret": "void",
     "static": false

@@ -232,6 +232,23 @@ public final class HookPlanTest {
         check("modOn: loaded, switched off since", !HookPlan.on("ev", here, state), "true");
         check("modOn: on, but not loaded in this process", !HookPlan.on("zwire", here, state), "true");
         check("modOn: not installed", !HookPlan.on("nope", here, state), "true");
+
+        // egmp-aa-ev <= 0.8.4 forward-looking SensorSource.shutdown observe compatibility
+        Set<String> aaKnown = new HashSet<String>(Arrays.asList("androidauto.SensorSource.init", "androidauto.SensorSource.shutdown"));
+        Map<String, Map<String, Object>> egmpMods = new LinkedHashMap<String, Map<String, Object>>();
+        String legacyInit = "gpm." + "sensor_source.init";
+        egmpMods.put("egmp-aa-ev", Json.object("{\"id\":\"egmp-aa-ev\",\"version\":\"0.8.4\",\"hooks\":{\"entry\":\"x.X\",\"points\":{\"" + legacyInit + "\":\"change\"}}}"));
+        HookPlan ep = HookPlan.of(egmpMods, aaKnown, null);
+        check("egmp-aa-ev 0.8.4: grants observe on androidauto.SensorSource.shutdown when mapped",
+                why(ep, "egmp-aa-ev") == null && ep.points.get("androidauto.SensorSource.shutdown") != null
+                        && "observe".equals(ep.points.get("androidauto.SensorSource.shutdown").get("egmp-aa-ev")), ep.points);
+        HookPlan epUnmapped = HookPlan.of(egmpMods, new HashSet<String>(Arrays.asList("androidauto.SensorSource.init")), null);
+        check("egmp-aa-ev 0.8.4: still loads when androidauto.SensorSource.shutdown isn't mapped",
+                why(epUnmapped, "egmp-aa-ev") == null && epUnmapped.points.get("androidauto.SensorSource.shutdown") == null, epUnmapped.refused);
+        egmpMods.put("egmp-aa-ev", Json.object("{\"id\":\"egmp-aa-ev\",\"version\":\"0.8.5\",\"hooks\":{\"entry\":\"x.X\",\"points\":{\"androidauto.SensorSource.init\":\"change\"}}}"));
+        HookPlan epNew = HookPlan.of(egmpMods, aaKnown, null);
+        check("egmp-aa-ev >= 0.8.5: requires explicit mod.json declaration",
+                epNew.points.get("androidauto.SensorSource.shutdown") == null, epNew.points);
         System.exit(fail);
     }
 

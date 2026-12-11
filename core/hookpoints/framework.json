@@ -4028,6 +4028,128 @@
         "ret": "void"
       },
       "about": "the trap frame as one object (speed limit, cameras, tolls and the countdown bar)"
+    },
+    {
+      "id": "framework.Activity.onPause",
+      "kind": "method",
+      "of": "framework.Activity",
+      "find": {
+        "name": "onPause",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "Activity pause lifecycle callback"
+    },
+    {
+      "id": "framework.Activity.onNewIntent",
+      "kind": "method",
+      "of": "framework.Activity",
+      "find": {
+        "name": "onNewIntent",
+        "params": [
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      },
+      "about": "Activity re-launch intent delivery callback"
+    },
+    {
+      "id": "framework.Activity.onResume",
+      "kind": "method",
+      "of": "framework.Activity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "Activity resume lifecycle callback"
+    },
+    {
+      "id": "framework.AudioManager",
+      "kind": "class",
+      "find": {
+        "name": "android.media.AudioManager"
+      },
+      "about": "Android audio focus and stream manager"
+    },
+    {
+      "id": "framework.AudioManager.requestAudioFocus",
+      "kind": "method",
+      "of": "framework.AudioManager",
+      "find": {
+        "name": "requestAudioFocus",
+        "params": [
+          "android.media.AudioManager$OnAudioFocusChangeListener",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "requests audio focus on a stream with a duration hint"
+    },
+    {
+      "id": "framework.AudioManager.requestAudioFocusForMode",
+      "kind": "method",
+      "of": "framework.AudioManager",
+      "find": {
+        "name": "requestAudioFocus",
+        "params": [
+          "android.media.AudioManager$OnAudioFocusChangeListener",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "HKMC 4-arg requestAudioFocus overload passing the MICOM mode alongside stream and duration hint"
+    },
+    {
+      "id": "framework.AudioManager.abandonAudioFocus",
+      "kind": "method",
+      "of": "framework.AudioManager",
+      "find": {
+        "name": "abandonAudioFocus",
+        "params": [
+          "android.media.AudioManager$OnAudioFocusChangeListener"
+        ],
+        "ret": "int"
+      },
+      "about": "abandons audio focus for a registered listener"
+    },
+    {
+      "id": "framework.ContextWrapper",
+      "kind": "class",
+      "find": {
+        "name": "android.content.ContextWrapper"
+      },
+      "about": "Android Context wrapper base for Application, Service and Activity"
+    },
+    {
+      "id": "framework.ContextWrapper.startActivity",
+      "kind": "method",
+      "of": "framework.ContextWrapper",
+      "find": {
+        "name": "startActivity",
+        "params": [
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      },
+      "about": "starts an Activity from a ContextWrapper without launch options"
+    },
+    {
+      "id": "framework.ContextWrapper.startActivityWithOptions",
+      "kind": "method",
+      "of": "framework.ContextWrapper",
+      "find": {
+        "name": "startActivity",
+        "params": [
+          "android.content.Intent",
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      },
+      "about": "starts an Activity from a ContextWrapper with launch options"
     }
   ]
 }

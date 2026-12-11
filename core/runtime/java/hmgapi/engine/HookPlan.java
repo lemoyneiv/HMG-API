@@ -159,13 +159,31 @@ public final class HookPlan {
         return why != null && why.startsWith("conflict") ? "conflict" : "error";
     }
 
-    /** a mod.json whose hooks.points use the current ids (the rest as it was) */
-    @SuppressWarnings("unchecked")
+    /**
+     * A mod.json whose hooks.points use the current ids (the rest as it was), plus
+     * egmp-aa-ev <= 0.8.4's observe-only androidauto.SensorSource.shutdown hook when mapped
+     * (0.8.4 shipped on 1.x before the point existed in HMG-API's catalogue, while its
+     * HmgApiEntry checked Points.has on the old sensor shutdown id -> mod.hook(...) before
+     * falling back to Bridge.hookMethod).
+     */
     static Map<String, Object> withCurrentIds(Map<String, Object> mod) {
+        return withCurrentIds(null, mod, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> withCurrentIds(String id, Map<String, Object> mod, Set<String> known) {
         Object hooks = mod.get("hooks");
         if (!(hooks instanceof Map) || !(((Map<String, Object>) hooks).get("points") instanceof Map)) return mod;
+        Map<String, Object> pts = PointIds.canonicalKeys((Map<String, Object>) ((Map<String, Object>) hooks).get("points"));
+        if ("egmp-aa-ev".equals(id) && in(version(mod), "<=0.8.4", false)
+                && pts.containsKey("androidauto.SensorSource.init")
+                && !pts.containsKey("androidauto.SensorSource.shutdown")
+                && (known == null || known.contains("androidauto.SensorSource.shutdown"))) {
+            pts = new LinkedHashMap<String, Object>(pts);
+            pts.put("androidauto.SensorSource.shutdown", OBSERVE);
+        }
         Map<String, Object> h = new LinkedHashMap<String, Object>((Map<String, Object>) hooks);
-        h.put("points", PointIds.canonicalKeys((Map<String, Object>) h.get("points")));
+        h.put("points", pts);
         Map<String, Object> out = new LinkedHashMap<String, Object>(mod);
         out.put("hooks", h);
         return out;
@@ -182,7 +200,9 @@ public final class HookPlan {
         HookPlan p = new HookPlan();
         // mods may still name points by their old ids (docs/hook-naming.md): plan with the new ones
         Map<String, Map<String, Object>> fixed = new LinkedHashMap<String, Map<String, Object>>();
-        for (Map.Entry<String, Map<String, Object>> m : mods.entrySet()) fixed.put(m.getKey(), withCurrentIds(m.getValue()));
+        for (Map.Entry<String, Map<String, Object>> m : mods.entrySet()) {
+            fixed.put(m.getKey(), withCurrentIds(m.getKey(), m.getValue(), known));
+        }
         mods = fixed;
         // order: requires first, then by id (a loop is broken by id)
         Set<String> done = new LinkedHashSet<String>();
