@@ -83,6 +83,11 @@ final class HmgApi {
         } catch (Throwable t) {
             e("projection AP", t);
         }
+        try {
+            BtStandby.zygote();   // suppress BTCM 2s auto-enable while /dev/.openlink-bt or /dev/.hmgapi-bounce-bt active
+        } catch (Throwable t) {
+            e("bt standby", t);
+        }
         MethodHook bind = new MethodHook() {
                     @Override
                     protected void beforeHookedMethod(Param param) {
@@ -178,6 +183,7 @@ final class HmgApi {
                 if (Points.need("CarPlay projection", "carplay")) ProjectionHooks.dipo(app);
             } else if (BleHooks.PACKAGE.equals(app.packageName)) {
                 BleHooks.init(app, Mods.bleAllowed());
+                BtcmFastConnect.init(app);
             }
             else if (Mods.APP_PACKAGE.equals(app.packageName)) {
                 Hooks.findClass("hmgapi.app.HmgApiStatus", app.classLoader).getField("json")

@@ -379,6 +379,8 @@ final class Input {
     static void systemServer(ClassLoader cl) {}
 }
 final class ProjectionAp { static void zygote() {} }
+final class BtStandby { static void zygote() {} }
+final class BtcmFastConnect { static void init(LoadedApp app) {} }
 final class CarEvents { static void systemServer(ClassLoader cl) {} }
 final class NativePatch { static void zygoteInit() {} }
 final class SelfTest { static void selfTest() {} }
