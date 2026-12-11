@@ -43,6 +43,11 @@
       "field": "mLock",
       "type": "java.lang.Object",
       "static": false
+    },
+    "launcher.MenuList.new": {
+      "ctor": [
+        "android.content.Context"
+      ]
     }
   }
 }

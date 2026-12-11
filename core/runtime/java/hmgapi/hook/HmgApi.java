@@ -184,6 +184,11 @@ final class HmgApi {
                         .set(null, Mods.statusJson(Updates.state()));
             }
             if ("com.android.launcher3".equals(app.packageName) && app.context != null) {
+                try {
+                    LauncherReload.start(app.context);
+                } catch (Throwable t) {
+                    e("launcher reload", t);
+                }
                 StarKey.start(app.context);
                 Updates.apply(app.context);
             }
@@ -211,7 +216,7 @@ final class HmgApi {
 
     static volatile Context appContext;   // this process's context, for icons and labels
     static volatile Context launcherContext;
-    static boolean savedSynced;
+    static volatile boolean savedSynced;
     private static final Object SAVED_MENU_LOCK = new Object();
 
     static void launcher(ClassLoader cl) throws Exception {

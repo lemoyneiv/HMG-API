@@ -98,7 +98,7 @@ public final class Engine {
         return b.toString();
     }
 
-    public static final String HMGAPI_VERSION = "1.1.0";
+    public static final String HMGAPI_VERSION = "2.0.0-alpha.1";
     /**
      * The release a pre-release leads to (1.1.0 for 1.1.0-rc.1): what a mod's "hmgapi"
      * range of final versions is checked against (Version.meetsHmgapi). Updates compare

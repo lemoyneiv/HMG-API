@@ -67,6 +67,7 @@ final class Live {
         if (mods == null) return;
         stateMods = mods;
         Mods.syncLiveEnabled(mods);
+        LauncherReload.onStateSynced(mods);
         for (Mods.Loaded m : new java.util.ArrayList<Mods.Loaded>(Mods.withHooks)) {
             ModContext ctx = m.context;
             Map<String, Object> s = (Map<String, Object>) mods.get(ctx.id);

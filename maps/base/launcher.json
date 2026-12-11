@@ -24,8 +24,8 @@
   },
   "launcher.MenuList.items": {
     "field": "by",
-    "type": "java.util.List",
-    "static": false
+    "static": false,
+    "type": "java.util.List"
   },
   "launcher.MenuList.load": {
     "method": "load",
@@ -35,7 +35,12 @@
   },
   "launcher.MenuList.lock": {
     "field": "mLock",
-    "type": "java.lang.Object",
-    "static": false
+    "static": false,
+    "type": "java.lang.Object"
+  },
+  "launcher.MenuList.new": {
+    "ctor": [
+      "android.content.Context"
+    ]
   }
 }
