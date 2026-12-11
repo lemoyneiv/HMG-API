@@ -250,7 +250,10 @@ final class Mods {
     static final List<Info> infos = new ArrayList<Info>();
     static final List<StarAction> starActions = new ArrayList<StarAction>();
     static JSONObject hmgapiSettings = new JSONObject();
-    static final List<LauncherEntry> launcher = new ArrayList<LauncherEntry>();
+    static final List<LauncherEntry> launcher = new java.util.concurrent.CopyOnWriteArrayList<LauncherEntry>();
+    static final java.util.Set<String> launcherMods = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    static final Map<String, List<String>> bootDisabledTiles = new java.util.concurrent.ConcurrentHashMap<String, List<String>>();
+    static volatile Map<String, Boolean> liveEnabled;
     static final List<Loaded> withHooks = new ArrayList<Loaded>();
     static hmgapi.engine.HookPlan plan;
     static final java.util.Set<String> installedIds = new java.util.LinkedHashSet<String>();
@@ -303,6 +306,8 @@ final class Mods {
             }
             if (new File(dir, ".disabled").exists()) {
                 info.state = "disabled";
+                List<String> tiles = SavedMenuSync.declaredClasses(id, dir);
+                if (!tiles.isEmpty()) bootDisabledTiles.put(id, tiles);
                 HmgApi.i("mods: " + id + " is disabled");
                 continue;
             }
@@ -314,6 +319,7 @@ final class Mods {
             if (plan.refused.containsKey(id)) {
                 info.state = hmgapi.engine.HookPlan.state(plan.refused.get(id));
                 info.error = plan.refused.get(id);
+                launcherMods.add(id);
                 HmgApi.i("mods: " + id + " not loaded: " + info.error);
                 continue;
             }
@@ -322,6 +328,7 @@ final class Mods {
             } catch (Throwable t) {
                 info.state = "error";
                 info.error = String.valueOf(t);
+                launcherMods.add(id);
                 HmgApi.e("mods: " + id + " not loaded", t);
             }
         }
@@ -330,7 +337,8 @@ final class Mods {
     }
 
     private static void loadOne(String id, File dir, Info info) throws Throwable {
-        JSONObject mod = new JSONObject(read(new File(dir, "mod.json")));
+        String text = read(new File(dir, "mod.json"));
+        JSONObject mod = new JSONObject(text);
         if (!id.equals(mod.optString("id"))) {
             throw new IllegalArgumentException("mod.json id \"" + mod.optString("id") + "\" doesn't match folder " + id);
         }
@@ -338,36 +346,32 @@ final class Mods {
         info.name = mod.optString("name", id);
         info.version = version;
         info.description = mod.optString("description", "");
-        if (mod.has("system")) {
+        Map<String, Object> raw = Json.object(text);
+        if (raw.containsKey("system")) {
             Map<String, Object> hmgapi = hmgapiRaw();
-            Map<String, Object> mj = Json.object(read(new File(dir, "mod.json")));
-            String why = SystemCheck.check(mj.get("system"), facts(hmgapi), SystemCheck.asksHotspot(mj));
-            if (why != null && !SystemCheck.ignored(hmgapi, id)) {
+            List<String> sysLogs = new ArrayList<String>();
+            String why = SavedMenuSync.checkSystem(id, raw, hmgapi, facts(hmgapi), sysLogs);
+            for (String line : sysLogs) HmgApi.i(line);
+            if (why != null) {
                 info.state = "unsupported";
                 info.error = why;
+                launcherMods.add(id);
                 HmgApi.i("mods: " + id + " not loaded: " + why);
                 return;
             }
-            if (why != null) HmgApi.i("mods: " + id + ": " + why + "; overrides.ignore_system is set, loading it at the owner's risk");
         }
         ModContext ctx = new ModContext(id, version, dir, settings(id, dir));
         fromPlan(ctx, plan, id);
 
-        JSONObject provides = mod.optJSONObject("provides");
-        JSONArray entries = provides == null ? null : provides.optJSONArray("launcher");
-        for (int i = 0; entries != null && i < entries.length(); i++) {
-            JSONObject e = entries.getJSONObject(i);
-            String pkg = e.getString("package"), cls = e.getString("class");
-            if (cls.startsWith(".")) cls = pkg + cls;
-            LauncherEntry le = new LauncherEntry(id, pkg, cls, e.optString("title", null), launcher.size());
-            le.iconDay = picture(dir, e.optString("icon", null));
-            le.iconNight = picture(dir, e.optString("icon_night", null));
-            le.iconDisabledDay = picture(dir, e.optString("icon_disabled", null));
-            le.iconDisabledNight = picture(dir, e.optString("icon_disabled_night", null));
-            launcher.add(le);
-            info.launcher++;
+        synchronized (launcherMods) {
+            launcherMods.add(id);
+            for (LauncherEntry le : launcherEntriesOf(id, dir, raw, true)) {
+                launcher.add(le);
+                info.launcher++;
+            }
         }
 
+        JSONObject provides = mod.optJSONObject("provides");
         JSONArray star = provides == null ? null : provides.optJSONArray("star_key");
         for (int i = 0; star != null && i < star.length(); i++) {
             JSONObject a = star.getJSONObject(i);
@@ -382,7 +386,6 @@ final class Mods {
             info.starKey++;
         }
 
-        Map<String, Object> raw = Json.object(read(new File(dir, "mod.json")));
         rawOf.put(id, raw);
         for (hmgapi.engine.Version.Dep d : hmgapi.engine.Version.deps(raw.get("requires"))) ctx.requires.add(d.id);
         JSONObject hooks = mod.optJSONObject("hooks");
@@ -402,13 +405,13 @@ final class Mods {
 
     /** hmgapi.json as plain maps (SystemCheck's form); read once, only if a mod has requirements. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> hmgapiRaw() {
+    private static synchronized Map<String, Object> hmgapiRaw() {
         if (hmgapiRaw == null) hmgapiRaw = Json.object(hmgapiSettings.toString());
         return hmgapiRaw;
     }
 
     @SuppressWarnings("unchecked")
-    private static SystemCheck.Facts facts(Map<String, Object> hmgapi) {
+    private static synchronized SystemCheck.Facts facts(Map<String, Object> hmgapi) {
         if (facts == null) {
             facts = new SystemCheck.Facts("", (Map<String, Object>) hmgapi.get("car"));
             facts.basePowersWifi = BaseState.powersWifi("", hmgapi);
@@ -496,49 +499,98 @@ final class Mods {
         }
     }
 
-    /** a PNG in the mod's folder (at most 256 KB), or null */
-    static byte[] picture(File dir, String rel) {
-        if (rel == null || rel.isEmpty() || rel.startsWith("/") || rel.contains("..")) return null;
-        File f = new File(dir, rel);
-        if (!f.isFile() || f.length() > 256 * 1024) {
-            HmgApi.i("mods: " + dir.getName() + ": tile picture " + rel + " missing or over 256 KB");
-            return null;
+    /**
+     * Validates mod.json id + system requirements and builds a mod's LauncherEntry list
+     * (including all four optional tile pictures). Shared by boot loading (loadOne) and
+     * live enable (syncLiveEnabled); callers hold launcherMods so indices stay contiguous.
+     */
+    static List<LauncherEntry> launcherEntriesOf(String id, File dir, Map<String, Object> raw, boolean systemChecked) {
+        boolean checkSys = !systemChecked && raw != null && raw.containsKey("system");
+        Map<String, Object> hmgapi = checkSys ? hmgapiRaw() : null;
+        SystemCheck.Facts f = checkSys ? facts(hmgapi) : null;
+        List<String> logs = new ArrayList<String>();
+        List<SavedMenuSync.Tile> tiles = SavedMenuSync.tilesOf(id, dir, raw, hmgapi, f, logs);
+        for (String line : logs) HmgApi.i(line);
+        if (tiles == null || tiles.isEmpty()) return Collections.emptyList();
+        List<LauncherEntry> out = new ArrayList<LauncherEntry>(tiles.size());
+        int base = launcher.size();
+        for (int i = 0; i < tiles.size(); i++) {
+            SavedMenuSync.Tile t = tiles.get(i);
+            LauncherEntry le = new LauncherEntry(id, t.packageName, t.className, t.title, base + i);
+            le.iconDay = t.iconDay;
+            le.iconNight = t.iconNight;
+            le.iconDisabledDay = t.iconDisabledDay;
+            le.iconDisabledNight = t.iconDisabledNight;
+            out.add(le);
         }
-        try {
-            byte[] b = readBytes(f);
-            return b.length == 0 ? null : b;
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    static byte[] readBytes(File f) throws IOException {
-        InputStream in = new FileInputStream(f);
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
-            return out.toByteArray();
-        } finally {
-            in.close();
-        }
+        return out;
     }
 
     static List<LauncherEntry> launcherEntries() {
         return Collections.unmodifiableList(launcher);
     }
 
-    static String read(File f) throws IOException {
-        InputStream in = new FileInputStream(f);
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
-            return out.toString("UTF-8");
-        } finally {
-            in.close();
+    static boolean modEnabled(String id) {
+        if ("hmgapi".equals(id)) return true;
+        Map<String, Boolean> m = liveEnabled;
+        return m == null || Boolean.TRUE.equals(m.get(id));
+    }
+
+    static boolean modInstalled(String id) {
+        return "hmgapi".equals(id) || (id != null && new File(MODS, id).isDirectory());
+    }
+
+    static boolean declaresLauncherTile(String id) {
+        return id != null && !"hmgapi".equals(id) && !SavedMenuSync.declaredClasses(id, new File(MODS, id)).isEmpty();
+    }
+
+    /** Tile classes of mods that were disabled at boot and are still installed on disk. */
+    static java.util.Set<String> disabledLauncherClasses() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<String>();
+        for (Map.Entry<String, List<String>> e : bootDisabledTiles.entrySet()) {
+            String id = e.getKey();
+            if (!launcherMods.contains(id) && new File(MODS, id).isDirectory()) {
+                out.addAll(e.getValue());
+            }
         }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    static void syncLiveEnabled(Map<String, Object> mods) {
+        if (mods == null) return;
+        Map<String, Boolean> prev = liveEnabled;
+        Map<String, Boolean> next = new java.util.HashMap<String, Boolean>();
+        for (Map.Entry<String, Object> e : mods.entrySet()) {
+            String id = e.getKey();
+            Object v = e.getValue();
+            Map<String, Object> ms = v instanceof Map ? (Map<String, Object>) v : null;
+            boolean on = ms != null && Boolean.TRUE.equals(ms.get("enabled"));
+            next.put(id, Boolean.valueOf(on));
+            if (SavedMenuSync.claimLiveLauncher(id, ms, launcherMods)) {
+                try {
+                    File dir = new File(MODS, id);
+                    File mj = new File(dir, "mod.json");
+                    if (mj.isFile()) {
+                        Map<String, Object> raw = Json.object(read(mj));
+                        synchronized (launcherMods) {
+                            launcher.addAll(launcherEntriesOf(id, dir, raw, false));
+                        }
+                    }
+                } catch (Exception ex) {
+                    HmgApi.e("mods: live launcher entries of " + id, ex);
+                }
+            }
+        }
+        liveEnabled = next;
+        if (!next.equals(prev)) HmgApi.onLiveModsChanged();
+    }
+
+    static String read(File f) throws IOException {
+        return new String(readBytes(f), "UTF-8");
+    }
+
+    static byte[] readBytes(File f) throws IOException {
+        return SavedMenuSync.readBytes(f);
     }
 }

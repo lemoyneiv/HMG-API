@@ -98,4 +98,25 @@ java -cp "$CP" hmgapi.engine.ProtectedTest core/hookpoints || fail=1
 # the mod loader's own decisions (hook.Mods: boot and live loads), on a mods folder
 javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/HookPlanTest.java
 mkdir -p $T/loader; java -cp "$CP" hmgapi.engine.HookPlanTest $T/loader || fail=1
+
+# hook priority ordering (Bridge.insertHook), tile loading, and saved-menu coordination (hook.SavedMenuSync)
+mkdir -p $T/sms $T/sms-src/hmgapi/hook
+cat > $T/sms-src/hmgapi/hook/BridgePeers.java <<'J'
+package hmgapi.hook;
+import java.io.File;
+import java.util.*;
+final class ModContext { static final class Guard extends MethodHook { final Mods.Loaded mod = null; } }
+final class Mods {
+    static final class Loaded { String id; }
+    static final Map<String, ClassLoader> loaders = Collections.emptyMap(), parts = Collections.emptyMap();
+    static byte[] readBytes(File f) { return new byte[0]; }
+}
+J
+javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$T/sms" \
+    $T/sms-src/hmgapi/hook/BridgePeers.java \
+    core/runtime/java/hmgapi/hook/MethodHook.java \
+    core/runtime/java/hmgapi/hook/Bridge.java \
+    core/runtime/java/hmgapi/hook/SavedMenuSync.java \
+    core/runtime/test/hmgapi/hook/SavedMenuSyncTest.java
+java -cp "$CP:$T/sms" hmgapi.hook.SavedMenuSyncTest "$T/sms" || fail=1
 exit $fail
