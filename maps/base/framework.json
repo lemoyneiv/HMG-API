@@ -95,13 +95,13 @@
   },
   "framework.ActivityRecord.packageName": {
     "field": "packageName",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.ActivityRecord.realActivity": {
     "field": "realActivity",
-    "type": "android.content.ComponentName",
-    "static": false
+    "static": false,
+    "type": "android.content.ComponentName"
   },
   "framework.ActivityStack": {
     "class": "com.android.server.am.ActivityStack"
@@ -128,21 +128,21 @@
   },
   "framework.ActivityThread.initialApplication": {
     "field": "mInitialApplication",
-    "type": "android.app.Application",
-    "static": false
+    "static": false,
+    "type": "android.app.Application"
   },
   "framework.AppBindData": {
     "class": "android.app.ActivityThread$AppBindData"
   },
   "framework.AppBindData.appInfo": {
     "field": "appInfo",
-    "type": "android.content.pm.ApplicationInfo",
-    "static": false
+    "static": false,
+    "type": "android.content.pm.ApplicationInfo"
   },
   "framework.AppBindData.processName": {
     "field": "processName",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.BcmListener": {
     "class": "com.hkmc.bcm.IBCMListener"
@@ -160,18 +160,18 @@
   },
   "framework.BcmListenerStub.doors": {
     "field": "TRANSACTION_onDoorAllStateChanged",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.BcmListenerStub.driveMode": {
     "field": "TRANSACTION_onDriveModeChanged",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.BcmListenerStub.heating": {
     "field": "TRANSACTION_onRemoteTeleHeatingStatusChanged",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.BcmService": {
     "class": "com.hkmc.bcm.IBCMService"
@@ -263,71 +263,71 @@
   },
   "framework.BuildInfo.region": {
     "field": "REGION",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.CarServices": {
     "class": "com.hkmc.Service"
   },
   "framework.CarServices.bcm": {
     "field": "BCM_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.cluster": {
     "field": "CLUSTER_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.datc": {
     "field": "DATC_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.factory": {
     "field": "FACTORY_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.hev": {
     "field": "HEV_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.micomData": {
     "field": "MICOMDATA_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.pgs": {
     "field": "PGS_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.power": {
     "field": "POWER_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.regulation": {
     "field": "REGULATION_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.system": {
     "field": "SYSTEM_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.usm": {
     "field": "USM_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.CarServices.vr": {
     "field": "VR_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.ClusterListener": {
     "class": "com.hkmc.cluster.INavigationClusterListener"
@@ -345,8 +345,8 @@
   },
   "framework.ClusterListenerStub.batteryInfo": {
     "field": "TRANSACTION_onHandleBatteryInfoResp",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.ClusterService": {
     "class": "com.hkmc.cluster.IClusterService"
@@ -412,8 +412,8 @@
   },
   "framework.CrossroadName.name": {
     "field": "name",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.CrossroadName.new": {
     "ctor": []
@@ -434,8 +434,8 @@
   },
   "framework.DatcListenerStub.status": {
     "field": "TRANSACTION_onDatcStatus",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.DatcService": {
     "class": "com.hkmc.datc.IDATCService"
@@ -481,8 +481,8 @@
   },
   "framework.DatcStatus.creator": {
     "field": "CREATOR",
-    "type": "android.os.Parcelable$Creator",
-    "static": true
+    "static": true,
+    "type": "android.os.Parcelable$Creator"
   },
   "framework.DatcStatus.outsideTempCelsius": {
     "method": "getAmbientTempC",
@@ -507,16 +507,16 @@
   },
   "framework.DestinationName.name": {
     "field": "name",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.DestinationName.new": {
     "ctor": []
   },
   "framework.DestinationName.type": {
     "field": "type",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.DipoManager": {
     "class": "android.dipo.DiPOManager"
@@ -611,68 +611,68 @@
   },
   "framework.HevFlag.acChargeTarget": {
     "field": "TARGET_SOC_SLOW",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.batteryCompressorPower": {
     "field": "DATC_BATTERYCOMPPWRCON_W",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.batteryConditioning": {
     "field": "EV_BATTERYCONDITIONING",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.batteryConditioningFailure": {
     "field": "BMS_BATTCONDFAILPOPUP",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.climatePower": {
     "field": "DATC_CLMTPWRCNSMPTN_W",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.dcChargeMinutes": {
     "field": "NOT_CHAR_QUICK_REM_TIME_EV",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.dcChargeTarget": {
     "field": "TARGET_SOC_QUICK",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.displayStateOfCharge": {
     "field": "DISPLAY_SOC",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.energyCapacity": {
     "field": "BMS_EVENERGYCAPA",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.energyMap": {
     "field": "ENERGYMAP_1000MS",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.evReady": {
     "field": "EV_RDY",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.odometer": {
     "field": "ODOMETER",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevFlag.otherElectronicsPower": {
     "field": "PWR_OTHER_ECU",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.HevService": {
     "class": "com.hkmc.hev.IHEVService"
@@ -734,16 +734,16 @@
   },
   "framework.HkmcLoader.classLoader": {
     "field": "mClassLoader",
-    "type": "java.lang.ClassLoader",
-    "static": false
+    "static": false,
+    "type": "java.lang.ClassLoader"
   },
   "framework.HscanAdapter": {
     "class": "com.hkmc.telematics.hscan.tm_interface.TM_HSCANAdapter"
   },
   "framework.HscanAdapter.serviceName": {
     "field": "TM_HSCAN_SERVICE",
-    "type": "java.lang.String",
-    "static": true
+    "static": true,
+    "type": "java.lang.String"
   },
   "framework.HscanService": {
     "class": "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService"
@@ -1391,13 +1391,13 @@
   },
   "framework.PowerListenerStub.powerStatusChanged": {
     "field": "TRANSACTION_onPowerStatusChanged",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.PowerListenerStub.systemOff": {
     "field": "TRANSACTION_onSystemOff",
-    "type": "int",
-    "static": true
+    "static": true,
+    "type": "int"
   },
   "framework.PowerManagerService": {
     "class": "com.android.server.power.PowerManagerService"
@@ -1466,13 +1466,13 @@
   },
   "framework.ProcessRecord.pid": {
     "field": "pid",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.ProcessRecord.processName": {
     "field": "processName",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.RegulationActivityManager": {
     "class": "com.hkmc.regulation.RegulationActivityManager"
@@ -1660,46 +1660,46 @@
   },
   "framework.TurnList.direction": {
     "field": "direction",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.TurnList.distance": {
     "field": "distance",
-    "type": "float",
-    "static": false
+    "static": false,
+    "type": "float"
   },
   "framework.TurnList.exitNumber": {
     "field": "exitNumber",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.TurnList.name": {
     "field": "name",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.TurnList.new": {
     "ctor": []
   },
   "framework.TurnList.number": {
     "field": "no",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.TurnList.traffic": {
     "field": "traffic",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.TurnList.type": {
     "field": "type",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.TurnList.unit": {
     "field": "unit",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.UsbHostManager": {
     "class": "com.android.server.usb.UsbHostManager"
@@ -1921,23 +1921,23 @@
   },
   "framework.WifiConfiguration.apMode": {
     "field": "apMode",
-    "type": "int",
-    "static": false
+    "static": false,
+    "type": "int"
   },
   "framework.WifiConfiguration.connectivityPsk": {
     "field": "ConnectivityPSK",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.WifiConfiguration.connectivitySsid": {
     "field": "ConnectivitySSID",
-    "type": "java.lang.String",
-    "static": false
+    "static": false,
+    "type": "java.lang.String"
   },
   "framework.WifiConfiguration.is24GhzBand": {
     "field": "is24GHzBand",
-    "type": "boolean",
-    "static": false
+    "static": false,
+    "type": "boolean"
   },
   "framework.WindowManagerImpl": {
     "class": "android.view.WindowManagerImpl"
@@ -1967,6 +1967,49 @@
     "params": [
       "android.content.ComponentName",
       "boolean"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.NaviTbtTrapInfo": {
+    "class": "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
+  },
+  "framework.NaviTbtTrapInfo.barGraphLevel": {
+    "field": "barGraphLevel",
+    "static": false,
+    "type": "int"
+  },
+  "framework.NaviTbtTrapInfo.new": {
+    "ctor": []
+  },
+  "framework.NavigationCluster.updateTbtTrapInfo": {
+    "method": "updateTBTTrapInfo",
+    "params": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "framework.NavigationCluster.updateTbtTrapInfoNew": {
+    "method": "updateTBTTrapInfoNew",
+    "params": [
+      "com.hkmc.cluster.NavigationCluster$NaviTbtTrapInfo"
     ],
     "ret": "void",
     "static": false

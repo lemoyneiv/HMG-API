@@ -291,6 +291,9 @@ point's id doesn't follow them, so a word choice the rules can't make goes in it
 | `framework.mode_manager_service` | `framework.ModeManagerService` |  |
 | `framework.mode_manager_service.intercept_key_dispatching` | `framework.ModeManagerService.interceptKeyDispatching` |  |
 | `framework.mode_manager_service.intercept_key_queueing` | `framework.ModeManagerService.interceptKeyQueueing` |  |
+| `framework.navi_tbt_trap_info` | `framework.NaviTbtTrapInfo` |  |
+| `framework.navi_tbt_trap_info.bar_graph_level` | `framework.NaviTbtTrapInfo.barGraphLevel` |  |
+| `framework.navi_tbt_trap_info.new` | `framework.NaviTbtTrapInfo.new` |  |
 | `framework.navigation_cluster` | `framework.NavigationCluster` |  |
 | `framework.navigation_cluster.new` | `framework.NavigationCluster.new` |  |
 | `framework.navigation_cluster.update_lane_info` | `framework.NavigationCluster.updateLaneFrame` | yes |
@@ -301,6 +304,8 @@ point's id doesn't follow them, so a word choice the rules can't make goes in it
 | `framework.navigation_cluster.update_tbt_sub_info2_b` | `framework.NavigationCluster.updateTbtSubInfo2B` |  |
 | `framework.navigation_cluster.update_tbt_sub_info_2c` | `framework.NavigationCluster.updateHudDistance` | yes |
 | `framework.navigation_cluster.update_tbt_sub_info_b` | `framework.NavigationCluster.updateArrivalWithPoint` | yes |
+| `framework.navigation_cluster.update_tbt_trap_info` | `framework.NavigationCluster.updateTbtTrapInfo` |  |
+| `framework.navigation_cluster.update_tbt_trap_info_new` | `framework.NavigationCluster.updateTbtTrapInfoNew` |  |
 | `framework.navigation_cluster.update_tp_crossroad_name` | `framework.NavigationCluster.updateCrossroadName` | yes |
 | `framework.navigation_cluster.update_tp_destination_name` | `framework.NavigationCluster.updateDestinationName` | yes |
 | `framework.navigation_cluster.update_tp_lane_info` | `framework.NavigationCluster.updateLanes` | yes |

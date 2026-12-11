@@ -24,7 +24,7 @@
           ]
         ]
       },
-      "about": "one \u2605 key choice: title, summary and icon resource ids, and the action it stores"
+      "about": "one ★ key choice: title, summary and icon resource ids, and the action it stores"
     },
     {
       "id": "buttonsettings.Item.new",
@@ -140,7 +140,7 @@
         "name": "com.android.buttonsettings.CustomButtonSetting",
         "super": "android.app.ListActivity"
       },
-      "about": "the head unit \u2605 key's list of choices"
+      "about": "the head unit ★ key's list of choices"
     },
     {
       "id": "buttonsettings.HeadScreen.menuList",
@@ -254,7 +254,7 @@
         "name": "com.android.buttonsettings.CustomButtonSettingSWRC",
         "super": "android.app.ListActivity"
       },
-      "about": "the steering wheel \u2605 key's list of choices"
+      "about": "the steering wheel ★ key's list of choices"
     },
     {
       "id": "buttonsettings.WheelScreen.menuList",

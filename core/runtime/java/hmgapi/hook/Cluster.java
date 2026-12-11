@@ -112,6 +112,7 @@ public final class Cluster {
 
     /** NavigationCluster.updateTPTurnList: the cluster's list of upcoming turns. */
     public void turnList(Turn[] turns) {
+        if (turns == null || turns.length == 0) return;
         try {
             Class<?> tl = Points.cls(null, "framework.TurnList");
             Object a = java.lang.reflect.Array.newInstance(tl, turns.length);
