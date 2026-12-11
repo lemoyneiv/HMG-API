@@ -19,7 +19,16 @@ mkdir -p "$OUT"
 hmgapid() { OUT="$OUT" sh core/hmgapid/build.sh; }
 
 zygote() {
-    clang $ARM_STATIC -Wall -o "$OUT/app_process" core/zygote/zygote.c
+    # the known stock app_process md5s, built in for the USB rescue (a stick can't add to them)
+    sums=$(grep -v '^#' install/common/stock.txt | while read -r m _; do [ -n "$m" ] && printf '%s,' "$m"; done)
+    # One app_process serves every build checked so far. The rescue takes any md5 listed, so with a
+    # second one a stick made on one build could rescue a car on another (and install.sh and
+    # uninstall.sh would then put that file on /system): the wrapper has to check the unit's build first.
+    case "${sums%,}" in *,*)
+        echo "install/common/stock.txt lists more than one app_process md5: the zygote wrapper's USB rescue must check the unit's build before that (#530)" >&2
+        return 1 ;;
+    esac
+    clang $ARM_STATIC -Wall -DSTOCKSUMS="\"${sums%,}\"" -o "$OUT/app_process" core/zygote/zygote.c
     md5sum "$OUT/app_process"
 }
 

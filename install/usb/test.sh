@@ -137,6 +137,9 @@ check "stick install: exit 0" 0 $rc
 check "stick install: HMG-API is in" yes "$(installed)"
 has "install log on the stick" "installed. Restart the head unit" "$(cat $S/HMGAPI/install.log)"
 check "staging cleaned up" no "$([ -e $R/data/local/tmp/hmgapi-usb ] && echo yes || echo no)"
+check "rescue stick: the unit's stock app_process in HMGAPI-RESCUE/" "$(md5sum < $R/system/bin/app_process.hmgapi-stock)" "$(md5sum < $S/HMGAPI-RESCUE/app_process 2>/dev/null)"
+has "... logged" "rescue stick: HMGAPI-RESCUE/app_process is this unit's stock app_process" "$(cat $S/HMGAPI/install.log)"
+check "... no partial file left" no "$([ -e $S/HMGAPI-RESCUE/app_process.new ] && echo yes || echo no)"
 pv() { while IFS="=" read -r k v; do [ "$k" = "$1" ] && { echo "$v"; return; }; done < $R/data/hmgapi/public/progress; }
 check "stick install: the progress file says done, from the stick, the unit restarts by itself" "done usb auto" "$(pv state) $(pv source) $(pv restart)"
 # the progress screen shown (Android up, the app there, in P: stand-ins): it says the result, no toast on top
@@ -152,6 +155,8 @@ hasnt "... and no success toast on top of it" "HMG-API installed, restarting" "$
 rm -f $T/bin/getprop $T/bin/service $T/bin/am $T/am.log; rmdir $R/data/data/hmgapi.app
 run $TS
 has "stick again: update over itself" "HMG-API's wrapper is in place" "$(cat $S/HMGAPI/install.log)"
+check "... the rescue file is still the stock one" "$(md5sum < $R/system/bin/app_process.hmgapi-stock)" "$(md5sum < $S/HMGAPI-RESCUE/app_process 2>/dev/null)"
+rm -r $S/HMGAPI-RESCUE
 has "... and restarts" "(restart)" "$out"
 
 # another install or uninstall has the lock (an app or adb one, or another stick's): the stick
@@ -217,9 +222,11 @@ rm $S/HMGAPI/UNINSTALL
 cp $R/system/bin/app_process $R/../app_process.mine
 echo "another car" >> $R/system/bin/app_process
 OTHER=$(tree)
+rm -rf $S/HMGAPI-RESCUE   # an earlier install in this test left one; the check is that this run writes none
 run $TS
 has "unknown app_process: refused, asks for an issue" "isn't a known stock build, so nothing was changed. HMG-API only takes app_process builds it has checked, and this one isn't checked yet. Please open an issue at https://github.com/Open-HMG/HMG-API/issues/new/choose" "$(cat $S/HMGAPI/install.log)"
 has "... the toast says what happened and what to send" "HMG-API hasn't checked your car's software build yet, so nothing was changed. Please open an issue at github.com/Open-HMG/HMG-API with HMGAPI/install.log from this stick." "$out"
+check "... and no rescue file written" no "$([ -e $S/HMGAPI-RESCUE ] && echo yes || echo no)"
 check "... and names no way to force it" "" "$(grep -i 'FORCE' $S/HMGAPI/install.log || true)"
 check "... nothing changed" "$OTHER" "$(tree)"
 : > $S/HMGAPI/FORCE

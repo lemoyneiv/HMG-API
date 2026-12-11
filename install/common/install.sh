@@ -316,6 +316,9 @@ else
     backup /system/bin/app_process "$Z"
 fi
 [ -s "$BAK" ] && not_stock "$BAK" && fail "the app_process backup isn't a stock binary (an HMG-API wrapper, NEMESIS LivePatch's script or not a binary), so nothing on /system was changed. Please send this line to the HMG-API maintainers."
+# the zygote wrapper falls back to the backup for every app_process caller, the shell user's
+# am and pm too: anyone may reach and run it (folders traversable, not listable), as on /system
+[ -s "$BAK" ] && { chmod 711 "$D/stock" "$D/stock/system" "$D/stock/system/bin"; chmod 755 "$BAK"; }
 backup /system/etc/install-recovery.sh
 backup /system/etc/qb_runtime.sh
 # the engine's HTTPS (the catalogue and updates over home Wi-Fi, Catalog): in /data, nothing on

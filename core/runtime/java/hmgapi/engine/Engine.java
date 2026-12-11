@@ -82,6 +82,7 @@ public final class Engine {
         "map-car [--local [--if-needed] | --write | --forget]",
         "verify-map",
         "report [--usb]",
+        "rescue-stick",
         "install-check [--usb]",
         "boot-guard [reset]",
         "usb-scan",
@@ -429,6 +430,7 @@ public final class Engine {
         if ("map-car".equals(cmd)) return MapProbe.run(this, args);
         if ("audio-effects".equals(cmd)) return AudioEffects.command(this, args);
         if ("report".equals(cmd)) return Report.run(this, args.length > 1 && "--usb".equals(args[1]));
+        if ("rescue-stick".equals(cmd)) return RescueStick.run(this);
         if ("report-options".equals(cmd) && args.length > 1) return Report.fillOptions(this, args[1]);
         if ("problem".equals(cmd)) return ProblemLog.run(this, args);
         if ("boot-guard".equals(cmd)) return BootGuard.run(this, args);

@@ -252,58 +252,6 @@ were confirmed working.
 
 **Bundled mods:** Wireless CarPlay + Android Auto 2.2.0 (2.2.0-rc.9's code), ADB 1.0.1
 (1.0.1-rc.1's code), NEMESIS in the app menu.
-- **The boot guard now catches late crashes and hangs, and fails closed.** Its watcher used
-  to reset both counts once the zygote had been up 120 s, so a mod crashing Android later
-  (a phone connecting, CarPlay starting) restarted it again and again with hooks on every
-  time, and a hang (a mod's `zygoteInit`, a home screen that crash-loops) was never counted.
-  Now a start counts as good only once Android booted: a `system_server` and a launcher
-  (`com.android.launcher3`) forked by that zygote, the launcher up 30 s, and
-  `sys.boot_completed` 1 (or, on a car whose home app is another one, no launcher child at
-  all with `system_server` up 5 minutes and the boot completed). Only then does `hook/starts`
-  go back to 0; `hook/boot` (every start
-  in one kernel boot) goes back to 0 only once that start has stayed up an hour after booting
-  (QuickBoot keeps one kernel boot for weeks, and crashes days apart mustn't add up; a crash
-  loop never stays up that long). A zygote with no `system_server` after
-  120 s (a normal one forks it within 3 s) is stopped, so that restart counts. When a limit
-  is reached the wrapper writes `hook/tripped`, and hooks stay off through restarts until the
-  owner resets the guard. The counters fail closed: a read or write error, or a count that
-  isn't a number, means no hooks for that start (it used to mean hooks on, start 1), and each
-  count is written to a `.tmp` file, fsynced and renamed over the old one.
-- **The app says why its hooks are off.** "Hooks not running" becomes "Hooks off: boot
-  guard" when the guard tripped; tapping it says which limit was reached and offers **Reset
-  and restart** (before, only a reinstall or adb reset it). New engine command
-  `boot-guard [reset]`, also in the problem log. The Settings text, Troubleshooting page and
-  problem log now give the real limits (three restarts in one boot, at any time, or six
-  starts in a row that don't reach the home screen), not "three failed starts in a row".
-  Tested off-car only.
-- **The boot hook keeps the boot scripts' other lines as they are.** Putting HMG-API's block
-  into NEMESIS's `install-recovery.sh` and the stock `qb_runtime.sh` (every install, and
-  `hook-check.sh` at boot) wrote each line again with `echo`, which expands backslashes in the
-  unit's mksh as in dash: `\\` became `\`, and a `\c` ended the output there, so a line like
-  `V="x\cY"; echo ok` lost its closing quote and joined the next one, and the script stopped
-  running. Lines are now written with mksh's `print -r` (in a shell without it, as the
-  off-car tests' dash, with `echo` and every backslash doubled), checked on a test line when
-  the script starts, and the new file is checked before it goes in: without the block it must
-  be the file as it was, or the file is left alone. Tested off-car only (dash and macOS `sh`;
-  CI also runs the checks in mksh), not yet on a car.
-- **An update checks the stock copy by md5.** A new install checks `app_process` against
-  `stock.txt`, but an update only checked that `app_process.hmgapi-stock` started like a
-  binary, so a copy cut short, zero-filled or otherwise damaged passed, and the next start had
-  no zygote. The catalogue's `engine update hmgapi` runs the same installer. Now a stock copy
-  that isn't a known build comes back from the stock backup when that is one, and with no
-  stock backup the update is refused with nothing changed, as a new install is
-  (`HMGAPI_FORCE=1` stays for maintainers). Tested off-car only.
-- **The zygote wrapper falls back to the stock backup.** When the stock copy won't run (lost
-  or damaged on `/system`), the wrapper runs the install's backup of the stock binary,
-  `/data/hmgapi/stock/system/bin/app_process` (made executable first, and only if it starts
-  like an ELF binary), so Android still starts and an install or uninstall can put `/system`
-  right. Where SELinux refuses an exec from `/data` (an Enforcing unit) it exits as before.
-  Not yet tested on a car.
-- **Hooks stay off on a Dalvik other than the EV6's.** The hook runtime's struct offsets come
-  from the EV6's libdvm. Before the first hook it now reads them back from Bridge's own
-  methods (class, name, shorty, flags, argument count, native function), the primitive types
-  and an array's length; on a mismatch it logs which one and leaves hooks off, so the unit runs
-  stock instead of crashing each app as it starts. Not yet tested on a car.
 
 ## 1.1.0-rc.10 (2026-11-25)
 

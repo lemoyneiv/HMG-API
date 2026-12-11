@@ -680,6 +680,7 @@ static const char *const ENGINE_OPS[] = {
     "map-car [--local | --write | --forget]",
     "verify-map",
     "report [--usb]",
+    "rescue-stick",
     "problem record [--no-log] [--crash-dumps] [--crash-reports] [--kernel] [--usb] [--seconds N]",
     "problem stop",
     "boot-guard [reset]",
@@ -2397,7 +2398,9 @@ static int daemon_main(void)
     x_chmod(ROOTDIR, 0711);   /* traverse only: apps read public/ and mods' mod.json/hooks.jar */
     x_chmod(ROOTDIR "/mods", 0711);
     x_chmod(ROOTDIR "/settings", 0700);
-    x_chmod(ROOTDIR "/stock", 0700);
+    /* stock/system/bin/app_process: the zygote wrapper's fallback, run by every app_process caller
+       (the shell user's am and pm too): traverse only, as the wrapper and the installer set it */
+    x_chmod(ROOTDIR "/stock", 0711);
     x_chmod(ROOTDIR "/hook", 0700);
     x_mkdir(ROOTDIR "/state", 0700);
     x_unlink(ROOTDIR "/state/services.status");   /* nothing runs yet */
