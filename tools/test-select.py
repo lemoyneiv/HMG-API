@@ -60,7 +60,7 @@ DOCS = ['docs/*', 'wiki/*', '*.md', '.github/ISSUE_TEMPLATE/*', '.github/release
         'LICENSE', 'NOTICE.md', '.gitignore', 'docs/img/*']
 RULES = [
     # the build itself, the test runner, the CI: everything
-    (['build.sh', 'tools/env.sh', 'tools/test-all.sh', 'tools/test-select.py', 'tools/engine-classes.sh', '.github/workflows/ci.yml',
+    (['build.sh', 'tools/env.sh', 'tools/test-all.sh', 'tools/test-select.py', 'tools/engine-classes.sh', '.github/workflows/ci.yml', '.github/workflows/macos.yml',
       'core/loader/*', 'core/client/*'], ALL),
     (['core/hmgapid/*'], ['core/hmgapid/test.sh'] + INSTALL),
     (['core/zygote/*'], ['core/zygote/test.sh'] + INSTALL),

@@ -4,7 +4,7 @@
 # forms) runs nothing. Every test, weekly and on demand (Actions > CI > Run workflow),
 # with ImageMagick for tools/mkicon-test.sh and the downloads built. The fast tier
 # (tools/test-all.sh --fast, what contributors run) on macOS too, so it keeps working there:
-# on a PR only when it changes something a Mac runs differently (scripts, tools, installers).
+# after a merge, weekly and on demand, and on a PR only with the `macos` label (macos.yml).
 # No private files: the loader links against stand-ins (core/loader/syslib-stubs.sh),
 # the app is signed with a throwaway key, tests that need stock car files skip.
 name: CI
@@ -31,8 +31,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    outputs:
-      macos: ${{ steps.pick.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,12 +57,9 @@ jobs:
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           # what can behave differently on a Mac: shell scripts, Python and other tools,
           # the installers and the build (BSD sed/grep/find, bash 3.2); maps, the catalogue
-          # and Java alone can't. A PR runs fast-macos only for those (main and the weekly run: always)
-          if [ -z "$range" ] || grep -Eq '\.(sh|py)$|^tools/|^install/|^build\.sh$|^\.github/workflows/ci\.yml$' changed.txt; then
-            echo "macos=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "macos=false" >> "$GITHUB_OUTPUT"
-            echo "fast-macos: skipped, nothing a Mac runs differently changed" >> "$GITHUB_STEP_SUMMARY"
+          # and Java alone can't. fast-macos runs after the merge; such a PR gets a hint to run it first
+          if [ -n "$range" ] && grep -Eq '\.(sh|py)$|^tools/|^install/|^build\.sh$|^\.github/workflows/(ci|macos)\.yml$' changed.txt; then
+            echo "fast-macos: this changes what a Mac runs differently; it runs after the merge, or here with the \`macos\` label" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "### Tests: ${tests:-none (nothing they cover changed)}" >> "$GITHUB_STEP_SUMMARY"
 
@@ -136,31 +131,14 @@ jobs:
           retention-days: 14
 
   # tools/test-all.sh --fast where most contributors are: no ARM toolchain, no build
+  # The fast tier on macOS (.github/workflows/macos.yml): after every push to main and the release
+  # branches, weekly and on demand. Not on a PR: macOS runners are scarce on a free org and a PR
+  # waited on one for up to 15 minutes, for a check that isn't required. A PR that wants it first
+  # carries the `macos` label; a macOS-only failure after a merge gets a follow-up.
   fast-macos:
     needs: test
-    if: github.event_name != 'pull_request' || needs.test.outputs.macos == 'true'
-    runs-on: macos-15
-    timeout-minutes: 30   # the fast tier takes ~2 min; a hung run ends (a queued job is ended by GitHub)
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Fast tier
-        shell: bash   # -o pipefail, as above
-        run: |
-          pip install --require-hashes -r tools/requirements.txt
-          tools/test-all.sh --fast | tee "$RUNNER_TEMP/tests.txt"
-          { echo '### Fast tier (macOS)'; echo '```'; grep -E '^(ok|skip|FAIL) |^[0-9]+ ok' "$RUNNER_TEMP/tests.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/macos.yml
 
   # The reusable mod workflow (mod.yml), as a mod repo calls it, on mods/examples/hello,
   # with the SDK built from this commit (the {"ref": ...} form of a mod repo's pin; the other form is a release's SDK zip)
