@@ -154,6 +154,7 @@ public class ProgressActivity extends Activity {
             return;
         }
         String op = get(m, "op"), v = get(m, "version"), state = get(m, "state"), source = get(m, "source");
+        String customTitle = get(m, "title");
         String noun = "update".equals(op) ? "update" : "uninstall".equals(op) ? "uninstall" : "install";
         String name = v.isEmpty() ? "HMG-API" : "HMG-API " + v;
         int step = num(m, "step"), steps = Math.max(1, num(m, "steps"));
@@ -165,7 +166,8 @@ public class ProgressActivity extends Activity {
             gone = pid > 0 && !new File("/proc/" + pid).exists() ? gone + 1 : 0;
         }
         if ("running".equals(state) && gone < 3) {
-            title.setText("update".equals(op) ? "Updating HMG-API" + (v.isEmpty() ? "" : " to " + v)
+            title.setText(!customTitle.isEmpty() ? customTitle
+                    : "update".equals(op) ? "Updating HMG-API" + (v.isEmpty() ? "" : " to " + v)
                     : "uninstall".equals(op) ? "Uninstalling HMG-API" : "Installing " + name);
             stepLine.setText(step > 0 ? "Step " + step + " of " + steps : "");
             stepText.setText(get(m, "text"));
@@ -185,7 +187,8 @@ public class ProgressActivity extends Activity {
                     + ("usb".equals(source) ? " again from the USB stick." : " again."));
             end("stopped", "no");
         } else if ("done".equals(state)) {
-            title.setText("uninstall".equals(op) ? "HMG-API uninstalled" : "update".equals(op) ? name + " updated" : name + " installed");
+            title.setText(!customTitle.isEmpty() ? customTitle
+                    : "uninstall".equals(op) ? "HMG-API uninstalled" : "update".equals(op) ? name + " updated" : name + " installed");
             stepLine.setText("");
             stepText.setText("");
             result.setTextColor(Ui.GREEN);
@@ -196,7 +199,8 @@ public class ProgressActivity extends Activity {
                     : "owner".equals(restart) ? "Restart the head unit to finish." : "");
             end("done", restart);
         } else {
-            title.setText("HMG-API wasn't " + ("update".equals(op) ? "updated" : "uninstall".equals(op) ? "uninstalled" : "installed"));
+            title.setText(!customTitle.isEmpty() ? customTitle
+                    : "HMG-API wasn't " + ("update".equals(op) ? "updated" : "uninstall".equals(op) ? "uninstalled" : "installed"));
             stepLine.setText(step > 0 ? "At step " + step + " of " + steps : "");
             stepText.setText(get(m, "text"));
             result.setTextColor(Ui.ERROR);

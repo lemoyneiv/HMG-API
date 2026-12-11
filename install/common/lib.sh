@@ -255,26 +255,44 @@ gear_gate() {
 PROGRESS=
 progress_begin() {   # <op> <steps>
     PROGRESS=$D/public/progress P_OP=$1 P_M=$2 P_N=0 P_TEXT= P_STATE=running P_RESULT= P_RESTART=no P_SHOWN=
+    if [ "${HMGAPI_SUITE_MANAGED:-}" = 1 ]; then
+        P_M=${HMGAPI_SUITE_STEPS:-$2} P_N=${HMGAPI_SUITE_STEP:-0} P_TITLE=${HMGAPI_SUITE_TITLE:-} P_PID=${HMGAPI_SUITE_PID:-$$}
+    else
+        P_TITLE= P_PID=$$
+    fi
     mkdir -p "$D/public" 2>/dev/null && chmod 711 "$D" && chmod 755 "$D/public" || { PROGRESS=; return 0; }
     progress_write
     progress_show
 }
 progress() {   # <step> <text>
     [ -n "$PROGRESS" ] || return 0
-    P_N=$1 P_TEXT=$2
-    log "[$1/$P_M] $2"
+    if [ "${HMGAPI_SUITE_MANAGED:-}" = 1 ]; then
+        P_N=${HMGAPI_SUITE_STEP:-$1} P_TEXT="HMG-API Core ($1/6): $2"
+        log "[HMG-API $1/6] $2"
+    else
+        P_N=$1 P_TEXT=$2
+        log "[$1/$P_M] $2"
+    fi
     progress_write
 }
 progress_end() {   # done|failed <result> [no|owner|auto]
     [ -n "$PROGRESS" ] || return 0
+    if [ "${HMGAPI_SUITE_MANAGED:-}" = 1 ] && [ "$1" = done ]; then
+        return 0
+    fi
     P_STATE=$1 P_RESULT=$2 P_RESTART=${3:-no}
+    if [ "${HMGAPI_SUITE_MANAGED:-}" = 1 ] && [ "$1" = failed ] && [ -n "${HMGAPI_SUITE_FAIL_TITLE:-}" ]; then
+        P_TITLE=$HMGAPI_SUITE_FAIL_TITLE
+    fi
     [ "$1" = done ] && P_N=$P_M
     progress_write
 }
 progress_write() {
-    { echo "op=$P_OP"; echo "version=$VERSION"; echo "step=$P_N"; echo "steps=$P_M"; echo "text=$P_TEXT"
+    { echo "op=$P_OP"; echo "version=$VERSION"
+      [ -n "${P_TITLE:-}" ] && echo "title=$P_TITLE"
+      echo "step=$P_N"; echo "steps=$P_M"; echo "text=$P_TEXT"
       echo "state=$P_STATE"; echo "result=$P_RESULT"; echo "restart=$P_RESTART"; echo "source=${HMGAPI_SOURCE:-}"
-      echo "pid=$$"; echo "shown=$P_SHOWN"; } > "$PROGRESS.new" 2>/dev/null \
+      echo "pid=${P_PID:-$$}"; echo "shown=$P_SHOWN"; } > "$PROGRESS.new" 2>/dev/null \
         && chmod 644 "$PROGRESS.new" && mv "$PROGRESS.new" "$PROGRESS" 2>/dev/null
 }
 # start the screen once it can be shown: again after the app was installed (an update replaces

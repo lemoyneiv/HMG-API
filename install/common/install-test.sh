@@ -204,6 +204,11 @@ run $P/install.sh $P
 check "stock copy and backup stock again: update works" "0|$(md5sum < $T/real)" "$rc|$(md5sum < $K)"
 HMGAPI_SOURCE=usb; export HMGAPI_SOURCE; run $P/install.sh $P; unset HMGAPI_SOURCE
 check "progress: from the USB stick, the unit restarts by itself" "usb auto" "$(pv source) $(pv restart)"
+export HMGAPI_SUITE_MANAGED=1 HMGAPI_SUITE_PID=4242 HMGAPI_SUITE_STEPS=12 HMGAPI_SUITE_STEP=2 HMGAPI_SUITE_TITLE="Installing Gen5W Suite v1.1.35" HMGAPI_SOURCE=usb
+run $P/install.sh $P
+unset HMGAPI_SUITE_MANAGED HMGAPI_SUITE_PID HMGAPI_SUITE_STEPS HMGAPI_SUITE_STEP HMGAPI_SUITE_TITLE HMGAPI_SOURCE
+check "suite-managed progress stays running on caller's pid/step/title without premature done" "running|4242|2|12|no|Installing Gen5W Suite v1.1.35" "$(pv state)|$(pv pid)|$(pv step)|$(pv steps)|$(pv restart)|$(pv title)"
+has "suite-managed install defers engine apply and map check" "suite-managed install: deferring engine apply and hook map check" "$out"
 
 # the app's install with Android up (stand-ins for pm and the rest)
 rm -f $R/data/hmgapi/public/HmgApi.apk; calls >/dev/null

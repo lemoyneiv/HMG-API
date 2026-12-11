@@ -101,6 +101,29 @@ public final class MemoryTest {
         Engine.write(new File(root, "data/hmgapi/installed.txt"), "version 1.1.0-rc.5\nbuild c8b782c 2026-11-19\ndate x\n");
         is("the build installed", "c8b782c 2026-11-19", Report.installedBuild(e));
 
+        // multi-MB hmgapid.log must stream only the tail without OOM, keeping the last 60 error lines
+        File bigLog1 = new File(root, "data/hmgapi/hmgapid.log.1");
+        File bigLog = new File(root, "data/hmgapi/hmgapid.log");
+        java.io.FileOutputStream fos1 = new java.io.FileOutputStream(bigLog1);
+        for (int i = 0; i < 4000; i++) {
+            fos1.write(("1700000000 uid 0 (root) rotated failure #" + i + " -> 1\n").getBytes("UTF-8"));
+        }
+        fos1.close();
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(bigLog);
+        byte[] okChunk = "1700000100 uid 0 (root) services -> 0\n".getBytes("UTF-8");
+        for (int i = 0; i < 60000; i++) {
+            fos.write(okChunk);
+        }
+        for (int i = 1; i <= 75; i++) {
+            fos.write(("1700000200 uid 0 (root) tail error #" + i + " -> 1\n").getBytes("UTF-8"));
+        }
+        fos.close();
+        e.errorFile.delete();
+        List<Object> tailErrs = Report.errors(e);
+        is("bounded to last 60 error lines", 60, tailErrs.size());
+        yes("starts at tail error #16: " + tailErrs.get(0), String.valueOf(tailErrs.get(0)).contains("tail error #16"));
+        yes("ends at tail error #75: " + tailErrs.get(59), String.valueOf(tailErrs.get(59)).contains("tail error #75"));
+
         Engine.roomToWork();   // no VMRuntime off the unit: nothing happens, nothing thrown
         System.out.println("ok    " + checks + " memory and engine-error checks");
     }

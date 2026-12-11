@@ -321,6 +321,14 @@ rm "$L/SAFE"
 waitfor '[ "$(lst spam late)" = running ]' || true
 check "safe mode off: mods' services start again" "running running" "$(lst spam late) $(lst spam quiet)"
 has "... logged" "safe mode off" "$(cat "$L/hmgapid.log")"
+# hmgapid.log itself: an old oversized file (> 2 * LOG_MAX) is reclaimed, and a full one rotates to .1
+head -c 65536 /dev/zero > "$L/hmgapid.log"; head -c 65536 /dev/zero > "$L/hmgapid.log.1"
+run logs services >/dev/null
+check "oversized pre-cap hmgapid.log reclaimed" yes "$([ "$(wc -c < "$L/hmgapid.log" | tr -d ' ')" -lt 1024 ] && echo yes || echo no)"
+check "... and oversized hmgapid.log.1 removed" no "$([ -e "$L/hmgapid.log.1" ] && echo yes || echo no)"
+python3 -c 'print("1700000000 filler error line\n" * 600, end="")' > "$L/hmgapid.log"
+run logs services >/dev/null
+check "full hmgapid.log rotated to hmgapid.log.1" yes "$([ -s "$L/hmgapid.log.1" ] && [ "$(wc -c < "$L/hmgapid.log" | tr -d ' ')" -lt 1024 ] && echo yes || echo no)"
 pkill -f "$T/logs/" 2>/dev/null || true
 
 # --- a mod's own app (its uid is an app an enabled mod declared)

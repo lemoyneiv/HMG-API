@@ -79,7 +79,7 @@ public final class HomeWifiRouter {
             execCode("ip", "route", "replace", subnet, "dev", IFACE, "table", String.valueOf(TABLE));
         }
 
-        execCode("ndc", "resolver", "setdefaultif", "rmnet0");
+        restoreCellularResolver();
         if (d2 != null && !d2.isEmpty()) {
             execCode("ndc", "resolver", "setifdns", IFACE, "", d1, d2);
         } else {
@@ -114,11 +114,32 @@ public final class HomeWifiRouter {
         return true;
     }
 
+    /**
+     * Gen5W dhcpcd sets dhcp.rmnet0.dns1/dns2 without calling ndc resolver setifdns rmnet0, and
+     * ConnectivityService flushes netd DNS when wlan0 toggles. Seed rmnet0's carrier DNS servers
+     * whenever setting rmnet0 as netd's default interface so stock apps and cellular-allowed mods resolve.
+     */
+    public static void restoreCellularResolver() {
+        String cd1 = validProp("dhcp.rmnet0.dns1");
+        if (cd1 == null) cd1 = validProp("net.rmnet0.dns1");
+        String cd2 = validProp("dhcp.rmnet0.dns2");
+        if (cd2 == null) cd2 = validProp("net.rmnet0.dns2");
+        if (cd1 != null) {
+            if (cd2 != null && !cd2.equals(cd1)) {
+                execCode("ndc", "resolver", "setifdns", "rmnet0", "", cd1, cd2);
+            } else {
+                execCode("ndc", "resolver", "setifdns", "rmnet0", "", cd1);
+            }
+        }
+        execCode("ndc", "resolver", "setdefaultif", "rmnet0");
+    }
+
     public synchronized void routeDown() {
         setAdbOverWifi(false, "", false);
         execCode("ip", "route", "flush", "table", String.valueOf(TABLE));
         execCode("iptables", "-t", "nat", "-F", "HMGAPI_HOMEDNS");
         clearDnsHostRoutes();
+        restoreCellularResolver();
         activeLeaseSignature = "";
         activeAppliedSignature = "";
         java.io.File lf = new java.io.File("/data/hmgapi/wifi/lease");

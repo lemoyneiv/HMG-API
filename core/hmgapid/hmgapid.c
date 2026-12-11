@@ -273,6 +273,8 @@ static void lnum(line_t *l, sl v)
 /* ---------------- log ---------------- */
 static void logline(const char *a, const char *b, sl n1, const char *c)
 {
+    unsigned long long st[16];
+    int trunc = 0;
     line_t l; sl fd;
     l.n = 0; l.b[0] = 0;
     lnum(&l, x_walltime()); lput(&l, " ");
@@ -281,7 +283,13 @@ static void logline(const char *a, const char *b, sl n1, const char *c)
     if (n1 != -1) { lput(&l, " "); lnum(&l, n1); }
     if (c) { lput(&l, " "); lput(&l, c); }
     lput(&l, "\n");
-    fd = x_open(LOGFILE, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    if (x_stat64(LOGFILE, st) == 0 && (long long)st[6] >= LOG_MAX) {
+        long long sz = (long long)st[6];
+        if (x_stat64(LOGFILE ".1", st) == 0 && (long long)st[6] > 2LL * LOG_MAX) x_unlink(LOGFILE ".1");
+        if (sz > 2LL * LOG_MAX) trunc = O_TRUNC;
+        else x_rename(LOGFILE, LOGFILE ".1");
+    }
+    fd = x_open(LOGFILE, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | trunc, 0600);
     if (fd < 0) return;
     wall((int)fd, l.b, l.n);
     x_close(fd);

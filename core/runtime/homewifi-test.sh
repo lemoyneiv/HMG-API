@@ -213,6 +213,17 @@ hasnt "down: the cellular chain gone" "HMGAPI_CELL" "$(ipt -S OUTPUT)"
 check "down: netd's wlan0 DNS ranges cleared too" "resolver clearifaceforuidrange wlan0 10091 10091
 resolver clearifaceforuidrange wlan0 10072 10072" "$(cat "$F/fw/ndc.log")"
 check "... table 95 empty" "" "$(grep 'table 95' "$F/fw/ip4.route" || true)"
+# Verify net.sh seeds rmnet0 carrier DNS in netd when rmnet0 holds the main-table default route
+mkdir -p "$F/fw/props"
+printf '172.16.172.10' > "$F/fw/props/dhcp.rmnet0.dns1"
+printf '172.16.172.20' > "$F/fw/props/dhcp.rmnet0.dns2"
+FW=$F/fw PATH=$F/bin:$PATH ip route replace default via 100.64.0.1 dev rmnet0
+: > "$F/fw/ndc.log"
+keeper once >/dev/null
+has "net.sh seeds rmnet0 carrier DNS in netd" "resolver setifdns rmnet0  172.16.172.10 172.16.172.20" "$(cat "$F/fw/ndc.log")"
+has "net.sh sets default resolver interface to rmnet0" "resolver setdefaultif rmnet0" "$(cat "$F/fw/ndc.log")"
+keeper down >/dev/null
+rm -rf "$F/fw/props"; : > "$F/fw/ip4.route"; : > "$F/fw/ndc.log"
 : > "$D/settings/allow/home_wifi"
 eng publish-state
 

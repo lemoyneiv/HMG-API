@@ -1054,6 +1054,9 @@ public final class HomeWifiControllerTest {
     private static void testRouterWithFakeToolsIfPresent() throws Exception {
         String fw = System.getenv("FW");
         if (fw == null || fw.isEmpty()) return;
+        new File(fw, "props").mkdirs();
+        Files.write(new File(fw, "props/dhcp.rmnet0.dns1").toPath(), "172.16.172.10".getBytes("UTF-8"));
+        Files.write(new File(fw, "props/dhcp.rmnet0.dns2").toPath(), "172.16.172.20".getBytes("UTF-8"));
         HomeWifiRouter router = new HomeWifiRouter();
         boolean up = router.routeUp("10.4.0.22", "10.4.0.1", "10.10.10.100", "");
         checkTrue("HomeWifiRouter.routeUp succeeds", up);
@@ -1065,6 +1068,7 @@ public final class HomeWifiControllerTest {
         checkTrue("Off-subnet DNS host route installed", routes.contains("10.10.10.100/32 via 10.4.0.1 dev wlan0 metric 1000"));
 
         String ndcLog = HomeWifiStore.readText(new File(fw, "ndc.log"));
+        checkTrue("rmnet0 carrier DNS seeded on routeUp", ndcLog.contains("resolver setifdns rmnet0  172.16.172.10 172.16.172.20"));
         checkTrue("Car default DNS kept on rmnet0", ndcLog.contains("resolver setdefaultif rmnet0"));
         checkTrue("wlan0 DNS set for mods", ndcLog.contains("resolver setifdns wlan0  10.10.10.100"));
 
@@ -1091,8 +1095,12 @@ public final class HomeWifiControllerTest {
         check("adbd stopped and restarted onto TCP 5555",
                 "adbd", HomeWifiStore.readText(new File(fw, "props/ctl.start")));
 
-        // Verify routeDown() tears down HMGAPI_HOMEADB, ip rule 906, and resets volatile service.adb.tcp.port=-1
+        // Verify routeDown() tears down HMGAPI_HOMEADB, ip rule 906, restores rmnet0 DNS, and resets volatile service.adb.tcp.port=-1
+        Files.write(new File(fw, "ndc.log").toPath(), new byte[0]);
         router.routeDown();
+        String ndcDown = HomeWifiStore.readText(new File(fw, "ndc.log"));
+        checkTrue("rmnet0 carrier DNS restored on routeDown", ndcDown.contains("resolver setifdns rmnet0  172.16.172.10 172.16.172.20"));
+        checkTrue("rmnet0 default resolver restored on routeDown", ndcDown.contains("resolver setdefaultif rmnet0"));
         String routesAfter = HomeWifiStore.readText(new File(fw, "ip4.route"));
         checkTrue("Table 95 flushed on routeDown", !routesAfter.contains("table 95"));
         checkTrue("HMGAPI_HOMEADB chain removed on routeDown", !new File(fw, "4/filter/HMGAPI_HOMEADB").exists());

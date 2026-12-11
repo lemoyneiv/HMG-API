@@ -1,6 +1,10 @@
 package hmgapi.engine;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.io.RandomAccessFile;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -366,15 +370,42 @@ final class Report {
      * there), mods' hooks refused, and mods' direct hooks outside their declared points.
      * Each distinct line once (the time and process id left out), scrubbed.
      */
+    static final int LOG_TAIL_BYTES = 512 * 1024;
+
+    interface LineConsumer {
+        void accept(String line);
+    }
+
+    /** Stream at most the last maxBytes of a log file line-by-line without reading the whole file into heap. */
+    static void scanLogTail(File f, int maxBytes, LineConsumer consumer) {
+        if (f == null || !f.isFile()) return;
+        RandomAccessFile raf = null;
+        try {
+            raf = new RandomAccessFile(f, "r");
+            long len = raf.length();
+            long seek = len > maxBytes ? (len - maxBytes) : 0L;
+            if (seek > 0L) raf.seek(seek);
+            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(raf.getFD()), "UTF-8"), 8192);
+            if (seek > 0L) br.readLine();   // drop partial line at seek boundary
+            for (String l; (l = br.readLine()) != null; ) {
+                consumer.accept(l);
+            }
+        } catch (Exception ignored) {
+            // unreadable: left out
+        } finally {
+            if (raf != null) {
+                try { raf.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
     static Map<String, Object> protection(Engine e) {
-        java.util.Set<String> seen = new java.util.TreeSet<String>(), refused = new java.util.LinkedHashSet<String>(),
+        final java.util.Set<String> seen = new java.util.TreeSet<String>(), refused = new java.util.LinkedHashSet<String>(),
                 undeclared = new java.util.LinkedHashSet<String>();
         for (String name : new String[] { "log.log.1", "log.log" }) {
-            try {
-                File k = new File(e.data, "logs/hmgapi/" + name);
-                if (!k.isFile()) continue;
-                for (String l : Engine.read(k).split("\n")) {
-                    if (!l.contains("/HMG-API")) continue;
+            scanLogTail(new File(e.data, "logs/hmgapi/" + name), LOG_TAIL_BYTES, new LineConsumer() {
+                public void accept(String l) {
+                    if (!l.contains("/HMG-API")) return;
                     int at = l.indexOf("): ");
                     String msg = scrub(at < 0 ? l : l.substring(at + 3)).trim();
                     if (msg.startsWith(Protected.UNDECLARED)) undeclared.add(msg.substring(Protected.UNDECLARED.length()));
@@ -383,9 +414,7 @@ final class Report {
                         seen.add(msg.substring(Protected.MARK.length(), msg.indexOf(" runs ")));
                     }
                 }
-            } catch (Exception ignored) {
-                // unreadable: left out
-            }
+            });
         }
         Map<String, Object> p = new LinkedHashMap<String, Object>();
         p.put("rules", new ArrayList<Object>(Protected.describe()));
@@ -395,37 +424,46 @@ final class Report {
         return p;
     }
 
+    static void pushBounded(List<String> ring, String line, int max) {
+        if (ring.size() >= max) ring.remove(0);
+        ring.add(line);
+    }
+
     /** HMG-API's recent warnings and errors: hmgapid's log and the log keeper's (scrubbed, last 60) */
     static List<Object> errors(Engine e) {
-        List<String> lines = new ArrayList<String>();
-        try {
-            File log = new File(e.data, "hmgapid.log");
-            if (log.isFile()) {
-                for (String l : Engine.read(log).split("\n")) {
+        final List<String> lines = new ArrayList<String>(64);
+        for (String name : new String[] { "hmgapid.log.1", "hmgapid.log" }) {
+            scanLogTail(new File(e.data, name), LOG_TAIL_BYTES, new LineConsumer() {
+                public void accept(String l) {
                     String x = l.toLowerCase();
-                    if (x.contains("error") || x.contains("fail") || x.contains("refused") || x.contains("exception")) lines.add(l);
+                    if (x.contains("error") || x.contains("fail") || x.contains("refused") || x.contains("exception")) {
+                        pushBounded(lines, l, 60);
+                    }
                 }
-            }
-        } catch (Exception ignored) {
-            // no log
+            });
         }
         // HMG-API's own log (the log keeper: every process's HMG-API lines), warnings and errors
         for (String name : new String[] { "log.log.1", "log.log" }) {
-            try {
-                File k = new File(e.data, "logs/hmgapi/" + name);
-                if (!k.isFile()) continue;
-                for (String l : Engine.read(k).split("\n")) if (l.contains(" W/HMG-API") || l.contains(" E/HMG-API")) lines.add(l);
-            } catch (Exception ignored) {
-                // unreadable: left out
-            }
+            scanLogTail(new File(e.data, "logs/hmgapi/" + name), LOG_TAIL_BYTES, new LineConsumer() {
+                public void accept(String l) {
+                    if (l.contains(" W/HMG-API") || l.contains(" E/HMG-API")) {
+                        pushBounded(lines, l, 60);
+                    }
+                }
+            });
         }
         List<Object> out = new ArrayList<Object>();
-        for (int i = Math.max(0, lines.size() - 60); i < lines.size(); i++) out.add(scrub(lines.get(i)));
+        for (int i = 0; i < lines.size(); i++) out.add(scrub(lines.get(i)));
         // the engine's last error, where it happened (Engine.failedAt): first 30 lines
         try {
             if (e.errorFile.isFile()) {
-                String[] t = Engine.read(e.errorFile).split("\n");
-                for (int i = 0; i < t.length && i < 30; i++) out.add(scrub(t[i]));
+                BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(e.errorFile), "UTF-8"));
+                try {
+                    String l;
+                    for (int i = 0; i < 30 && (l = br.readLine()) != null; i++) out.add(scrub(l));
+                } finally {
+                    br.close();
+                }
             }
         } catch (Exception ignored) {
             // unreadable: left out
@@ -604,22 +642,19 @@ final class Report {
 
     /** Fallback to the last "ble: controller: ..." line recorded by LogKeeper in logs/hmgapi/log.log. */
     static String lastLoggedBleController(Engine e) {
-        String found = null;
+        final String[] found = new String[1];
         for (String name : new String[] { "log.log.1", "log.log" }) {
-            try {
-                File k = new File(e.data, "logs/hmgapi/" + name);
-                if (!k.isFile()) continue;
-                for (String l : Engine.read(k).split("\n")) {
+            scanLogTail(new File(e.data, "logs/hmgapi/" + name), LOG_TAIL_BYTES, new LineConsumer() {
+                public void accept(String l) {
                     int idx = l.indexOf("ble: controller: ");
                     if (idx >= 0) {
                         String cand = l.substring(idx + "ble: controller: ".length()).trim();
-                        if (!cand.isEmpty()) found = scrub(cand);
+                        if (!cand.isEmpty()) found[0] = scrub(cand);
                     }
                 }
-            } catch (Exception ignored) {
-            }
+            });
         }
-        return found;
+        return found[0];
     }
 
     /** the points the map's car.json lists as missing (said) that this unit found and the map still lacks, with the map's why */
