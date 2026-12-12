@@ -14,7 +14,7 @@ test/plan.py; test/lib.sh's plan_* functions call it, see there).
       engine takes the map as this car's), the features the mods' "system" ask for, and
       the mods in data/hmgapi/mods/<id> (without test.sh). No car file is in it.
   plan.py unmapped <root> <mod dir> [<point>...]
-      the hook points the mod declares (hooks.points), and any named, that the unit's
+      the hook points the mod declares (hooks.points, not the optional ones), and any named, that the unit's
       map hasn't: one per line, with why. Nothing when all are mapped.
   plan.py requires <mod dir> [<mod dir>...]
       the ids the first mod requires ("requires") that none of the others is.
@@ -194,7 +194,9 @@ def unmapped(root, mod, extra):
         have.update(load(os.path.join(d, app + ".json")))
     missing = car.get("missing") or {}
     points = (mod_json(mod).get("hooks") or {}).get("points") or {}
-    want = list(points) + [p for p in extra if p not in points]
+    # an optional point ({"mode": ..., "optional": true}) may be missing: the mod loads without it
+    want = [p for p, v in points.items() if not (isinstance(v, dict) and v.get("optional") is True)]
+    want += [p for p in extra if p not in want]
     old = aliases()
     for p in want:
         q = old.get(p, p)   # an old id is its new one, as the engine reads it (PointAliases)

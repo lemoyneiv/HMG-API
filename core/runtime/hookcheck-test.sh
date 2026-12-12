@@ -28,7 +28,7 @@ printf '{"climate.C": {"class": "c.C"}, "climate.C.on": {"method": "on", "params
 printf '{"framework.x": {"class": "android.X"}, "framework.PgsService": {"class": "android.P"}}\n' > $M/framework.json
 printf 'test.a\ntest.a.go\ntest.a.set\ntest.a.later\nclimate.C\nclimate.C.on\nframework.x\nframework.PgsService\n' > $R/data/hmgapi/maps/points.txt
 printf 'test.a.set observe\n' > $R/data/hmgapi/maps/point-allow.txt
-printf '{"app": "test", "points": [{"id": "test.a.go", "needs": ["com.hkmc.hardware.ev"]}]}\n' > $R/data/hmgapi/maps/catalogue/test.json
+printf '{"app": "test", "points": [{"id": "test.a.go", "needs": ["com.hkmc.hardware.ev"]}, {"id": "test.a.later", "needs": ["com.hkmc.hardware.ev"]}]}\n' > $R/data/hmgapi/maps/catalogue/test.json
 printf '{"overrides": {"allow_unsigned": true}}\n' > $R/data/hmgapi/settings/hmgapi.json
 # an app this build's stock image doesn't have at all (map-car.py lists its points as "no stock <file> in the tree")
 python3 - $M/car.json <<'PY'
@@ -120,6 +120,14 @@ mk m6 '{"jar": "h.jar", "entry": "h.H", "points": {"test.a.go": "observe"}}' ', 
 inst m6
 has "... the mod turns it on itself: says so" "off on this car; m6 turns it on" "$out"
 rm -r $R/data/hmgapi/mods/m6
+# an optional point this car's map lacks, whose catalogue entry needs a feature that's off: skipped,
+# and no note about what it would need (the mod loads without it)
+mk m7 '{"jar": "h.jar", "entry": "h.H", "points": {"test.a": "observe", "test.a.later": {"mode": "observe", "optional": true}}}'
+inst m7
+has "an optional point this car's map lacks: said it's skipped" "optional hook point test.a.later" "$out"
+hasnt "... with no note about what it would need" "test.a.later runs only with" "$out"
+hasnt "... and no warning that the mod won't load" "m7 won't load here" "$out"
+rm -r $R/data/hmgapi/mods/m7
 printf '<permissions>\n    <feature name="com.hkmc.hardware.ev" />\n</permissions>\n' > $R/system/etc/permissions/ev.xml
 mk m5 '{"jar": "h.jar", "entry": "h.H", "points": {"test.a.go": "observe"}}'
 inst m5

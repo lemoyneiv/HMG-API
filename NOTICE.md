@@ -2,7 +2,7 @@
 
 ## NEMESIS
 
-HMG-API builds on [NEMESIS](https://github.com/xwtk/hmg_nemesis) by xwtk (AGPL-3.0), which opened these head units to the community: HMG-API installs as a NEMESIS package and runs alongside it. Parts derived from NEMESIS keep its copyright:
+HMG-API builds on [NEMESIS](https://github.com/xwtk/hmg_nemesis) by xwtk (AGPL-3.0), which opened these head units to the community: HMG-API 1.x installed as a NEMESIS package and ran alongside it; from 2.0 it installs on its own. Parts derived from NEMESIS keep its copyright:
 
 - `core/hmgapid/hmgapid.c`: the root daemon design (socket service, the `/system` remount that keeps the mount's flags) comes from NEMESIS's `native/su.c` and `native/util.c`.
 - The DSP OTA install path (`install/usb`) uses the same entry point NEMESIS documented.

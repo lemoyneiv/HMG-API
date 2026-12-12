@@ -3,10 +3,10 @@
 #   ./build.sh            everything
 #   ./build.sh <part>     hmgapid | zygote | loader | fetchlib | fxprobe | runtime | client | app | mods | lpatch | payload | sdk
 # payload (out/payload): everything install/common/install.sh puts on the unit,
-# with a MANIFEST of md5s; every installer (adb, NEMESIS, USB stick) carries it.
+# with a MANIFEST of md5s; every installer (adb, USB stick) carries it.
 # sdk (out/dist/hmgapi-mod-sdk-<version>.zip): what a mod in its own repo builds, tests and
 # packages with (docs/mod-repos.md section 3); not in the default build.
-# Needs clang + lld, a JDK and the Android SDK (build-tools, a platform android.jar).
+# Needs clang + lld, JDK 17 and the Android SDK (build-tools, a platform android.jar).
 # The app is signed with HMG-API's key (HMGAPI_KEY, a .p12 with a .pass beside it);
 # without it, with a throwaway key (fine for tests, not for a release).
 set -e
@@ -19,7 +19,16 @@ mkdir -p "$OUT"
 hmgapid() { OUT="$OUT" sh core/hmgapid/build.sh; }
 
 zygote() {
-    clang $ARM_STATIC -Wall -o "$OUT/app_process" core/zygote/zygote.c
+    # the known stock app_process md5s, built in for the USB rescue (a stick can't add to them)
+    sums=$(grep -v '^#' install/common/stock.txt | while read -r m _; do [ -n "$m" ] && printf '%s,' "$m"; done)
+    # One app_process serves every build checked so far. The rescue takes any md5 listed, so with a
+    # second one a stick made on one build could rescue a car on another (and install.sh and
+    # uninstall.sh would then put that file on /system): the wrapper has to check the unit's build first.
+    case "${sums%,}" in *,*)
+        echo "install/common/stock.txt lists more than one app_process md5: the zygote wrapper's USB rescue must check the unit's build before that (#530)" >&2
+        return 1 ;;
+    esac
+    clang $ARM_STATIC -Wall -DSTOCKSUMS="\"${sums%,}\"" -o "$OUT/app_process" core/zygote/zygote.c
     md5sum "$OUT/app_process"
 }
 
@@ -121,13 +130,11 @@ payload() {
         [ -f "$OUT/$f" ] || { echo "payload: no out/$f (build it first)"; exit 1; }
         cp "$OUT/$f" "$P/"
     done
-    cp install/common/install.sh install/common/uninstall.sh install/common/lib.sh install/common/stock.txt install/common/app-pending.sh install/common/app-open.sh install/common/hook-check.sh install/common/boot.sh "$P/"
-    # HMG-API's NEMESIS scripts and incompatible packages, for engine nemesis-sync on the unit
-    mkdir -p "$P/nemesis/mod" "$P/nemesis/bin"
-    cp -r install/nemesis/scripts "$P/nemesis/scripts"
-    cp -r install/nemesis/mod/scripts "$P/nemesis/mod/scripts"
-    cp install/nemesis/bin/open.sh install/nemesis/bin/start.sh "$P/nemesis/bin/"
-    cp install/nemesis/conflicts.txt "$P/nemesis/conflicts.txt"
+    cp install/common/install.sh install/common/uninstall.sh install/common/lib.sh install/common/stock.txt install/common/app-pending.sh install/common/app-open.sh install/common/hook-check.sh install/common/after-nemesis.sh install/common/boot.sh "$P/"
+    # the hooks engine nemesis-sync keeps in an older release's NEMESIS listings (install/nemesis/README.md)
+    mkdir -p "$P/nemesis/scripts" "$P/nemesis/mod/scripts"
+    cp install/nemesis/scripts/preuninstall.sh "$P/nemesis/scripts/"
+    cp install/nemesis/mod/scripts/preuninstall.sh "$P/nemesis/mod/scripts/"
     # the hook maps, with every point id in the catalogue (a map missing one isn't used)
     # the repo keeps one base map plus each build's differences (tools/maplib.py); the unit
     # reads every build's full per-app files, as before
@@ -145,7 +152,7 @@ payload() {
     (cd "$P" && find maps -type f | LC_ALL=C sort | xargs md5sum > MAPS.md5)
     sed -n 's/.*HMGAPI_VERSION = "\(.*\)";/\1/p' core/runtime/java/hmgapi/engine/Engine.java > "$P/VERSION"
     echo "$(git rev-parse --short HEAD 2>/dev/null || echo local)$(git diff --quiet HEAD 2>/dev/null || echo +) $(date -u +%Y-%m-%d)" > "$P/BUILD"
-    (cd "$P" && md5sum hmgapid lpatch app_process libhmgapi_hook.so libhmgapi_fetch.so libhmgapi_fxprobe.so hmgapi-hook.jar HmgApi.apk install.sh uninstall.sh lib.sh stock.txt app-pending.sh app-open.sh hook-check.sh boot.sh MAPS.md5 $(find nemesis -type f | LC_ALL=C sort) > MANIFEST)
+    (cd "$P" && md5sum hmgapid lpatch app_process libhmgapi_hook.so libhmgapi_fetch.so libhmgapi_fxprobe.so hmgapi-hook.jar HmgApi.apk install.sh uninstall.sh lib.sh stock.txt app-pending.sh app-open.sh hook-check.sh after-nemesis.sh boot.sh MAPS.md5 $(find nemesis -type f | LC_ALL=C sort) > MANIFEST)
     echo "payload $(cat "$P/VERSION") ($(cat "$P/BUILD")): $P"
 }
 
@@ -154,7 +161,7 @@ sdk() {
     [ -f "$OUT/hmgapi-client.jar" ] || client
     [ -x "$OUT/lpatch-host" ] || lpatch
     S="$OUT/sdk"
-    rm -rf "$S" "$OUT/sdk-build" && mkdir -p "$S/lib" "$S/bin" "$S/src/lpatch" "$S/nemesis/bin" "$S/test" "$S/catalogue" "$OUT/sdk-build/engine"
+    rm -rf "$S" "$OUT/sdk-build" && mkdir -p "$S/lib" "$S/bin" "$S/src/lpatch" "$S/test" "$S/catalogue" "$OUT/sdk-build/engine"
     V=$(sed -n 's/.*HMGAPI_VERSION = "\(.*\)";/\1/p' core/runtime/java/hmgapi/engine/Engine.java)
     # fixed order and times, as tools/mkmodpkg.sh: the same classes give the same jar on any machine
     # (UTC and the C locale for all of it: zip writes local times, sort follows the locale)
@@ -176,11 +183,9 @@ sdk() {
     jarof "$OUT/sdk-build/engine-test" "$S/test/hmgapi-engine-test.jar"
     cp "$OUT/lpatch-host" "$S/bin/"
     cp tools/lpatch/lpatch.c tools/lpatch/build.sh "$S/src/lpatch/"
-    cp tools/build-mod.sh tools/env.sh tools/mkmodpkg.sh tools/mknemesismod.sh tools/nemesis-meta.py tools/nemesis-version.py \
+    cp tools/build-mod.sh tools/env.sh tools/mkmodpkg.sh \
         tools/check-scripts.sh tools/check-points.py tools/mkrecipe.py tools/mkdelta.py tools/mkmemrecipe.py tools/sitefind.py tools/mkicon.sh tools/mod-draft.py "$S/bin/"
     cp tools/requirements.txt core/runtime/unit-commands.txt "$S/"
-    cp -r install/nemesis/mod "$S/nemesis/mod"
-    cp install/nemesis/bin/open.sh "$S/nemesis/bin/"
     cp tools/sdk/hmgapi-mod tools/sdk/mod-deps.py "$S/bin/"   # the mod's loop, wrapping the tools above
     cp tools/sdk/lib.sh "$S/test/lib.sh"
     cp tools/sdk/plan.py "$S/test/plan.py"
@@ -207,9 +212,13 @@ sdk() {
 if [ $# -eq 0 ]; then
     set -- hmgapid zygote loader fetchlib fxprobe runtime client mods app lpatch payload
 fi
+jdk_ok=   # set once jdk_check passed (never from the environment)
 for part in "$@"; do
     case $part in
-        hmgapid|zygote|loader|fetchlib|fxprobe|runtime|client|mods|app|lpatch|payload|sdk) $part ;;
+        # only the parts that compile Java need JDK 17 (d8 can't read javac 21+ output);
+        # hmgapid, zygote, loader, fetchlib, fxprobe, lpatch and payload build without any JDK
+        runtime|client|mods|app|sdk) [ -n "$jdk_ok" ] || { jdk_check || exit 1; jdk_ok=1; }; $part ;;
+        hmgapid|zygote|loader|fetchlib|fxprobe|lpatch|payload) $part ;;
         *) echo "unknown part: $part"; exit 2 ;;
     esac
 done

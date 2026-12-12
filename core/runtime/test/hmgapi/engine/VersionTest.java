@@ -2,8 +2,8 @@ package hmgapi.engine;
 
 /**
  * Version order and ranges (docs/releasing.md). With "order" it prints ORDER, one version a
- * line, for tools/version-test.sh to check the Python tools against; with "pv <version>..."
- * NemesisSync.packageVersion of each. With no arguments, its own checks.
+ * line, for tools/version-test.sh to check the Python tools against. With no arguments, its
+ * own checks.
  */
 public final class VersionTest {
     static int fail;
@@ -36,17 +36,6 @@ public final class VersionTest {
     public static void main(String[] a) {
         if (a.length > 0 && "order".equals(a[0])) {
             for (String v : ORDER) System.out.println(v);
-            return;
-        }
-
-        if (a.length > 0 && "pv".equals(a[0])) {
-            for (int i = 1; i < a.length; i++) {
-                try {
-                    System.out.println(NemesisSync.packageVersion(a[i]));
-                } catch (IllegalArgumentException e) {
-                    System.out.println("none");
-                }
-            }
             return;
         }
         // every pair of the list, both ways

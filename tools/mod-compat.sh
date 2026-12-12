@@ -94,7 +94,9 @@ for c in "$@"; do
 import json, sys
 pts = set(open(sys.argv[1]).read().split())
 m = json.load(sys.stdin)
-print(" ".join(sorted(p for p in ((m.get("hooks") or {}).get("points") or {}) if p not in pts)))' "$POINTS")
+# an optional point ({"mode": ..., "optional": true}) this tree lacks is no problem: the engine loads the mod without it
+decl = (m.get("hooks") or {}).get("points") or {}
+print(" ".join(sorted(p for p, v in decl.items() if p not in pts and not (isinstance(v, dict) and v.get("optional") is True))))' "$POINTS")
             [ -z "$unknown" ] || why="${why:+$why; }hook points this HMG-API doesn't have: $unknown"
             eng remove "$id"
             [ $rc = 0 ] || why="${why:+$why; }engine remove failed (exit $rc)"

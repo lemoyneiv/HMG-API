@@ -17,6 +17,7 @@ import java.util.Set;
  *   - per declared point: not mapped here and why, a safety function, a mode above the
  *     point's "allow", mapped on this unit only, a replace another mod already has;
  *   - a point whose app this car doesn't install: its hook never runs here (idle);
+ *   - an optional point the mod can't hook here: it loads without that hook (skipped);
  *   - a point the catalogue says "needs" a feature this car has off (featurexml): the hook
  *     loads, but the app may never reach that code; a mod's "feature_flags" can turn it on;
  *   - a native recipe (hooks.native) that doesn't fit this unit's copy of the library.
@@ -40,24 +41,31 @@ final class HookCheck {
             out.add(NOTE + id + " declares no hook points: it hooks the head unit's apps directly, which HMG-API can't check against"
                     + " this car's map (the Car Report lists those hooks once it runs)");
         }
-        if (!points.isEmpty()) planNotes(e, facts, id, mod, points, out);
-        needs(e, facts, id, mod, points, out);
+        Set<String> skipped = points.isEmpty() ? new LinkedHashSet<String>() : planNotes(e, facts, id, mod, points, out);
+        // an optional point the mod loads without here: what it would need doesn't matter (AwsomeFox on #566)
+        Map<String, Object> reached = new LinkedHashMap<String, Object>(points);
+        reached.keySet().removeAll(skipped);
+        needs(e, facts, id, mod, reached, out);
         natives(e, dir, id, h, out);
         return out;
     }
 
-    /** the loader's decision for this mod, with the mods turned on now; and per point, everything in the way */
-    static void planNotes(Engine e, SystemCheck.Facts facts, String id, Map<String, Object> mod, Map<String, Object> points, List<String> out) {
+    /**
+     * the loader's decision for this mod, with the mods turned on now; and per point, everything in
+     * the way. Returns the optional points it loads without here (skipped).
+     */
+    static Set<String> planNotes(Engine e, SystemCheck.Facts facts, String id, Map<String, Object> mod, Map<String, Object> points, List<String> out) {
         CarMap map = CarMap.load(e.root, facts, e.hmgapi);
         if (!map.runnable && !(e.host && "1".equals(Engine.env("HMGAPI_TEST_ANY_CAR", "")))) {
             out.add(WARN + id + "'s hooks stay off on this unit for now (" + map.describe()
                     + (map.reason == null ? "" : ": " + map.reason) + "); its other parts still apply");
-            return;
+            return new LinkedHashSet<String>();
         }
         Map<String, Map<String, Object>> others = HookPlan.enabled(new File(e.data, "mods"));
         others.remove(id);
         // each point on its own, so every problem shows (the loader stops at the first)
         Set<String> seen = new LinkedHashSet<String>();
+        Set<String> skipped = new LinkedHashSet<String>();
         boolean refused = false;
         for (Map.Entry<String, Object> p : points.entrySet()) {
             Map<String, Object> one = new LinkedHashMap<String, Object>(mod);
@@ -78,7 +86,9 @@ final class HookCheck {
                         ? " (this car's map is older than the point: a newer HMG-API's map, or `hmgapid engine map-car --local` on this car, can add it)" : "";
                 out.add(WARN + id + " won't load here: " + why + hint);
             }
-            for (Map<String, Map<String, String>> m : java.util.Arrays.asList(plan.capped, plan.idle)) {
+            Map<String, String> sk = plan.skipped.get(id);
+            if (sk != null && !sk.isEmpty()) skipped.add(p.getKey());
+            for (Map<String, Map<String, String>> m : java.util.Arrays.asList(plan.capped, plan.idle, plan.skipped)) {
                 Map<String, String> c = m.get(id);
                 if (c != null) for (String w : c.values()) if (seen.add(w)) out.add(NOTE + id + ": " + w);
             }
@@ -91,6 +101,7 @@ final class HookCheck {
         if (why != null && !refused && seen.add(why)) out.add(WARN + id + " won't load here: " + why);
         List<String> without = plan.without.get(id);
         if (without != null) for (String w : without) out.add(NOTE + id + " runs without " + w);
+        return skipped;
     }
 
     /** patches.json "effects": the mod's own code runs inside Android's audio server, said up front */

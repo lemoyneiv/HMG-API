@@ -144,6 +144,7 @@ final class Report {
                     }
                     if (plan.capped.containsKey(d.getName())) m.put("hooks_capped", new LinkedHashMap<String, Object>(plan.capped.get(d.getName())));
                     if (plan.idle.containsKey(d.getName())) m.put("hooks_idle", new LinkedHashMap<String, Object>(plan.idle.get(d.getName())));
+                    if (plan.skipped.containsKey(d.getName())) m.put("hooks_skipped", new LinkedHashMap<String, Object>(plan.skipped.get(d.getName())));
                 } catch (Exception x) {
                     m.put("id", d.getName());
                     m.put("error", scrub(String.valueOf(x)));

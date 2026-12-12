@@ -36,6 +36,12 @@ if it exists, so that release's file list and stock checks are retained.
 
 The result is written to HMGAPI/install.log on the stick.
 
+Keep this stick. After an install or update (route A), HMGAPI-RESCUE/app_process
+on it is your head unit's own stock app_process. If Android ever stops starting
+because HMG-API's copy of that file was lost, plug this stick in and switch the
+car on: HMG-API takes the file from the stick (only a checked stock build) and
+Android starts again. It works with FAT32, exFAT and NTFS sticks.
+
 Take the stick out afterwards: with it in, the head unit can try to start
 wired Android Auto.
 

@@ -26,7 +26,11 @@ public final class ModContext {
 
     /** point id -> declared mode (mod.json hooks.points) */
     final Map<String, String> declared = new HashMap<String, String>();
-    /** point id -> why this mod doesn't hook it: it declared more than the point allows (HookPlan.capped) */
+    /**
+     * point id -> why this mod doesn't hook it here: it declared more than the point allows
+     * (HookPlan.capped), its app isn't installed (HookPlan.idle), or it's an optional point
+     * this car's map lacks (HookPlan.skipped)
+     */
     final Map<String, String> capped = new HashMap<String, String>();
 
     ModContext(String id, String version, File dir, JSONObject settings) {
@@ -46,7 +50,9 @@ public final class ModContext {
      * runs after every other hook on that method.
      *
      * A point whose catalogue "allow" is lower than the declared mode isn't hooked: this
-     * logs why and returns null, and the mod's other hooks work as usual.
+     * logs why and returns null, and the mod's other hooks work as usual. So is a point
+     * declared optional ({"<id>": {"mode": "change", "optional": true}}) that this car's map
+     * lacks: null here is the mod's cue to do without it, or find the member another way.
      */
     public java.lang.reflect.Member hook(ClassLoader cl, String point, MethodHook hook) {
         point = Points.id(point);
@@ -58,7 +64,7 @@ public final class ModContext {
         String mode = declared.get(point);
         if (mode == null) throw new IllegalStateException(id + ": hook point " + point + " isn't declared in mod.json");
         Guard g = new Guard(this, point, mode, hook);
-        g.priority = "replace".equals(mode) ? 1 : 0;
+        g.priority = "replace".equals(mode) ? MethodHook.PRIORITY_REPLACE : MethodHook.PRIORITY_DEFAULT;
         return Points.hookAs(cl, point, g, mode);
     }
 

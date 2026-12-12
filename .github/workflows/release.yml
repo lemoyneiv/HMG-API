@@ -89,13 +89,12 @@ jobs:
           rm -rf out/packages
           # the bundled mods: each catalogue entry's download (or a pre-release's pin), SHA-256 and signature checked
           tools/catalog.py fetch out/packages --list tools/release-mods.txt
-          tools/mkinstallers.sh   # also each mod as a NEMESIS package, in out/dist/mods
+          tools/mkinstallers.sh
           mkdir -p out/assets
           cp out/dist/hmgapi-"$VERSION"-*.zip out/assets/
           cp out/dist/hmgapi-mod-sdk-"$VERSION".zip out/assets/
           cp out/releases/hmgapi-"$VERSION".zip out/assets/hmgapi-"$VERSION"-update.zip
           cp out/packages/*.zip out/assets/
-          cp out/dist/mods/*-nemesis*.zip out/assets/
           if [ -n "$TESTNAME" ]; then   # a test build: its name in every file
             rm -f out/assets/hmgapi-mod-sdk-*.zip   # mod repos pin a release's SDK, never a test build's
             for f in out/assets/hmgapi-"$VERSION"-*.zip; do

@@ -10,7 +10,7 @@ import java.util.List;
  * The engine's HTTPS on the unit: /data/hmgapi/lib/libhmgapi_fetch.so (core/fetch/fetch.c), over the
  * unit's own libssl, its socket marked for home Wi-Fi. The server's certificate isn't checked
  * (the unit's root store and clock can't be relied on): Catalog trusts a download only through
- * the SHA-256 its catalogue entry names and the package's signature, which the engine checks.
+ * the SHA-256 its catalogue entry names and the zip's signature, which the engine checks.
  *
  * Off the car (the tests) Web stands in for it: HMGAPI_TEST_WEB=<dir> serves <dir>/<host>/<path>.
  */

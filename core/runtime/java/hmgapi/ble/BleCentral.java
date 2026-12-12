@@ -714,14 +714,17 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
         byte[] hostParams = (restoreHost != null && restoreHost.length >= 2)
                 ? new byte[] { restoreHost[0], restoreHost[1] }
                 : new byte[] { 0x00, 0x00 };
+        boolean priorLeOn = (hostParams[0] & 0xFF) != 0;
         try {
-            sendHciCommandSync(HCI_LE_SET_EVENT_MASK, new byte[8], 1500);
+            if (!priorLeOn) {
+                sendHciCommandSync(HCI_LE_SET_EVENT_MASK, new byte[8], 1500);
+            }
             sendHciCommandSync(HCI_WRITE_LE_HOST_SUPPORT, hostParams, 1500);
-            byte[] classicEvtMask = new byte[] {
+            byte[] idleEvtMask = new byte[] {
                 (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF,
-                (byte) 0xFF, (byte) 0xFF, (byte) 0xBF, (byte) 0x1D
+                (byte) 0xFF, (byte) 0xFF, (byte) 0xBF, (byte) (priorLeOn ? 0x3D : 0x1D)
             };
-            sendHciCommandSync(HCI_SET_EVENT_MASK, classicEvtMask, 1500);
+            sendHciCommandSync(HCI_SET_EVENT_MASK, idleEvtMask, 1500);
             info("LE host support restored to idle ("
                     + (hostParams[0] & 0xFF) + ", " + (hostParams[1] & 0xFF) + ")");
         } catch (IOException e) {

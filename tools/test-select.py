@@ -36,7 +36,6 @@ ENGINE = [
     'core/runtime/overlap-test.sh',
     'core/runtime/scriptcheck-test.sh',
     'core/runtime/sitefind-test.sh',
-    'install/nemesis/mod-test.sh',
     'install/nemesis/sync-test.sh',
     'tools/catalog-test.sh',
     'tools/mod-compat-test.sh',
@@ -48,7 +47,6 @@ INSTALL = [
     'install/common/install-test.sh',
     'install/common/orders-test.sh',
     'install/usb/test.sh',
-    'install/nemesis/mod-test.sh',
     'install/nemesis/sync-test.sh',
 ]
 MODS = ['tools/check-scripts.sh']   # the example mods' scripts (their tests run in sdk-test)
@@ -60,7 +58,7 @@ DOCS = ['docs/*', 'wiki/*', '*.md', '.github/ISSUE_TEMPLATE/*', '.github/release
         'LICENSE', 'NOTICE.md', '.gitignore', 'docs/img/*']
 RULES = [
     # the build itself, the test runner, the CI: everything
-    (['build.sh', 'tools/env.sh', 'tools/test-all.sh', 'tools/test-select.py', 'tools/engine-classes.sh', '.github/workflows/ci.yml',
+    (['build.sh', 'tools/env.sh', 'tools/test-all.sh', 'tools/test-select.py', 'tools/engine-classes.sh', '.github/workflows/ci.yml', '.github/workflows/macos.yml',
       'core/loader/*', 'core/client/*'], ALL),
     (['core/hmgapid/*'], ['core/hmgapid/test.sh'] + INSTALL),
     (['core/zygote/*'], ['core/zygote/test.sh'] + INSTALL),
@@ -69,7 +67,7 @@ RULES = [
     # the engine also gives the version the installers and the SDK are named by (Engine.java)
     (['core/runtime/java/hmgapi/engine/*', 'core/runtime/test/hmgapi/engine/*'], ENGINE + INSTALL + SDK),
     # hooks and the vehicle service: their own tests, and the SDK (mods compile against them)
-    (['core/runtime/java/hmgapi/hook/*', 'core/runtime/test/hmgapi/hook/*'], ['core/runtime/keys-test.sh', 'core/runtime/mod-dex-test.sh', 'core/runtime/aa-raw-test.sh', 'core/runtime/local-map-test.sh', 'core/runtime/ble-test.sh'] + SDK),
+    (['core/runtime/java/hmgapi/hook/*', 'core/runtime/test/hmgapi/hook/*'], ['core/runtime/hooks-test.sh', 'core/runtime/keys-test.sh', 'core/runtime/mod-dex-test.sh', 'core/runtime/aa-raw-test.sh', 'core/runtime/local-map-test.sh', 'core/runtime/ble-test.sh'] + SDK),
     (['core/runtime/java/hmgapi/vehicle/*', 'core/runtime/test/hmgapi/vehicle/*'], ['core/runtime/commands-test.sh'] + SDK),
     (['core/runtime/java/hmgapi/ble/*', 'core/runtime/test/hmgapi/ble/*', 'core/runtime/test/ble_filter_test.c'], ['core/runtime/ble-test.sh'] + SDK),
     (['core/runtime/stubs/*'], SDK),
@@ -81,18 +79,18 @@ RULES = [
     # the stock car trees: the finder every suite above uses, and cars.py
     (['tools/cartrees.py', 'tools/cars.py', 'tools/cars-test.sh'], ['tools/cars-test.sh'] + HOOKS),
     (['core/app/*'], ['core/app/qr-test.sh']),
-    (['mods/examples/*'], ['core/runtime/signing-test.sh', 'install/nemesis/mod-test.sh', 'tools/check-scripts.sh'] + SDK),   # hello: its test.sh runs in sdk-test
+    (['mods/examples/*'], ['core/runtime/signing-test.sh', 'tools/check-scripts.sh'] + SDK),   # hello: its test.sh runs in sdk-test
     (['install/*'], INSTALL + ['core/runtime/packages-test.sh']),
     (['tools/zygote-orders.py'], ['install/common/orders-test.sh']),
-    (['install/nemesis/mod/*', 'install/nemesis/bin/open.sh'], SDK),
     (['tools/sitefind.py'], ['core/runtime/sitefind-test.sh'] + SDK),
     (['tools/mkdelta.py', 'tools/mkrecipe.py', 'tools/mkmemrecipe.py'], ['core/runtime/engine-test.sh', 'core/runtime/safety-test.sh', 'core/runtime/journal-test.sh', 'tools/lpatch/test.sh']),
-    (['tools/mkinstallers.sh', 'tools/mkrelease.sh', 'tools/mkmodpkg.sh', 'tools/mknemesismod.sh', 'tools/nemesis-version.py', 'tools/nemesis-meta.py', 'tools/release-mods.txt'], INSTALL + ['core/runtime/signing-test.sh', 'core/runtime/usb-test.sh'] + SDK + MODS),
+    (['tools/mkinstallers.sh', 'tools/mkrelease.sh', 'tools/mkmodpkg.sh', 'tools/release-mods.txt'], INSTALL + ['core/runtime/signing-test.sh', 'core/runtime/usb-test.sh'] + SDK + MODS),
     # the mod SDK and the reusable mod workflow
     (['tools/build-mod.sh', 'tools/check-points.py', 'tools/sdk/*', 'tools/sdk-test.sh', 'tools/mkrecipe.py', 'tools/mkdelta.py', 'tools/mkmemrecipe.py', 'tools/mkicon.sh', 'tools/mod-draft.py', 'tools/check-scripts.sh', '.github/workflows/mod.yml'], SDK),
     (['tools/mod-draft*'], ['tools/mod-draft-test.sh']),
+    (['tools/env-test.sh'], ['tools/env-test.sh']),
     # every tool that orders versions, against Version (docs/releasing.md)
-    (['tools/nemesis-version.py', 'tools/check-points.py', 'tools/catalog.py', 'tools/version-test.sh'], ['tools/version-test.sh']),
+    (['tools/check-points.py', 'tools/catalog.py', 'tools/version-test.sh'], ['tools/version-test.sh']),
     (['tools/mkicon.sh', 'tools/mkicon-hmgapi.sh', 'tools/mkicon-test.sh'], ['tools/mkicon-test.sh']),
     (['tools/mark-verified.py', 'tools/report-map.py', 'tools/report-map-test.py'], HOOKS),   # they write or read the maps
     (['catalog/*', 'tools/catalog*', 'maps/authors.json', '.github/workflows/catalog.yml'], ['tools/catalog-test.sh']),

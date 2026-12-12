@@ -42,6 +42,7 @@ mkdir -p "$T/mod/root/state" "$T/mod/root/mods/demo"
 printf 'com.example.demo demo\n' > "$T/mod/root/state/apps.txt"
 
 check "client without daemon" "hmgapid: not running" "$(run root ping)"
+mkdir -p "$T/root/root/stock"; chmod 700 "$T/root/root/stock"   # as an older hmgapid left it
 for b in root app other mod; do
     out=$(KEEPME=yes LD_PRELOAD= "$T/$b/hmgapid" daemon)
     check "$b daemon starts" "hmgapid: started" "$out"
@@ -116,7 +117,7 @@ check "unknown op" "2" "$(code root frobnicate)"
 check "engine runs app_process" "app_process /system/bin hmgapi.engine.Engine apply --trial CLASSPATH=/system/framework/hmgapi-hook.jar ROOT=/system KEEP=yes PRELOAD=none" "$(run root engine apply --trial)"
 check "engine refuses other subcommands" "2" "$(code root engine rm -rf)"
 check "... and says which it takes (ENGINE_OPS, the same text as before it was a table)" \
-  "usage: engine plan | apply [--trial] [--force] [--gear-unknown-ok] | keep | restore | status | recover | install <zip> | remove <id> | safe [on | off] | nemesis-sync | map | map-car [--local | --write | --forget] | verify-map | report [--usb] | problem record [--no-log] [--crash-dumps] [--crash-reports] [--kernel] [--usb] [--seconds N] | problem stop | boot-guard [reset] | sites | audio-effects [on | off]" \
+  "usage: engine plan | apply [--trial] [--force] [--gear-unknown-ok] | keep | restore | status | recover | install <zip> | remove <id> | safe [on | off] | nemesis-sync | map | map-car [--local | --write | --forget] | verify-map | report [--usb] | rescue-stick | problem record [--no-log] [--crash-dumps] [--crash-reports] [--kernel] [--usb] [--seconds N] | problem stop | boot-guard [reset] | sites | catalog [--refresh] | catalog-plan <id>... [--update] | catalog-install <id>... [--any-car[=<id>,...]] [--any-author=<id>,...] | updates [--refresh] | update <id>... | --all | hmgapi [--force] | update-check | update-source <id> catalogue | releases | off | default | audio-effects [on | off]" \
   "$(run root engine rm -rf 2>&1)"
 check "engine: audio-effects (the guard's step and the owner's way back) runs" "0" "$(code root engine audio-effects off)"
 check "engine: report-options (a Car Report's late options) runs" "0" "$(code root engine report-options car-report-x)"
@@ -127,6 +128,7 @@ check "engine: the table's hidden mark isn't part of a name (-probe)" "2" "$(cod
 check "engine: no command is refused" "2" "$(code root engine)"
 has "engine safe: passed to the engine" "hmgapi.engine.Engine safe on" "$(run root engine safe on)"
 check "root dir mode (traverse only for apps)" "drwx--x--x" "$(ls -ld "$T/root/root" | cut -c1-10)"
+check "stock dir mode (traverse only: the zygote wrapper's fallback runs for am and pm too)" "drwx--x--x" "$(ls -ld "$T/root/root/stock" | cut -c1-10)"
 has "log file" "(root) disable -> 0" "$(cat "$T/root/root/hmgapid.log")"
 
 # --- the hmgapi.app uid

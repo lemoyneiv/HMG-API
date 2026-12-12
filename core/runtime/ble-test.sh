@@ -340,7 +340,9 @@ final class Mods {
     static boolean bleAllowed() { return testBleAllowed; }
     static void appLoaded(LoadedApp app) { appLoadedCalls++; }
     static void lateLoad(String id, LoadedApp app, Map<String, Object> state, Set<String> seen) {}
+    static void syncLiveEnabled(Map<String, Object> state) {}
     static List<LauncherEntry> launcherEntries() { return Collections.emptyList(); }
+    static Set<String> disabledLauncherClasses() { return Collections.emptySet(); }
     static boolean modEnabled(String id) { return true; }
     static boolean modInstalled(String id) { return true; }
     static String statusJson(String u) { return "{}"; }
@@ -429,6 +431,7 @@ final class Hooks {
     static void hookAllMethods(Class<?> c, String m, MethodHook h) {}
 }
 abstract class MethodHook {
+    static final int PRIORITY_CORE_AFTER = 100;
     int priority;
     static final class Param {
         Object thisObject;
@@ -451,6 +454,7 @@ javac --release 8 -Xlint:-options -nowarn -cp "$T/classes" -d "$T/classes" \
     core/runtime/java/hmgapi/hook/LoadedApp.java \
     core/runtime/java/hmgapi/hook/BleHooks.java \
     core/runtime/java/hmgapi/hook/Live.java \
+    core/runtime/java/hmgapi/hook/SavedMenuSync.java \
     core/runtime/java/hmgapi/hook/HmgApi.java \
     core/runtime/test/hmgapi/ble/BleTest.java \
     core/runtime/test/hmgapi/hook/BleSwitchTest.java

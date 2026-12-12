@@ -22,14 +22,13 @@ check "zip named by the version" yes "$([ -f $Z ] && echo yes)"
 L=$(unzip -Z1 $Z | sort)
 missing=""
 for f in lib/hmgapi-runtime.jar lib/hmgapi-runtime-stubs.jar lib/hmgapi-client.jar lib/hmgapi-engine.jar bin/lpatch-host \
-    src/lpatch/lpatch.c src/lpatch/build.sh bin/build-mod.sh bin/mkmodpkg.sh bin/mknemesismod.sh bin/nemesis-meta.py \
-    bin/nemesis-version.py nemesis/mod/NEMESIS.data.in nemesis/mod/README.txt nemesis/mod/scripts/preinstall.sh \
-    nemesis/mod/scripts/postinstall.sh nemesis/mod/scripts/preuninstall.sh nemesis/bin/open.sh bin/check-scripts.sh \
+    src/lpatch/lpatch.c src/lpatch/build.sh bin/build-mod.sh bin/mkmodpkg.sh bin/check-scripts.sh \
     unit-commands.txt bin/mkrecipe.py bin/mkdelta.py bin/mkmemrecipe.py bin/mkicon.sh bin/mod-draft.py test/lib.sh \
     points.txt VERSION bin/check-points.py bin/env.sh test/hmgapi-engine-test.jar; do
     echo "$L" | grep -qx "$f" || missing="$missing $f"
 done
 check "every part the doc lists" "" "$missing"
+check "no NEMESIS packaging (HMG-API 2.0 doesn't install through NEMESIS)" "" "$(echo "$L" | grep -i -E 'nemesis' || true)"
 for f in core/hookpoints/*.json; do echo "$L" | grep -qx "catalogue/${f##*/}" || missing="$missing $f"; done
 check "the hook point catalogue" "" "$missing"
 check "no Android SDK or manufacturer files (android.jar, d8, apk, odex, so)" "" "$(echo "$L" | grep -E 'android\.jar|/d8$|\.apk$|\.odex$|\.so$' || true)"
@@ -83,19 +82,12 @@ check "mkmodpkg.sh: a mod folder with keys in it isn't packaged" 1 $r
 check "... it names the author key's copy (whatever its name) and the keystore" "  app2/release.p12|  notes.txt|" "$(echo "$o" | grep '^  ' | tr '\n' '|')"
 check "... and no package was written" "$before" "$(md5sum < $M/out/packages/hello-1.0.0.zip)"
 rm -rf leaky
-cp $M/out/packages/hello-1.0.0.zip $REPO/out/packages/hello-1.0.0.zip   # one package for both NEMESIS builds below
-o=$(sh $S/mknemesismod.sh out/packages/hello-1.0.0.zip 2>&1) || echo "$o"
-check "mknemesismod.sh: ./out/dist" yes "$([ -f $M/out/dist/hello-1.0.0-nemesis-package.zip ] && [ -f $M/out/dist/hello-1.0.0-nemesis.zip ] && echo yes)"
-(cd $REPO && tools/mknemesismod.sh out/packages/hello-1.0.0.zip $T/core-dist > /dev/null)
-check "... the same NEMESIS package as HMG-API's" "$(md5 $T/core-dist/hello-1.0.0-nemesis-package.zip)" "$(md5 $M/out/dist/hello-1.0.0-nemesis-package.zip)"
-
-# zipdir (tools/mkinstallers.sh, tools/mknemesismod.sh) and the other zip steps: the same zip bytes in any time zone and locale
+# zipdir (tools/mkinstallers.sh) and the other zip steps: the same zip bytes in any time zone and locale
 ZD=$(grep '^zipdir()' $REPO/tools/mkinstallers.sh)
-check "zipdir: the same line in mkinstallers.sh and mknemesismod.sh" "$ZD" "$(grep '^zipdir()' $REPO/tools/mknemesismod.sh)"
 if locale -a 2>/dev/null | grep -qiE '^en_US\.utf-?8$' && [ -f /usr/share/zoneinfo/America/Los_Angeles ]; then
     for e in utc:"TZ=UTC LC_ALL=C" la:"TZ=America/Los_Angeles LC_ALL=en_US.UTF-8"; do
         d=$T/zd-${e%%:*}; e=${e#*:}
-        (cd $REPO && env $e tools/mknemesismod.sh out/packages/hello-1.0.0.zip $d > /dev/null)
+        mkdir -p $d
         # mkinstallers.sh's line, on names that C and en_US sort apart (case, punctuation)
         mkdir -p $d/tree/sub && for f in B.txt a.txt _x a-b ab sub/Z sub/y; do echo $f > $d/tree/$f; done
         env $e sh -c "$ZD; zipdir $d/tree $d/tree.zip"
@@ -106,37 +98,12 @@ if locale -a 2>/dev/null | grep -qiE '^en_US\.utf-?8$' && [ -f /usr/share/zonein
         mkdir -p $d/rel && cp -R $d/tree $d/rel/hmgapi-0
         env $e W=$d/rel V=0 Z=$d/rel.zip sh -c "$(grep '^(cd "\$W" && ' $REPO/tools/mkrelease.sh)"
     done
-    for z in hello-1.0.0-nemesis-package.zip hello-1.0.0-nemesis.zip tree.zip jar.zip sdk.zip pkg.zip rel.zip; do
+    for z in tree.zip jar.zip sdk.zip pkg.zip rel.zip; do
         check "zipdir: $z the same in UTC/C and Los Angeles/en_US.UTF-8" "$(md5 $T/zd-utc/$z)" "$(md5 $T/zd-la/$z)"
     done
 else
     echo "skip  zipdir across time zones and locales (needs the en_US.UTF-8 locale and America/Los_Angeles)"
 fi
-rm -f $REPO/out/packages/hello-1.0.0.zip
-
-# "nemesis_conflicts" in mod.json: depends= refuses them (no conflicts.txt in the SDK)
-mkdir -p $T/c/conf && printf '{"id": "conf", "version": "1.0.0", "hmgapi": ">=1.0.0", "nemesis_conflicts": ["other.pkg", "legacy.pkg"]}\n' > $T/c/conf/mod.json
-(cd $T/c && sh $S/mkmodpkg.sh conf $T/author.key > /dev/null && sh $S/mknemesismod.sh out/packages/conf-1.0.0.zip > /dev/null)
-check "nemesis_conflicts go in depends as !id" "depends=hmgapi@>=1.0,!other.pkg,!legacy.pkg" \
-    "$(unzip -p $T/c/out/dist/conf-1.0.0-nemesis-package.zip NEMESIS.data | grep '^depends=' | tr -d '"')"
-printf '{"id": "conf", "version": "1.0.0", "nemesis_conflicts": ["hmgapi"]}\n' > $T/c/conf/mod.json
-(cd $T/c && sh $S/mkmodpkg.sh conf $T/author.key > /dev/null)
-set +e; o=$(cd $T/c && sh $S/mknemesismod.sh out/packages/conf-1.0.0.zip 2>&1); r=$?; set -e
-check "... refusing hmgapi itself: refused" 1 "$([ $r -ne 0 ] && echo 1)"
-has "... says why" "both needs and refuses hmgapi" "$o"
-# "requires": hmgapi.<id>@>=<the range's lowest version>, as this repo's tools/mknemesismod.sh does
-printf '{"id": "conf", "version": "1.0.0", "requires": ["base ^2.2.0-rc.1", "lib"]}\n' > $T/c/conf/mod.json
-(cd $T/c && sh $S/mkmodpkg.sh conf $T/author.key > /dev/null && sh $S/mknemesismod.sh out/packages/conf-1.0.0.zip > /dev/null 2>&1)
-check "requires go in depends as hmgapi.<id>@>=<lowest>" "depends=hmgapi@>=1.0,hmgapi.base@>=2.1.99.1,hmgapi.lib" \
-    "$(unzip -p $T/c/out/dist/conf-1.0.0-nemesis-package.zip NEMESIS.data | grep '^depends=' | tr -d '"')"
-(cd $REPO && tools/mknemesismod.sh $T/c/out/packages/conf-1.0.0.zip $T/c/core > /dev/null 2>&1)
-check "... the same NEMESIS.data as HMG-API's tools" "$(unzip -p $T/c/core/conf-1.0.0-nemesis-package.zip NEMESIS.data | md5sum)" \
-    "$(unzip -p $T/c/out/dist/conf-1.0.0-nemesis-package.zip NEMESIS.data | md5sum)"
-printf '{"id": "conf", "version": "1.0.0", "requires": ["Bad id"]}\n' > $T/c/conf/mod.json
-(cd $T/c && sh $S/mkmodpkg.sh conf $T/author.key > /dev/null)
-set +e; o=$(cd $T/c && sh $S/mknemesismod.sh out/packages/conf-1.0.0.zip 2>&1); r=$?; set -e
-check "... a bad id in requires: refused" 1 "$([ $r -ne 0 ] && echo 1)"
-has "... says why" "isn't a mod id" "$o"
 
 # ---- the plan test (test/lib.sh plan_test): HMG-API's maps in the SDK, fake units built from them
 python3 $REPO/tools/maplib.py expand $T/expanded > /dev/null
@@ -333,9 +300,9 @@ has "... says so" "my-mod requires nothere, which isn't in HMG-API's catalogue" 
 python3 -c 'import json; m=json.load(open("my-mod/mod.json")); m["requires"]=["base ^1.1"]; json.dump(m, open("my-mod/mod.json", "w"))'
 unset HMGAPI_CATALOG
 
-# package: the signed package and the NEMESIS one
+# package: the signed package (2.0's SDK makes no NEMESIS one)
 o=$($HM package --key $T/author.key 2>&1) && r=0 || r=$?
-check "package: out/packages and out/dist" "0|yes" "$r|$([ -f out/packages/my-mod-0.1.0.zip ] && [ -f out/dist/my-mod-0.1.0-nemesis-package.zip ] && echo yes)"
+check "package: out/packages, and no NEMESIS package" "0|yes" "$r|$([ -f out/packages/my-mod-0.1.0.zip ] && [ ! -f out/dist/my-mod-0.1.0-nemesis-package.zip ] && echo yes)"
 set +e; o=$($HM package 2>&1); r=$?; set -e
 has "... without --key: says how to make one" "Signing keygen" "$o"
 
@@ -568,7 +535,7 @@ check "workflow, check-scripts" 0 $r
 o=$(ghstep "Packages (throwaway key)" 2>&1) && r=0 || r=$?
 check "workflow, packages" 0 $r
 [ $r = 0 ] || echo "$o"
-check "... both packages and NEMESIS packages, by id" "built-step-1.0.0-nemesis-package.zip|built-step-1.0.0-nemesis.zip|hello-1.0.0-nemesis-package.zip|hello-1.0.0-nemesis.zip|built-step-1.0.0.zip|hello-1.0.0.zip|" \
+check "... a package for each mod, by id (no NEMESIS packages)" "built-step-1.0.0.zip|hello-1.0.0.zip|" \
     "$(ls out/dist out/packages | grep zip | tr '\n' '|')"
 check "... built-step's package has relay.jar" yes "$(unzip -Z1 out/packages/built-step-1.0.0.zip | grep -qx relay.jar && echo yes)"
 check "... the throwaway key is gone" "" "$(ls $GH | grep throwaway || true)"

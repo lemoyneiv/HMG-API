@@ -16,12 +16,16 @@ A final floor is met by a pre-release SDK of that release, as the engine takes i
 is the last rc's code), so a mod's final can be released before core's. A floor that is
 this SDK's own version uses its own points too, so a mod and the core release it needs
 can be built before that release is tagged.
+An optional point ({"mode": ..., "optional": true}, from HMG-API 2.0.0: an older one
+refuses the mod) the floor release doesn't have is a warning, not a failure, as long as this
+SDK has it: the mod loads without that hook where the HMG-API it runs on lacks it.
 HMGAPI_FLOOR_POINTS=<file> uses that list instead of fetching one (tests, offline).
 """
 import glob, hashlib, io, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIRST_SDK = (1, 1, 0, "beta.1")   # the first release with hmgapi-mod-sdk-<version>.zip
+OPTIONAL_POINTS = (2, 0, 0)   # the first release that reads {"mode": ..., "optional": true} (its pre-releases too)
 
 
 def ver(s):
@@ -110,7 +114,10 @@ def main(argv):
     for d in argv:
         m = json.load(open(os.path.join(d, "mod.json")))
         mid, rng = m.get("id", d), m.get("hmgapi", "")
-        points = sorted(((m.get("hooks") or {}).get("points") or {}))
+        decl = (m.get("hooks") or {}).get("points") or {}
+        points = sorted(decl)
+        optional = {p for p, v in decl.items() if isinstance(v, dict) and v.get("optional") is True}
+        objects = sorted(p for p, v in decl.items() if isinstance(v, dict))
         try:
             f = floor(rng)
         except ValueError as e:
@@ -136,6 +143,10 @@ def main(argv):
         if f is None:
             print("FAIL  %s: uses hook points, so \"hmgapi\" needs a floor (\">=1.0.2\"), not %r" % (mid, rng))
             bad = 1; continue
+        if objects and f[:3] < OPTIONAL_POINTS:
+            print("FAIL  %s: hook points in the object form (%s) need \"hmgapi\" >=%d.%d.%d: an older HMG-API doesn't load the mod"
+                  % (mid, ", ".join(objects), *OPTIONAL_POINTS))
+            bad = 1; continue
         if text(f) not in cache:
             try:
                 cache[text(f)] = own_points() if ahead and not os.environ.get("HMGAPI_FLOOR_POINTS") else fetch_points(f, repo)
@@ -152,6 +163,11 @@ def main(argv):
         # an old id counts where its release has it under either name (a release after the
         # rename lists only new ids, and accepts the old ones)
         missing = [p for p in points if p not in cache[text(f)] and old.get(p) not in cache[text(f)]]
+        mine = own_points() if any(p in optional for p in missing) else set()
+        later = [p for p in missing if p in optional and (p in mine or old.get(p) in mine)]
+        missing = [p for p in missing if p not in later]
+        for p in later:
+            print("warn  %s: optional hook point %s isn't in HMG-API %s: the mod loads without that hook there" % (mid, p, text(f)))
         if missing:
             print("FAIL  %s: not in HMG-API %s's hook points: %s (raise \"hmgapi\" to the release that has them)"
                   % (mid, text(f), ", ".join(missing)))

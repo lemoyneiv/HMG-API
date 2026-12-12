@@ -11,8 +11,8 @@
 #                                             unless its sha256 is this one
 # Then, for each mod: its "hmgapi" floor and hook points (bin/check-points.py), the build
 # (bin/build-mod.sh: src/, app/, then the mod's own executable build.sh), its test.sh and
-# tools/*/test.sh (with HMGAPI_SDK and HMGAPI_MOD_BUILD), check-scripts, and the package and
-# NEMESIS package, signed with a throwaway key (a test build: releases are signed by the mod
+# tools/*/test.sh (with HMGAPI_SDK and HMGAPI_MOD_BUILD), check-scripts, and the package,
+# signed with a throwaway key (a test build: releases are signed by the mod
 # repo's own release workflow, with its MOD_KEY). A mod's id is its mod.json "id", whatever
 # its folder is called; its build is in out/build/<id>.
 # With ndk: that Android NDK (sdkmanager's version) installed first, in NDK and ANDROID_NDK_HOME,
@@ -210,7 +210,6 @@ jobs:
           while read -r m id; do
             out=$(HMGAPI_MOD_BUILD="$PWD/out/build/$id" sh "$HMGAPI_SDK/bin/mkmodpkg.sh" "$m" "$RUNNER_TEMP/throwaway.key" < /dev/null)
             echo "$out"
-            sh "$HMGAPI_SDK/bin/mknemesismod.sh" "$(echo "$out" | tail -1)" < /dev/null   # its last line: the zip
           done < "$MOD_IDS"
           rm -f "$RUNNER_TEMP"/throwaway.key*
 
@@ -219,5 +218,4 @@ jobs:
           name: mod-test-packages
           path: |
             out/packages/*.zip
-            out/dist/*.zip
           retention-days: 14

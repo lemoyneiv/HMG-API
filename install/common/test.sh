@@ -328,6 +328,77 @@ mkdir -p "$T/ni/data/local/tmp/nemesis"; : > "$T/ni/data/local/tmp/nemesis/nemes
 rm -f "$T/ni/system/bin/app_process" "$T/ni/data/hmgapi/installed.txt"; mv "$T/ni/system/bin/app_process.real" "$T/ni/system/bin/app_process"
 check "gate: only the factory slot's file (/data/local/tmp/nemesis): not NEMESIS" "no" "$(NI nemesis_installed)"
 
+# after-nemesis.sh: HMG-API's own state, checked once after NEMESIS was removed
+AN=$T/an; AD=$AN/data/hmgapi
+an_setup() {
+    rm -rf "$AN"; mkdir -p "$AN/system/bin" "$AN/system/xbin" "$AN/system/app" "$AN/system/lib" "$AN/system/framework" "$AN/system/etc" "$AD/state" "$AD/hook" "$AN/bin"
+    cp lib.sh after-nemesis.sh "$AD/"
+    printf '\177ELFstock' > "$AN/system/bin/app_process.hmgapi-stock"
+    echo "$(md5sum < "$AN/system/bin/app_process.hmgapi-stock" | cut -c1-32) test stock build" > "$AD/stock.txt"
+    printf '\177ELFwrapper app_process.hmgapi-stock' > "$AN/system/bin/app_process"
+    for f in bin/hmgapid bin/lpatch lib/libhmgapi_hook.so framework/hmgapi-hook.jar; do echo "$f" > "$AN/system/$f"; done
+    { echo "version 2.0.0"; for f in /system/bin/hmgapid /system/bin/lpatch /system/lib/libhmgapi_hook.so /system/framework/hmgapi-hook.jar; do echo "file $(md5sum < "$AN$f" | cut -c1-32) $f"; done
+      echo "file $(md5sum < "$AN/system/bin/app_process" | cut -c1-32) /system/bin/app_process"; } > "$AD/installed.txt"
+    for f in install-recovery.sh qb_runtime.sh; do printf '#!/system/bin/sh\n# HMGAPI_HOOK begin\n# HMGAPI_HOOK end\n' > "$AN/system/etc/$f"; done
+    : > "$AD/hook/enable"
+    printf '#!/bin/sh\necho Permissive\n' > "$AN/bin/getenforce"; chmod +x "$AN/bin/getenforce"
+    cp "$T/bin/md5" "$AN/bin/md5"   # the unit's md5
+}
+AR() { env ROOT="$AN" PATH="$AN/bin:$PATH" $SH "$AD/after-nemesis.sh" > /dev/null 2>&1; }
+ao() { cat "$AD/public/after-nemesis" 2>/dev/null; }
+an_setup; : > "$AN/system/xbin/nemesis"
+AR
+check "after-nemesis: NEMESIS still there: remembered, nothing checked" "yes no" "$([ -f "$AD/state/nemesis.seen" ] && echo yes) $([ -f "$AD/public/after-nemesis" ] && echo yes || echo no)"
+rm "$AN/system/xbin/nemesis"; AR
+check "... NEMESIS gone: everything checks out" "result ok" "$(ao | grep '^result')"
+check "... each check listed (wrapper, stock copy, 2 boot lines, files, hooks)" "6" "$(ao | grep -c '^ok ')"
+check "... the app can read it" "-rw-r--r--" "$(ls -l "$AD/public/after-nemesis" | cut -c1-10)"
+check "... and it runs no more (the mark gone)" "no" "$([ -f "$AD/state/nemesis.seen" ] && echo yes || echo no)"
+check "... the result in install.log" "yes" "$(grep -q 'after NEMESIS: ok' "$AD/install.log" && echo yes)"
+an_setup; AR
+check "after-nemesis: never had NEMESIS: nothing" "no" "$([ -f "$AD/public/after-nemesis" ] && echo yes || echo no)"
+# NEMESIS's LivePatch script left at app_process, HMG-API's wrapper in .real
+an_setup; : > "$AD/state/nemesis.seen"
+mv "$AN/system/bin/app_process" "$AN/system/bin/app_process.real"
+printf '#!/system/bin/sh\n# NEMESIS LivePatch\nexec /system/bin/app_process.real "$@"\n' > "$AN/system/bin/app_process"
+AR
+check "after-nemesis: a LivePatch script left: a leftover, named, not touched" "result leftovers|yes|yes" "$(ao | grep '^result')|$(ao | grep -q "^leftover NEMESIS's LivePatch script is still at /system/bin/app_process" && echo yes)|$(grep -q 'NEMESIS LivePatch' "$AN/system/bin/app_process" && echo yes)"
+check "... the wrapper found in .real" "yes" "$(ao | grep -q '^ok app_process: HMG-API.s wrapper (/system/bin/app_process.real)' && echo yes)"
+check "... checked again at the next start, so removing it clears the notice" "yes yes" "$([ -f "$AD/state/nemesis.seen" ] && echo yes || echo no) $([ -f "$AD/public/after-nemesis" ] && echo yes || echo no)"
+w1=$(ao | grep '^when'); sleep 1; AR
+check "... the same findings at the next start: the file as it was (a hidden notice stays hidden)" "$w1" "$(ao | grep '^when')"
+mv "$AN/system/bin/app_process.real" "$AN/system/bin/app_process"; AR
+check "... the script removed: ok now, a new notice, and it runs no more" "result ok|yes|no" "$(ao | grep '^result')|$([ "$(ao | grep '^when')" != "$w1" ] && echo yes)|$([ -f "$AD/state/nemesis.seen" ] && echo yes || echo no)"
+# HMG-API's own state not right: each named
+an_setup; : > "$AD/state/nemesis.seen"
+printf '#!/system/bin/sh\nnemesis watchdog\n' > "$AN/system/etc/install-recovery.sh"
+echo changed > "$AN/system/bin/hmgapid"; rm -f "$AD/hook/enable"
+printf '\177ELFother' > "$AN/system/bin/app_process.hmgapi-stock"
+AR
+check "after-nemesis: boot line gone, a file changed, hooks off, stock copy unknown: 4 problems" "4" "$(ao | grep -c '^problem ')"
+check "... the boot script named" "yes" "$(ao | grep -q "^problem HMG-API's boot line is missing from /system/etc/install-recovery.sh" && echo yes)"
+check "... the changed file named" "yes" "$(ao | grep -q '^problem changed or missing since HMG-API installed them: /system/bin/hmgapid\.' && echo yes)"
+check "... NEMESIS's own lines: a note (they do nothing now)" "yes" "$(ao | grep -q "^note NEMESIS's lines are still in /system/etc/install-recovery.sh" && echo yes)"
+check "... HMG-API's own state not right: checked again at the next start" "yes" "$([ -f "$AD/state/nemesis.seen" ] && echo yes)"
+# hook/disable (an uninstall that didn't finish leaves it): a problem, named as what it is
+an_setup; : > "$AD/state/nemesis.seen"; : > "$AD/hook/disable"
+AR
+check "after-nemesis: hook/disable there: a problem, result problems" "result problems|yes|1" "$(ao | grep '^result')|$(ao | grep -q "^problem hooks are off: /data/hmgapi/hook/disable is there (an uninstall that didn't finish" && echo yes)|$(ao | grep -c '^problem ')"
+check "... checked again" "yes" "$([ -f "$AD/state/nemesis.seen" ] && echo yes || echo no)"
+rm -f "$AD/hook/disable"
+# the boot guard tripped (#429: hook/tripped, hook/enable kept): never "hooks on"
+an_setup; : > "$AD/state/nemesis.seen"; echo "row 6 2" > "$AD/hook/tripped"
+AR
+check "after-nemesis: a tripped boot guard: a problem, not hooks on" "result problems|yes|no" "$(ao | grep '^result')|$(ao | grep -q '^problem hooks are off: the boot guard turned them off' && echo yes)|$(ao | grep -q '^ok hooks on' && echo yes || echo no)"
+check "... checked again, so the reset clears it" "yes" "$([ -f "$AD/state/nemesis.seen" ] && echo yes || echo no)"
+rm -f "$AD/hook/tripped"; AR
+check "... reset: hooks on, result ok" "result ok|yes" "$(ao | grep '^result')|$(ao | grep -q '^ok hooks on' && echo yes)"
+# harmless leftovers and SELinux: notes, still ok
+an_setup; : > "$AD/state/nemesis.seen"; mkdir -p "$AN/data/nemesis"; echo '# NEMESIS_QB_HOOK' >> "$AN/system/etc/qb_runtime.sh"
+printf '#!/bin/sh\necho Enforcing\n' > "$AN/bin/getenforce"
+AR
+check "after-nemesis: /data/nemesis, NEMESIS's qb hook, Enforcing: notes, result ok" "result ok 3" "$(ao | grep '^result') $(ao | grep -c '^note ')"
+
 # progress (lib.sh): the file the HMG-API app's progress screen reads, and when the screen is started
 PR=$T/pr; rm -rf "$PR"; mkdir -p "$PR/bin" "$PR/root/data/hmgapi"
 PF=$PR/root/data/hmgapi/public/progress
@@ -479,6 +550,42 @@ env ROOT="$T" PATH="$T/fakebin:$PATH" $SH "$PWD/boot.sh" > /dev/null 2>&1
 n=0; until grep -q release-held "$T/hmgapid.calls" 2>/dev/null || [ $n -ge 50 ]; do sleep 0.1; n=$((n + 1)); done
 check "boot: apps left held: engine release-held once Android is up (no recover without a journal)" "engine release-held|" "$(calls)"
 rm -f "$D/state/held.txt"
+# an install cut off (a power cut): its progress file still says running
+mkdir -p "$D/public"
+pg() { printf 'op=install\nversion=2.0.0\nstep=3\nsteps=6\ntext=Putting files on /system\nstate=%s\nresult=\nrestart=no\nsource=usb\npid=4242\nshown=1\n' "$1" > "$D/public/progress"; }
+pgb() { printf 'op=install\nstep=3\ntext=Put \\back a\\c b=c\nstate=running\nresult=\nrestart=owner\n' > "$D/public/progress"; }
+pgv() { while IFS='=' read -r k v; do [ "$k" = "$1" ] && echo "$v"; done < "$D/public/progress"; }
+pg running; env ROOT="$T" $SH "$PWD/boot.sh" > "$T/boot.out" 2>&1
+check "boot: a progress file left running by a cut-off install: marked failed" "failed no" "$(pgv state) $(pgv restart)"
+check "... saying it was cut off, run it again" "yes" "$(pgv result | grep -q 'cut off before it finished' && echo yes)"
+check "... the step it stopped at kept for the screen" "3 Putting files on /system" "$(pgv step) $(pgv text)"
+check "... readable by the app" "-rw-r--r--" "$(ls -l "$D/public/progress" | cut -c1-10)"
+pg done; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+check "boot: a finished one is left alone" "done" "$(pgv state)"
+pgb; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+# grep -F -x reads the file itself: echo (pgv, check's own output) would expand the backslashes in dash
+check "boot: the lines it doesn't change come through byte for byte (backslashes, a second =)" "1 failed no" \
+    "$(grep -c -F -x 'text=Put \back a\c b=c' "$D/public/progress") $(pgv state) $(pgv restart)"
+check "... one line per key, nothing left beside it" "1 1 1 no" "$(grep -c '^state=' "$D/public/progress") $(grep -c '^result=' "$D/public/progress") $(grep -c '^restart=' "$D/public/progress") $([ -e "$D/public/progress.new" ] && echo yes || echo no)"
+# the install lock, without /proc: a lock being taken (no pid yet) is left alone; one whose
+# holder is gone (no such pid) doesn't keep a stale file running
+mkdir -p "$T/dev/.hmgapi-install"
+pg running; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+check "boot: the install lock being taken (no pid yet): left running" "running" "$(pgv state)"
+echo 999999999 > "$T/dev/.hmgapi-install/pid"
+env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+check "boot: a lock whose holder is gone: marked failed" "failed" "$(pgv state)"
+rm -rf "$T/dev/.hmgapi-install"
+if [ -d /proc/$$ ]; then
+    sh -c 'sleep 30; :' x-install.sh & HOLDER=$!
+    mkdir -p "$T/dev/.hmgapi-install"; echo $HOLDER > "$T/dev/.hmgapi-install/pid"
+    pg running; env ROOT="$T" $SH "$PWD/boot.sh" > /dev/null 2>&1
+    check "boot: one that holds the install lock right now: left running" "running" "$(pgv state)"
+    kill $HOLDER; wait $HOLDER 2>/dev/null || :; rm -rf "$T/dev/.hmgapi-install"
+else
+    echo "skip  boot: a progress file whose install is running (no /proc here)"
+fi
+rm -f "$D/public/progress"
 
 
 # boot.sh, once after an install: opens the app (open.sh) when Android is up, the app is

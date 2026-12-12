@@ -159,6 +159,25 @@ rm -r "$STAGE" 2>/dev/null
 mkdir -p "${STAGE%/*}" && cp -r "$P" "$STAGE" || { toast "HMG-API: can't copy from the USB stick. Nothing was changed."; finish 1; }
 HMGAPI_FROM_USB=1 sh "$STAGE/install.sh" "$STAGE" > "$STAGE.log" 2>&1   # FROM_USB: the Car Report goes on the stick too
 rc=$?
+# This stick becomes the unit's rescue stick: its own stock app_process in HMGAPI-RESCUE/, which
+# the zygote wrapper takes when its stock copy and the /data backup are both lost (core/README.md).
+# Only a file whose md5 is in this release's stock.txt, the same list built into the wrapper.
+if [ $rc = 0 ]; then
+    k=$ROOT/system/bin/app_process.hmgapi-stock
+    m=$(sh -c '. "$1/lib.sh"; sum "$2"' sh "$STAGE" "$k")
+    if [ -n "$m" ] && grep -q "^$m " "$STAGE/stock.txt"; then
+        if mkdir -p "$U/HMGAPI-RESCUE" && cp "$k" "$U/HMGAPI-RESCUE/app_process.new" \
+            && [ "$(sh -c '. "$1/lib.sh"; sum "$2"' sh "$STAGE" "$U/HMGAPI-RESCUE/app_process.new")" = "$m" ] \
+            && mv "$U/HMGAPI-RESCUE/app_process.new" "$U/HMGAPI-RESCUE/app_process"; then
+            echo "rescue stick: HMGAPI-RESCUE/app_process is this unit's stock app_process ($m); keep this stick" >> "$STAGE.log"
+        else
+            rm -f "$U/HMGAPI-RESCUE/app_process.new"
+            echo "rescue stick: couldn't copy the stock app_process to the stick (HMG-API is installed)" >> "$STAGE.log"
+        fi
+    else
+        echo "rescue stick: the stock copy isn't a known stock build, not copied" >> "$STAGE.log"
+    fi
+fi
 cp "$STAGE.log" "$U/HMGAPI/install.log" 2>/dev/null
 [ $rc = $LOCK_HELD ] && busy
 rm -r "$STAGE" "$STAGE.log" 2>/dev/null

@@ -7,10 +7,9 @@ want (a button, the rear camera, a file).
 
 ## Already have a Gen5W project?
 
-You can offer it as an HMG-API mod as well, without changing how you ship it today.
-HMG-API runs on top of NEMESIS (it installs through it and uses its root), so your
-existing package and an HMG-API mod of it can live side by side, and you choose
-which to offer.
+You can offer it as an HMG-API mod as well. HMG-API installs on its own (a USB stick,
+or adb once it's there) and isn't installed alongside NEMESIS, so owners on HMG-API
+get your project as a mod.
 
 ```
 tools/mod-draft.py path/to/your/package --out my-mod
@@ -42,7 +41,7 @@ setting). It never edits your code.
 | your app closed while driving | `"not_while_driving": ["<your app's package>"]`: the car's own driving restriction and popup |
 | feature flags, the Wi-Fi client, codecs, keyboard lists | see Files and settings that several mods share |
 | your own audio effect (an EQ, say) on Android's sound | patches.json `"effects"` (see Audio effects): runs inside Android's audio server, so the install screen warns the owner |
-| another mod, or never to run next to one | `"requires"`, `"conflicts"` (see Other mods) |
+| another mod, never to run next to one, or to take over from one | `"requires"`, `"conflicts"`, `"replaces"` (see Other mods) |
 
 Scripts run in the head unit's own shell: **mksh with Android 4.4's toolbox**. There's
 no `sed`, `tr`, `awk`, `head`, `tail`, `wc`, `cut`, `sort`, `find`, `xargs`, `expr`,
@@ -65,6 +64,33 @@ hmgapid keeps a service's log at 256 KB, then `.1`, while it runs, and keeps at 
 runs at a low priority (nice 10, the lowest best-effort I/O priority) unless it asks for
 `"priority": "normal"`; ask only for work the driver waits on. In safe mode (the wiki's
 Troubleshooting page) no mod's service runs, `"boot"` ones included.
+
+### Optional hook points
+
+Each point a mod hooks is declared in `hooks.points` with its mode: `"observe"` (reads
+only), `"change"` (arguments or result) or `"replace"` (may skip the original). A declared
+point that a car's map lacks keeps all of the mod's hooks from loading on that car, so the
+mod never runs half-hooked.
+
+A point your mod can do without goes in the object form, with `"optional": true`
+(HMG-API 2.0.0 and later: `"hmgapi": ">=2.0.0"`; an older one doesn't load the mod):
+
+    "hooks": {"jar": "hooks.jar", "entry": "my.Entry", "points": {
+        "androidauto.SensorSource.init": "observe",
+        "androidauto.SensorSource.shutdown": {"mode": "observe", "optional": true}
+    }}
+
+Where the car's map has it, it works as any other point. Where it doesn't (not mapped on
+that car yet, not in the HMG-API the owner runs, or mapped on the car itself and your hook
+isn't `"observe"`), the mod loads without that hook. `ctx.hook(...)` returns null for it and
+logs why, so test for null and do without, or find the member another way. The install
+screen, `engine plan` and the Car Report (`hooks_skipped`) say which points were skipped.
+A safety point, an unknown mode or a second `"replace"` keep the mod from loading as before,
+optional or not.
+
+The SDK's checks (`check-points.py`) let an optional point be one the `"hmgapi"` floor
+release doesn't have yet, with a warning, if the SDK has it; the per-car plan tests don't
+count an optional point a car's map lacks.
 
 ### Points mapped on the car itself
 
@@ -145,7 +171,8 @@ the HMG-API app, and hooks see new values at once.
 
 ```json
 "requires": ["hello-api ^1.0", {"id": "wireless-carplay-aa", "version": ">=2.2"}],
-"conflicts": ["egmp-aa-ev-standalone"]
+"conflicts": ["egmp-aa-ev-standalone"],
+"replaces": ["egmp-carplay-ev-routing <1.0.0"]
 ```
 
 Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; ranges as for
@@ -173,6 +200,30 @@ Each entry is `"<id>"`, `"<id> <range>"` or `{"id": …, "version": <range>}`; r
   installed): <adds>". It never turns your mod off or stops an apply. HMG-API
   before 2.0 reads it as a plain `requires` (and turns your mod off without it): set your
   `"hmgapi"` floor to the first 2.0 release if your mod must run without it.
+- **`replaces`**: your mod takes over from another under a new id (a key handover can't
+  change an id): `"replaces": ["egmp-carplay-ev-routing <1.0.0"]`, ids or ranges as above.
+  The old mod's author has to agree. An old mod signed with your own key needs nothing more.
+  Otherwise its author signs a step for the old id into your mod's `key-handover.json`
+  (`java -cp <engine classes> hmgapi.engine.Signing handover <your mod folder> <their key>
+  <your key>.pub <old id>`; your `mod.json` must already list the old id), and you keep the
+  file in every release. `catalog.py add` checks each such step and records its key in the
+  entry's `"replaces_keys"`. Such a step reads the same as the old mod's own key rotation
+  ("<old id>: key A → key B"): both say key B may act for that id. So an author who moves
+  their own mod to a new key also lets anything that key signs replace it. HMG-API's catalogue then offers your mod in the owner's Updates
+  list in place of the installed one ("Replaces <name> <version>") only where that copy is
+  signed with your key or one of those. Before anything is installed it checks the step
+  itself, and that your signed `mod.json` names the old mod with the installed version in
+  range: the catalogue's copy of `"replaces"` only decides what's offered. Where neither holds, yours is an ordinary mod next to the old one. `update <old
+  id>` installs yours instead once the old mod is out of the catalogue (until then it updates
+  the old mod). Installing yours removes the one it replaces in the same plan, after yours is
+  in, and the next apply puts both into effect together. If that removal fails, yours stays
+  off, so no apply runs both: remove the old one, then turn yours on. Each setting the owner
+  changed in the old mod is carried over where yours has the same key with the same kind of
+  default (true/false, a number, text), a choice only when its value is one of your options;
+  the old mod's settings file stays. A mod that requires the replaced one stops the plan until
+  that's settled. The automatic update check never stages a replacement: the owner chooses
+  it. Also list it in `"conflicts"` if the two must never run together (installed by hand from
+  a stick, for example): `replaces` only acts through the catalogue.
 - **Is another mod on?** In hook code, `mod.modOn("<id>")` (`ModContext`): installed,
   turned on and loaded in this process. It follows the owner's switches while apps run,
   so ask when you need it rather than once. In `zygoteInit` only the mods loaded before
@@ -656,8 +707,8 @@ is switched on again, the client goes off and the hotspot comes back as it was. 
 next to the hotspot, on a second interface, didn't hold up on these units' Wi-Fi driver.)
 While joined, the traffic of the mods that ask (their apps, and their services) goes through
 home Wi-Fi; the car's own stays on mobile data. A mod that asks while the switch is off has no
-internet (the plan says so). IPv4 only for now. This is also how HMG-API itself is meant to
-check for updates.
+internet (the plan says so). IPv4 only for now. HMG-API itself checks its catalogue and
+updates this way (`Catalog`), each time home Wi-Fi comes up.
 
 How it's routed, for a mod that wants to know: its packets are marked (`0x2951`) and go out by
 table 95 (home Wi-Fi's default; an unreachable default while home Wi-Fi is down), masqueraded
@@ -897,22 +948,12 @@ each event did.
 tools/mkmodpkg.sh my-mod <your key>
 ```
 
-A mod that clashes with a NEMESIS package (both change the same files or settings) lists
-it: `"nemesis_conflicts": ["wireless.projection"]`. The mod's NEMESIS package
-(`tools/mknemesismod.sh`) then refuses to install while that package is there, and the
-other way round. A mod installed through HMG-API gets the same refusal when HMG-API lists
-it in NEMESIS (engine `nemesis-sync`). The engine's own install ignores the field.
-
 A mod that needs another lists it in `"requires"` (`"wireless-carplay-aa >=2.1.0"`, or
-`{"id": "wireless-carplay-aa", "version": ">=2.1.0"}`). Its NEMESIS package then depends on
-that mod's package, from the lowest version the range lets in
-(`hmgapi.wireless-carplay-aa@>=2.1.0`; a pre-release floor like `^2.2.0-rc.1` as its
-package-version, `2.1.99.1`), so NEMESIS won't install it without that mod. An optional
-entry (`"optional": true`, a mod yours runs without) stays out of it.
-NEMESIS checks only that floor: the rest of a range (`^`, `~`, an exact version, an upper
-bound) is HMG-API's own check, and `mknemesismod.sh` prints a note when it leaves part of
-a range out. A `"requires"` entry that isn't a mod id, or a mod both required and
-refused in `"nemesis_conflicts"`, stops the build (`install/nemesis/README.md`).
+`{"id": "wireless-carplay-aa", "version": ">=2.1.0"}`).
+
+`"nemesis_conflicts"` (a list of NEMESIS package ids) was for the NEMESIS package HMG-API
+1.x made of a mod. 2.0 makes none, so the field is ignored; a mod that still has it
+installs as before.
 
 Your key (`java -cp out/engine-host hmgapi.engine.Signing keygen <file>`) signs every
 version. The mod's id comes with a UUID made from it, and only packages signed
@@ -927,6 +968,63 @@ optional `"repo": "https://…"` in `mod.json` is the link the catalogue shows f
 your source. Keep your key private and backed up: a lost key
 means a new UUID, and owners would have to remove the old mod before installing
 yours again.
+
+### Moving to a new key
+
+A mod can move to a new author key without owners removing it, as long as you still
+have the old key (a lost key can't be handed over). The old key signs a short
+statement, `key-handover.json` at the top of your mod folder, naming the mod and the
+key that comes next:
+
+```
+java -cp <sdk>/lib/hmgapi-engine.jar hmgapi.engine.Signing keygen new.key
+java -cp <sdk>/lib/hmgapi-engine.jar hmgapi.engine.Signing handover <mod folder> old.key new.key.pub
+```
+
+Commit `key-handover.json`, sign the next release with the new key, and set
+`"hmgapi"` to the HMG-API release that first reads handovers or newer (an older head
+unit refuses an update by another key, whatever the file says). Then:
+
+- An installed copy signed by the old key takes the update: the install checks that
+  each step of `key-handover.json` is signed by the key it leaves, and that the steps
+  lead from the installed key to the one the release is signed with. It says the key
+  moved. From then on only the new key updates the mod; the old key no longer does.
+- Keep `key-handover.json` in every later release, so a car that skipped the first
+  one still follows. A second move adds a step (`handover <mod folder> new.key
+  newer.key.pub`); the file chains them.
+- In the catalogue, `tools/catalog.py add` takes the new key when the zip hands the
+  old one over, lists it in `maps/authors.json`, and records the old one in the
+  entry's `"key_from"`. CI checks the handover in the download. A key change is never
+  a plain version bump, so a maintainer merges it.
+- A new key isn't on older HMG-API releases' trusted author list, but that only
+  matters for a first install: updates follow the handover.
+- Nobody else can move your mod: a handover only counts when the installed key signed
+  it, and it names one mod id.
+
+### Updates from your own releases
+
+A mod the catalogue doesn't list (installed from USB or adb, private, or waiting for
+its catalogue PR) still gets updates over home Wi-Fi when its `mod.json` has
+`"repo": "https://github.com/<owner>/<repo>"`. The head unit checks that repo's GitHub
+releases (one API call per repo, at most every 6 hours) and offers the newest one
+that is newer than what's installed, in the Updates tab, saying where it came from:
+
+- Tag releases `vX.Y.Z` (or `vX.Y.Z-beta.N`, marked as a pre-release). An owner on a
+  final version gets finals; an owner on a pre-release gets that mod's pre-releases too.
+- Attach the signed zip as `<id>-<version>.zip` or `<id>-v<version>.zip`, or name your
+  own pattern in `mod.json`: `"release_asset": "my-mod-v{version}.zip"` (needed when one
+  release carries several mods).
+- A `SHA256SUMS` asset is optional. Without it, GitHub's digest of the asset is checked,
+  if it has one.
+- Only your key updates your mod: a release signed with another key, a zip whose
+  `mod.json` isn't the tag's id and version, or one over 64 MB is never taken.
+
+For a listed mod the catalogue stays the source. It follows your releases by itself:
+HMG-API's Catalogue updates workflow opens the version bump for each new final release
+within the hour, and it merges itself once CI passes. The owner can choose its releases
+instead (a test build from a fork), or turn updates off, on the mod's page
+(`hmgapid engine update-source <id> catalogue | releases | off | default`).
+HMG-API's maintainers can stop a version for both sources in `catalog/withdrawn.json`.
 
 ## Building a mod outside this repo
 

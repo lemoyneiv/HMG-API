@@ -20,24 +20,19 @@ under it. It installs with a warning, at your own risk: HMG-API still backs up e
 file it changes, and removing the mod puts them back. Over adb, add `--any-car` to
 `engine install`.
 
-### With NEMESIS
+### A mod you have as a NEMESIS package
 
-Some mods also come as a NEMESIS package (`<mod>-<version>-nemesis.zip`; HMG-API's
-releases carry one for each of its mods). HMG-API must be installed first; NEMESIS
-Manager says so if it isn't.
+HMG-API 2.0 doesn't install mods through NEMESIS. A mod released as a NEMESIS package
+(`<mod>-<version>-nemesis.zip` or `<mod>-<version>-nemesis-package.zip`) carries the
+mod's own zip inside it, which installs as above:
 
-1. Unzip it onto the top level of a USB stick, plug it in, and confirm the install.
-2. Restart the head unit if it says so.
+1. Unzip the NEMESIS download on a computer. For `-nemesis.zip`, unzip the
+   `packages/hmgapi.<mod>.zip` inside it as well.
+2. Take `mod/package.zip` out of it and rename it `<mod>-<version>.zip`.
+3. Put that in `HMGAPI/updates/` on the stick and install it from the app, as above.
 
-HMG-API installs the mod and applies it, with the same checks as the app (signature,
-author key, car). A mod that doesn't list your car isn't installed; to install it
-anyway, at your own risk, add an empty file `HMGAPI/ANY-CAR` to the stick.
-Uninstalling the package in NEMESIS Manager removes the mod and puts its files back
-to stock. While a mod package is installed, NEMESIS won't uninstall HMG-API:
-uninstall the mod packages first. A mod that needs another mod (one that builds on
-the Wireless CarPlay + Android Auto mod, say) works the same way: NEMESIS won't install it
-until the mod it needs is installed and new enough, and won't uninstall that one while
-it's there.
+The mod's author can tell you whether a plain zip of it is released too, which is
+simpler.
 
 ### Over adb, from a computer
 
@@ -62,8 +57,9 @@ says so. Remove a mod with `adb shell hmgapid engine remove <id>`, then `apply`.
 
 ## A NEMESIS package that does the same thing
 
-Mods never fight a NEMESIS package that already changed the same apps (an older
-wireless CarPlay/Android Auto package, for example):
+On a unit that still has NEMESIS (HMG-API 1.x installed alongside it), mods never
+fight a NEMESIS package that already changed the same apps (an older wireless
+CarPlay/Android Auto package, for example):
 
 - A mod's hooks stay off for any app the package replaced: the package keeps working
   as it is. The plan says which hook points are off and why.

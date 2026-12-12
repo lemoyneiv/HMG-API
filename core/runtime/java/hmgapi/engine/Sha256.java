@@ -1,7 +1,7 @@
 package hmgapi.engine;
 
 /**
- * SHA-256 (FIPS 180-4) in plain Java, for the catalogue's package checksums. Under app_process,
+ * SHA-256 (FIPS 180-4) in plain Java, for the catalogue's download checksums. Under app_process,
  * Android 4.4's MessageDigest SHA-256 can be missing (Conscrypt's class didn't load in a mod's
  * service on an Ioniq 5 US 260507), so the downloads don't depend on it.
  */

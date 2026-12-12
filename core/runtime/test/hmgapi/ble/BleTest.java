@@ -918,6 +918,10 @@ public final class BleTest {
                     "1,0", ctl.leSupportedHost + "," + ctl.simultaneousLeHost);
             check("prior-le: LE_Supported_Host stays enabled on car that had it on",
                     Boolean.TRUE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
+            check("prior-le: idle keeps bit 61 (0x3DBFFFFFFFFFFFFF) when LE host support was already on",
+                    "ffffffffffffbf3d", ctl.lastEventMaskHex);
+            check("prior-le: idle does not clear LE event mask when LE host support was already on",
+                    Boolean.FALSE, Boolean.valueOf(ctl.leEventMaskCleared.get()));
             sp.closeAll();
         }
 
@@ -935,6 +939,8 @@ public final class BleTest {
             for (int i = 0; i < 60 && ctl.listening.get(); i++) Thread.sleep(25);
             check("prior-le: idle keeps (1, 1) when controller started with (1, 1)",
                     "1,1", ctl.leSupportedHost + "," + ctl.simultaneousLeHost);
+            check("prior-le: idle keeps bit 61 (0x3DBFFFFFFFFFFFFF) for (1, 1)",
+                    "ffffffffffffbf3d", ctl.lastEventMaskHex);
             sp.closeAll();
         }
     }

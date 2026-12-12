@@ -130,9 +130,7 @@ final class MapCheck {
                         // its own class loader has them: classes in the app that build on a library resolve too
                         StringBuilder path = new StringBuilder();
                         for (Object f : (List<Object>) af.get("files")) {
-                            String x = String.valueOf(f);
-                            String file = x.startsWith("/system/app/") ? x.replaceAll("\\.odex$", ".apk") : x.replaceAll("\\.odex$", ".jar");
-                            path.append(path.length() == 0 ? "" : ":").append(file);
+                            path.append(path.length() == 0 ? "" : ":").append(loadable(String.valueOf(f)));
                         }
                         cl = (ClassLoader) newPcl.newInstance(path.toString(), boot);
                     }
@@ -144,6 +142,18 @@ final class MapCheck {
             }
         }
         return failed;
+    }
+
+    /**
+     * The file an app's class loader opens for one of its map's files: an app's odex is beside its
+     * APK, in /system/app or /system/priv-app (SystemUI); any other odex is a library's, beside its
+     * jar. Before, only /system/app counted as an app, so SystemUI's loader was given a
+     * /system/priv-app/SystemUI.jar that isn't there: every SystemUI point failed verify-map with
+     * ClassNotFoundException, and with them the whole map, so hooks stayed off.
+     */
+    static String loadable(String odex) {
+        boolean app = odex.startsWith("/system/app/") || odex.startsWith("/system/priv-app/");
+        return odex.replaceAll("\\.odex$", app ? ".apk" : ".jar");
     }
 
     static String owner(String id) {
