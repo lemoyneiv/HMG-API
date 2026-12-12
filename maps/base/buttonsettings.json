@@ -1,59 +1,61 @@
 {
-  "buttonsettings.adapter": {
+  "buttonsettings.Adapter": {
     "class": "com.android.buttonsettings.util.IconTextListAdapter"
   },
-  "buttonsettings.adapter.set_boolean_list": {
+  "buttonsettings.Adapter.setBooleanList": {
     "method": "setBooleanList",
     "params": [
       "boolean[]"
     ],
     "ret": "void",
-    "static": false
+    "static": false,
+    "sig": "3a44d97a15ed5e2c"
   },
-  "buttonsettings.adapter.set_list_items": {
+  "buttonsettings.Adapter.setListItems": {
     "method": "setListItems",
     "params": [
       "java.util.List"
     ],
     "ret": "void",
-    "static": false
+    "static": false,
+    "sig": "d7c9ebf06f7af4f2"
   },
-  "buttonsettings.head_screen": {
+  "buttonsettings.HeadScreen": {
     "class": "com.android.buttonsettings.CustomButtonSetting"
   },
-  "buttonsettings.head_screen.adapter": {
+  "buttonsettings.HeadScreen.adapter": {
     "field": "adapter",
     "type": "com.android.buttonsettings.util.IconTextListAdapter",
     "static": false
   },
-  "buttonsettings.head_screen.checked_list": {
+  "buttonsettings.HeadScreen.checkedList": {
     "field": "mCheckedList",
     "type": "boolean[]",
     "static": false
   },
-  "buttonsettings.head_screen.cur_list": {
+  "buttonsettings.HeadScreen.curList": {
     "field": "mCurList",
     "type": "java.util.List",
     "static": false
   },
-  "buttonsettings.head_screen.init_custom_key": {
+  "buttonsettings.HeadScreen.initCustomKey": {
     "method": "initCustomKey",
     "params": [],
     "ret": "void",
     "static": false
   },
-  "buttonsettings.head_screen.init_list": {
+  "buttonsettings.HeadScreen.initList": {
     "method": "initList",
     "params": [],
     "ret": "void",
     "static": false
   },
-  "buttonsettings.head_screen.keycode": {
+  "buttonsettings.HeadScreen.keycode": {
     "field": "mKeycode",
     "type": "java.lang.String",
     "static": true
   },
-  "buttonsettings.head_screen.list_item": {
+  "buttonsettings.HeadScreen.listItem": {
     "method": "getListItem",
     "params": [
       "int",
@@ -63,12 +65,12 @@
     "ret": "com.android.buttonsettings.util.IconTextItem",
     "static": false
   },
-  "buttonsettings.head_screen.menu_list": {
+  "buttonsettings.HeadScreen.menuList": {
     "field": "mMenuList",
     "type": "java.util.ArrayList",
     "static": false
   },
-  "buttonsettings.head_screen.set_selected": {
+  "buttonsettings.HeadScreen.setSelected": {
     "method": "setSelectedIdem",
     "params": [
       "int"
@@ -76,21 +78,21 @@
     "ret": "void",
     "static": false
   },
-  "buttonsettings.head_screen.title_list": {
+  "buttonsettings.HeadScreen.titleList": {
     "field": "mCustomKeyTitleList",
     "type": "int[]",
     "static": false
   },
-  "buttonsettings.item": {
+  "buttonsettings.Item": {
     "class": "com.android.buttonsettings.customviews.CustomItem"
   },
-  "buttonsettings.item.get_shortcut": {
+  "buttonsettings.Item.getShortcut": {
     "method": "getShortCut",
     "params": [],
     "ret": "java.lang.String",
     "static": false
   },
-  "buttonsettings.item.new": {
+  "buttonsettings.Item.new": {
     "ctor": [
       "int",
       "int",
@@ -98,59 +100,61 @@
       "java.lang.String"
     ]
   },
-  "buttonsettings.row": {
+  "buttonsettings.Row": {
     "class": "com.android.buttonsettings.util.IconTextItem"
   },
-  "buttonsettings.row.is_check": {
+  "buttonsettings.Row.isCheck": {
     "method": "isCheck",
     "params": [],
     "ret": "boolean",
-    "static": false
+    "static": false,
+    "sig": "fed9594b40ab3366"
   },
-  "buttonsettings.row.set_check": {
+  "buttonsettings.Row.setCheck": {
     "method": "setCheck",
     "params": [
       "boolean"
     ],
     "ret": "void",
-    "static": false
+    "static": false,
+    "sig": "9efebe10e53335ea"
   },
-  "buttonsettings.wheel_screen": {
+  "buttonsettings.WheelScreen": {
     "class": "com.android.buttonsettings.CustomButtonSettingSWRC"
   },
-  "buttonsettings.wheel_screen.adapter": {
+  "buttonsettings.WheelScreen.adapter": {
     "field": "adapter",
     "type": "com.android.buttonsettings.util.IconTextListAdapter",
     "static": false
   },
-  "buttonsettings.wheel_screen.checked_list": {
+  "buttonsettings.WheelScreen.checkedList": {
     "field": "mCheckedList",
     "type": "boolean[]",
     "static": false
   },
-  "buttonsettings.wheel_screen.cur_list": {
+  "buttonsettings.WheelScreen.curList": {
     "field": "mCurList",
     "type": "java.util.List",
     "static": false
   },
-  "buttonsettings.wheel_screen.init_custom_key": {
+  "buttonsettings.WheelScreen.initCustomKey": {
     "method": "initCustomKey",
     "params": [],
     "ret": "void",
     "static": false
   },
-  "buttonsettings.wheel_screen.init_list": {
+  "buttonsettings.WheelScreen.initList": {
     "method": "initList",
     "params": [],
     "ret": "void",
     "static": false
   },
-  "buttonsettings.wheel_screen.keycode": {
+  "buttonsettings.WheelScreen.keycode": {
     "field": "mKeycode",
     "type": "java.lang.String",
     "static": true
   },
-  "buttonsettings.wheel_screen.list_item": {
+  "buttonsettings.WheelScreen.listItem": {
     "method": "getListItem",
     "params": [
       "int",
@@ -160,20 +164,21 @@
     "ret": "com.android.buttonsettings.util.IconTextItem",
     "static": false
   },
-  "buttonsettings.wheel_screen.menu_list": {
+  "buttonsettings.WheelScreen.menuList": {
     "field": "mMenuList",
     "type": "java.util.ArrayList",
     "static": false
   },
-  "buttonsettings.wheel_screen.set_selected": {
+  "buttonsettings.WheelScreen.setSelected": {
     "method": "setSelectedIdem",
     "params": [
       "int"
     ],
     "ret": "void",
-    "static": false
+    "static": false,
+    "sig": "defc58006c98c44c"
   },
-  "buttonsettings.wheel_screen.title_list": {
+  "buttonsettings.WheelScreen.titleList": {
     "field": "mCustomKeyTitleList",
     "type": "int[]",
     "static": false

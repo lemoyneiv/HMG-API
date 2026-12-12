@@ -1,0 +1,73 @@
+{
+  "app": "voice",
+  "package": "com.mobis.voicehandler",
+  "files": [
+    "/system/app/HKMC_VoiceHandler.odex"
+  ],
+  "points": [
+    {
+      "id": "voice.VoiceHandlerService",
+      "kind": "class",
+      "find": {
+        "name": "com.mobis.voicehandler.VoiceHandlerService"
+      },
+      "about": "the car's voice recognition service"
+    },
+    {
+      "id": "voice.VoiceHandlerService.onCreate",
+      "kind": "method",
+      "of": "voice.VoiceHandlerService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "voice.VoiceHandlerService.onStartCommand",
+      "kind": "method",
+      "of": "voice.VoiceHandlerService",
+      "find": {
+        "name": "onStartCommand",
+        "params": [
+          "android.content.Intent",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      }
+    },
+    {
+      "id": "voice.VoiceHandlerService.onDestroy",
+      "kind": "method",
+      "of": "voice.VoiceHandlerService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "voice.PttPushReceiver",
+      "kind": "class",
+      "find": {
+        "name": "com.mobis.voicehandler.receiver.PttPushReceiver"
+      },
+      "about": "the push-to-talk key's broadcast to voice recognition; mods replace PTT through mod.json \"input\", not here"
+    },
+    {
+      "id": "voice.PttPushReceiver.onReceive",
+      "kind": "method",
+      "of": "voice.PttPushReceiver",
+      "find": {
+        "name": "onReceive",
+        "params": [
+          "android.content.Context",
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      },
+      "allow": "observe"
+    }
+  ]
+}

@@ -114,8 +114,8 @@ final class StarKey {
 
     static void settingsScreens(ClassLoader cl) throws Exception {
         if (Mods.starActions.isEmpty()) return;
-        Constructor<?> newItem = Points.ctor(cl, "buttonsettings.item.new");
-        for (String name : new String[] { "buttonsettings.head_screen", "buttonsettings.wheel_screen" }) {
+        Constructor<?> newItem = Points.ctor(cl, "buttonsettings.Item.new");
+        for (String name : new String[] { "buttonsettings.HeadScreen", "buttonsettings.WheelScreen" }) {
             try {
                 screen(cl, name, newItem);
             } catch (Throwable t) {
@@ -125,16 +125,16 @@ final class StarKey {
         HmgApi.hookEntryResources();
     }
 
-    /** One of the two ★ key screens ("buttonsettings.head_screen" / "buttonsettings.wheel_screen"). */
+    /** One of the two ★ key screens ("buttonsettings.HeadScreen" / "buttonsettings.WheelScreen"). */
     static void screen(final ClassLoader cl, final String s, final Constructor<?> newItem) throws Exception {
-        final Field menu = Points.field(cl, s + ".menu_list"), cur = Points.field(cl, s + ".cur_list"),
-                titles = Points.field(cl, s + ".title_list"), checked = Points.field(cl, s + ".checked_list"),
+        final Field menu = Points.field(cl, s + ".menuList"), cur = Points.field(cl, s + ".curList"),
+                titles = Points.field(cl, s + ".titleList"), checked = Points.field(cl, s + ".checkedList"),
                 adapter = Points.field(cl, s + ".adapter"), keycode = Points.field(cl, s + ".keycode");
-        final Method listItem = Points.method(cl, s + ".list_item");
-        final Method select = Points.method(cl, s + ".set_selected");
+        final Method listItem = Points.method(cl, s + ".listItem");
+        final Method select = Points.method(cl, s + ".setSelected");
         final String name = s;
 
-        Points.hook(cl, s + ".init_list", new MethodHook() {
+        Points.hook(cl, s + ".initList", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) throws Throwable {
                 HmgApi.appContext = (Context) p.thisObject;
@@ -170,13 +170,13 @@ final class StarKey {
                 boolean[] c = new boolean[rows.size()];
                 for (int i = 0; i < rows.size(); i++) {
                     Object r = rows.get(i);
-                    if (ours >= 0) Points.call(cl, "buttonsettings.row.set_check", r, i == ours);   // initList ticked "None"
-                    c[i] = (Boolean) Points.call(cl, "buttonsettings.row.is_check", r);
+                    if (ours >= 0) Points.call(cl, "buttonsettings.Row.setCheck", r, i == ours);   // initList ticked "None"
+                    c[i] = (Boolean) Points.call(cl, "buttonsettings.Row.isCheck", r);
                 }
                 checked.set(self, c);
                 Object ad = adapter.get(self);
-                Points.call(cl, "buttonsettings.adapter.set_boolean_list", ad, (Object) c);
-                Points.call(cl, "buttonsettings.adapter.set_list_items", ad, rows);
+                Points.call(cl, "buttonsettings.Adapter.setBooleanList", ad, (Object) c);
+                Points.call(cl, "buttonsettings.Adapter.setListItems", ad, rows);
                 ((android.widget.BaseAdapter) ad).notifyDataSetChanged();   // Android's own method
                 if (ours >= 0) select.invoke(self, ours);
                 HmgApi.i("star key: " + name + " shows " + offered.size() + " mod actions"
@@ -184,7 +184,7 @@ final class StarKey {
             }
         });
 
-        Points.hook(cl, s + ".init_custom_key", new MethodHook() {
+        Points.hook(cl, s + ".initCustomKey", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) throws Throwable {
                 Object k = keycode.get(null);
@@ -215,7 +215,7 @@ final class StarKey {
 
     static int indexOf(ClassLoader cl, List<Object> items, Mods.StarAction a) {
         for (int i = 0; i < items.size(); i++) {
-            if (a.action.equals(Points.call(cl, "buttonsettings.item.get_shortcut", items.get(i)))) return i;
+            if (a.action.equals(Points.call(cl, "buttonsettings.Item.getShortcut", items.get(i)))) return i;
         }
         return -1;
     }

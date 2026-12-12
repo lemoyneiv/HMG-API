@@ -17,7 +17,7 @@ public final class Car {
     /** Hyundai/Kia's region code for this head unit (1 US, 4 Canada), or -1 if unknown. */
     public static int region() {
         try {
-            return (Integer) Points.get(null, "framework.build_info.region", null);
+            return (Integer) Points.get(null, "framework.BuildInfo.region", null);
         } catch (Throwable t) {
             return -1;
         }
@@ -27,8 +27,8 @@ public final class Car {
     public static boolean androidAutoGuiding(Context c) {
         if (c == null) return false;
         try {
-            Object gpm = Points.newInstance(null, "framework.gpm_manager.new", c);
-            return Boolean.TRUE.equals(Points.call(null, "framework.gpm_manager.is_navi_guidance", gpm));
+            Object gpm = Points.newInstance(null, "framework.GpmManager.new", c);
+            return Boolean.TRUE.equals(Points.call(null, "framework.GpmManager.isGuiding", gpm));
         } catch (Throwable t) {
             return false;
         }
@@ -39,7 +39,7 @@ public final class Car {
         if (c == null) return false;
         try {
             Object dipo = c.getSystemService("dipo");
-            return dipo != null && Boolean.TRUE.equals(Points.call(null, "framework.dipo_manager.is_turn_by_turn", dipo));
+            return dipo != null && Boolean.TRUE.equals(Points.call(null, "framework.DipoManager.isTurnByTurn", dipo));
         } catch (Throwable t) {
             return false;
         }
@@ -59,15 +59,15 @@ public final class Car {
         if (c == null) return false;
         try {
             Object dipo = c.getSystemService("dipo");
-            if (dipo != null && Integer.valueOf(1).equals(Points.call(null, "framework.dipo_manager.current_stat", dipo))) {
-                Object mode = Points.call(null, "framework.dipo_manager.current_mode", dipo);
-                return mode != null && Integer.valueOf(0).equals(Points.call(null, "framework.dipo_mode.phone_call", mode))
-                        && Integer.valueOf(1).equals(Points.call(null, "framework.dipo_mode.speech", mode));
+            if (dipo != null && Integer.valueOf(1).equals(Points.call(null, "framework.DipoManager.connectionState", dipo))) {
+                Object mode = Points.call(null, "framework.DipoManager.currentMode", dipo);
+                return mode != null && Integer.valueOf(0).equals(Points.call(null, "framework.DipoMode.phoneCall", mode))
+                        && Integer.valueOf(1).equals(Points.call(null, "framework.DipoMode.speech", mode));
             }
-            Object gpm = Points.newInstance(null, "framework.gpm_manager.new", c);
-            return Boolean.TRUE.equals(Points.call(null, "framework.gpm_manager.is_activated", gpm))
-                    && !Boolean.TRUE.equals(Points.call(null, "framework.gpm_manager.is_call", gpm))
-                    && Boolean.TRUE.equals(Points.call(null, "framework.gpm_manager.is_vr", gpm));
+            Object gpm = Points.newInstance(null, "framework.GpmManager.new", c);
+            return Boolean.TRUE.equals(Points.call(null, "framework.GpmManager.isActivated", gpm))
+                    && !Boolean.TRUE.equals(Points.call(null, "framework.GpmManager.isInCall", gpm))
+                    && Boolean.TRUE.equals(Points.call(null, "framework.GpmManager.isAssistantOpen", gpm));
         } catch (Throwable t) {
             return false;
         }
@@ -77,8 +77,8 @@ public final class Car {
     public static int distanceUnit(Context c) {
         if (c == null) return -1;
         try {
-            Object usm = Points.newInstance(null, "framework.usm_manager.new", c);
-            return (Integer) Points.call(null, "framework.usm_manager.distance_speed_unit", usm);
+            Object usm = Points.newInstance(null, "framework.UsmManager.new", c);
+            return (Integer) Points.call(null, "framework.UsmManager.distanceSpeedUnit", usm);
         } catch (Throwable t) {
             return -1;
         }
@@ -91,7 +91,7 @@ public final class Car {
      */
     public static int stepOfSpec() {
         try {
-            return (Integer) Points.call(null, "framework.system_properties.get_int", null, "ro.product.opt.stepofspec", -1);
+            return (Integer) Points.call(null, "framework.SystemProperties.getInt", null, "ro.product.opt.stepofspec", -1);
         } catch (Throwable t) {
             return -1;
         }

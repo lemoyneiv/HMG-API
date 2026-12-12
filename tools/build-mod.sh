@@ -25,6 +25,7 @@ M=${1:?usage: build-mod.sh <mod dir> <out dir> [work dir]}; O=${2:?usage: build-
 M=${M%/}
 . "$HERE/env.sh"
 [ -n "$ANDROID_JAR" ] && [ -x "$D8" ] || { echo "build-mod: no Android SDK (set ANDROID_HOME: build-tools and a platform android.jar)"; exit 1; }
+jdk_check || exit 1
 LIB=$HERE/../lib
 CP=${HMGAPI_CP:-$LIB/hmgapi-runtime.jar:$LIB/hmgapi-runtime-stubs.jar}
 CLIENT=${HMGAPI_CLIENT:-$LIB/hmgapi-client.jar}

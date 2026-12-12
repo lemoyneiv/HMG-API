@@ -1,0 +1,21 @@
+{
+  "app": "systemsettings",
+  "name_set": "7a1a7a80cbe2",
+  "files": [
+    "/system/app/Settings_W.odex"
+  ],
+  "points": {
+    "systemsettings.SplitScreenUtils": {
+      "class": "com.android.settings.util.SplitScreenUtils"
+    },
+    "systemsettings.SplitScreenUtils.supported": {
+      "method": "isSupportViewId",
+      "params": [
+        "android.content.Context",
+        "int"
+      ],
+      "ret": "boolean",
+      "static": true
+    }
+  }
+}

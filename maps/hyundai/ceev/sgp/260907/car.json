@@ -8,45 +8,83 @@
     "CEEV.SGP."
   ],
   "status": "probed",
-  "verified": null,
   "files": {
-    "/system/app/ButtonSettings.odex": "32d1c05edc971f6906b8ae056bd6a085",
-    "/system/app/HKMC_BtSettings.odex": "ea69bb9a2c30137c19bd817300efb201",
-    "/system/app/HKMC_DiPO.odex": "36bee627fe331fbd19f79fa5722fc171",
     "/system/app/HKMC_GPM.odex": "787675f3fbadc4d908ebecf5cd618b45",
+    "/system/framework/com.broadcom.bt.jar": "dbf374aa8bde80fad95746a67719ce51",
+    "/system/app/HKMC_BtSettings.odex": "ea69bb9a2c30137c19bd817300efb201",
+    "/system/app/BTAudio.odex": "ee94d6802679e7b071fb3b13d25b05e2",
+    "/system/app/ButtonSettings.odex": "32d1c05edc971f6906b8ae056bd6a085",
+    "/system/app/HKMC_DiPO.odex": "36bee627fe331fbd19f79fa5722fc171",
+    "/system/framework/com.tcc.iap2.odex": "912d2ad604534b55b62e119ec622d2c1",
+    "/system/app/HKMC_Climate.odex": "eca02bf950e79eebe6ea38d32744530b",
+    "/system/app/DisplaySettings.odex": "49c3fc22a5917c5d5c7628c18cb3602c",
+    "/system/app/HKMC_TAppEV3.odex": "13f1b573d94036ab83683f767ba9328b",
+    "/system/framework/framework.odex": "645df0eb02f892c93d0a9f7d235cf419",
+    "/system/framework/core.odex": "aa7fcd3b610f3fc6f18f067be3e638a2",
+    "/system/framework/framework2.odex": "1626e83de2ff7096fc048944c475cb22",
+    "/system/framework/automotive.odex": "154d71db3bf9e7560758e323af6482a4",
+    "/system/framework/com.hkmc.ext.hcan.odex": "b82de95acb0daf7fc876a43f63eb2c32",
+    "/system/framework/automotive-service.odex": "7b64138d8a8ef2f39fb49d66cb5cc4f5",
+    "/system/app/GeneralSettings.odex": "5f706d9e8f8dc2a429995c974aac46e3",
     "/system/app/HKMC_HomeSetting_WP.odex": "4d8a517137568bc54edcdb9ae1a5a619",
     "/system/app/Iap2ServerApp.odex": "5546bb2dab281ca2dcb5f445aca4a237",
     "/system/app/Launcher_WP3.odex": "af3667f787ca962d8795b76a656567d4",
+    "/system/app/HKMC_MediaGate.odex": "060a1cd2ae768a71db1ca951dcf40c91",
+    "/system/app/HKMC_Navi_ExSL.odex": "e0c04d3d94b766f3d7306cd633d02223",
+    "/system/app/PhoneProjection.odex": "eb480558754ed70d9bfb3b21f34728e5",
     "/system/app/RightScreenHome.odex": "59a2bc54258073d8c470c8b6de625e4a",
+    "/system/app/SoundSettings.odex": "93e9c1c316a367735155882fcfd3a2de",
     "/system/app/Settings_W.odex": "84ab0fd8592ebeb2a62b16b75450dacc",
+    "/system/priv-app/SystemUI.odex": "164a2db42783e04e53049d6d68d759ed",
     "/system/app/ThemeSettings.odex": "7fcb23af3743ffcddc63620bdbd0bd42",
-    "/system/framework/automotive-service.odex": "7b64138d8a8ef2f39fb49d66cb5cc4f5",
-    "/system/framework/automotive.odex": "154d71db3bf9e7560758e323af6482a4",
-    "/system/framework/com.broadcom.bt.jar": "dbf374aa8bde80fad95746a67719ce51",
-    "/system/framework/com.hkmc.ext.hcan.odex": "b82de95acb0daf7fc876a43f63eb2c32",
-    "/system/framework/com.tcc.iap2.odex": "912d2ad604534b55b62e119ec622d2c1",
-    "/system/framework/core.odex": "aa7fcd3b610f3fc6f18f067be3e638a2",
-    "/system/framework/framework.odex": "645df0eb02f892c93d0a9f7d235cf419",
-    "/system/framework/framework2.odex": "1626e83de2ff7096fc048944c475cb22"
+    "/system/app/HKMC_USBMusic.odex": "77316e5529030d9f1647751acd76d2e6",
+    "/system/app/HKMC_VehicleSetting.odex": "bca54d4a895b9fa35a5d9ea84c314e3e",
+    "/system/app/HKMC_VoiceHandler.odex": "9910ddd00eeac8db4bae3749e1dc3aeb"
   },
   "apps": [
-    "btsettings",
+    "androidauto",
+    "bluetoothsettings",
+    "btaudio",
     "buttonsettings",
-    "dipo",
+    "carplay",
+    "climate",
+    "displaysettings",
+    "ev",
     "framework",
-    "gpm",
-    "homesetting",
+    "generalsettings",
+    "homesettings",
     "iap2",
     "launcher",
-    "panel",
-    "settings",
-    "themesettings"
+    "mediagate",
+    "navigation",
+    "phoneprojection",
+    "rightscreen",
+    "soundsettings",
+    "systemsettings",
+    "systemui",
+    "themesettings",
+    "usbmusic",
+    "vehiclesettings",
+    "voice"
   ],
   "app_files": {
-    "btsettings": {
+    "androidauto": {
+      "package": "com.google.android.projection.sink",
+      "files": [
+        "/system/app/HKMC_GPM.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "bluetoothsettings": {
       "package": "com.android.btsettings",
       "files": [
         "/system/app/HKMC_BtSettings.odex"
+      ]
+    },
+    "btaudio": {
+      "package": "com.daudio.av.app.btaudio.ui",
+      "files": [
+        "/system/app/BTAudio.odex"
       ]
     },
     "buttonsettings": {
@@ -55,12 +93,30 @@
         "/system/app/ButtonSettings.odex"
       ]
     },
-    "dipo": {
+    "carplay": {
       "package": "com.daudio.app.dipo",
       "files": [
         "/system/app/HKMC_DiPO.odex",
         "/system/framework/com.tcc.iap2.odex",
         "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "climate": {
+      "package": "com.hkmc.telematics.service.apps.climate",
+      "files": [
+        "/system/app/HKMC_Climate.odex"
+      ]
+    },
+    "displaysettings": {
+      "package": "com.android.displaysettings",
+      "files": [
+        "/system/app/DisplaySettings.odex"
+      ]
+    },
+    "ev": {
+      "package": "com.hkmc.daudio.app.ev3",
+      "files": [
+        "/system/app/HKMC_TAppEV3.odex"
       ]
     },
     "framework": {
@@ -74,14 +130,13 @@
         "/system/framework/automotive-service.odex"
       ]
     },
-    "gpm": {
-      "package": "com.google.android.projection.sink",
+    "generalsettings": {
+      "package": "com.android.generalsettings",
       "files": [
-        "/system/app/HKMC_GPM.odex",
-        "/system/framework/com.broadcom.bt.jar"
+        "/system/app/GeneralSettings.odex"
       ]
     },
-    "homesetting": {
+    "homesettings": {
       "package": "com.hkmc.system.app.homesetting",
       "files": [
         "/system/app/HKMC_HomeSetting_WP.odex"
@@ -99,16 +154,46 @@
         "/system/app/Launcher_WP3.odex"
       ]
     },
-    "panel": {
+    "mediagate": {
+      "package": "com.hkmc.av.app.mediagate",
+      "files": [
+        "/system/app/HKMC_MediaGate.odex"
+      ]
+    },
+    "navigation": {
+      "package": "com.mnsoft.navi",
+      "files": [
+        "/system/app/HKMC_Navi_ExSL.odex"
+      ]
+    },
+    "phoneprojection": {
+      "package": "com.daudio.app.phoneprojection",
+      "files": [
+        "/system/app/PhoneProjection.odex"
+      ]
+    },
+    "rightscreen": {
       "package": "com.mobis.splitscreen.right",
       "files": [
         "/system/app/RightScreenHome.odex"
       ]
     },
-    "settings": {
+    "soundsettings": {
+      "package": "com.android.soundsettings",
+      "files": [
+        "/system/app/SoundSettings.odex"
+      ]
+    },
+    "systemsettings": {
       "package": "com.android.settings",
       "files": [
         "/system/app/Settings_W.odex"
+      ]
+    },
+    "systemui": {
+      "package": "com.android.systemui",
+      "files": [
+        "/system/priv-app/SystemUI.odex"
       ]
     },
     "themesettings": {
@@ -116,173 +201,115 @@
       "files": [
         "/system/app/ThemeSettings.odex"
       ]
+    },
+    "usbmusic": {
+      "package": "com.daudio.av.app.usbmusic",
+      "files": [
+        "/system/app/HKMC_USBMusic.odex"
+      ]
+    },
+    "vehiclesettings": {
+      "package": "com.android.vehiclesettings",
+      "files": [
+        "/system/app/HKMC_VehicleSetting.odex"
+      ]
+    },
+    "voice": {
+      "package": "com.mobis.voicehandler",
+      "files": [
+        "/system/app/HKMC_VoiceHandler.odex"
+      ]
     }
   },
   "missing": {
-    "buttonsettings.adapter": "0 classes match",
-    "buttonsettings.adapter.set_boolean_list": "needs buttonsettings.adapter",
-    "buttonsettings.adapter.set_list_items": "needs buttonsettings.adapter",
-    "buttonsettings.head_screen.adapter": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.checked_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.cur_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.init_custom_key": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.keycode": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.list_item": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.menu_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.set_selected": "0 methods match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.head_screen.title_list": "0 fields match in com.android.buttonsettings.CustomButtonSetting",
-    "buttonsettings.item": "0 classes match",
-    "buttonsettings.item.get_shortcut": "needs buttonsettings.item",
-    "buttonsettings.item.new": "needs buttonsettings.item",
-    "buttonsettings.row": "0 classes match",
-    "buttonsettings.row.is_check": "needs buttonsettings.row",
-    "buttonsettings.row.set_check": "needs buttonsettings.row",
-    "buttonsettings.wheel_screen.adapter": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.checked_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.cur_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.init_custom_key": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.keycode": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.list_item": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.menu_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.set_selected": "0 methods match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "buttonsettings.wheel_screen.title_list": "0 fields match in com.android.buttonsettings.CustomButtonSettingSWRC",
-    "dipo.carplay.disconnect": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "dipo.carplay.restart_bonjour": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.bcm_listener_stub.doors": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.bcm_listener_stub.drive_mode": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.car_services.power": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.datc_service.is_unit_celsius": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.datc_service.vr_climate_status": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.battery_comp_power": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.climate_power": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.dc_minutes": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.energy_capacity": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.energy_map": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.other_ecu_power": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.target_soc_ac": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.hev_flag.target_soc_dc": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.micom_audio": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.micom_audio.mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.micom_audio.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface.current_mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface_stub": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface_stub.as_interface": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager.current_mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.network_management_service": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.network_management_service.start_access_point": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pgs_service.driving_rear_view_on": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.pgs_service.front_view_on": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.pgs_service.reverse_status": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.power_listener": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_listener_stub": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_listener_stub.as_interface": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_listener_stub.power_status_changed": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_listener_stub.system_off": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service.confirm_system_off": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service.power_status": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service.register_system_off_responder": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service.unregister_system_off_responder": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service_stub": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.power_service_stub.as_interface": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.aa_connected_address": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.cancel_connection_pp": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.connect_pp": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.cp_connected_address": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.disconnect_pp": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.on_wireless_connected": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.on_wireless_disconnected": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.pp_service.send_connect_pp_from_bt": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.wifi_configuration": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.wifi_configuration.ap_mode": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.wifi_configuration.connectivity_psk": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.wifi_configuration.connectivity_ssid": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "framework.wifi_configuration.is_24ghz_band": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.connection_manager": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.connection_manager.send_byebye": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.receiver_service.connect_wireless_session": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.receiver_service.connection_manager": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.receiver_service.on_create": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.receiver_service.wireless_explorer": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.sensor_source.report_diagnostics": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.sensor_source.shutdown": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.wireless_explorer": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "gpm.wireless_explorer.connected_device": "not in the Car Report: newer than the HMG-API that made it (a Car Report from a newer HMG-API maps it)",
-    "iap2.init_info": "0 classes match",
-    "iap2.init_info.check_supports_features": "needs iap2.init_info",
-    "iap2.init_info.route_guidance": "needs iap2.init_info",
-    "iap2.init_info.use_vehicle_information": "needs iap2.init_info",
-    "iap2.init_info.use_vehicle_status": "needs iap2.init_info",
-    "iap2.service.get_component": "0 methods match in com.tcc.iap2server.Iap2Service",
-    "iap2.service.native_handle": "0 fields match in com.tcc.iap2server.Iap2Service",
-    "iap2.service.receive_connect": "0 methods match in com.tcc.iap2server.Iap2Service",
-    "iap2.service.receive_disconnect": "0 methods match in com.tcc.iap2server.Iap2Service",
-    "iap2.service.set_device_serial": "0 methods match in com.tcc.iap2server.Iap2Service",
-    "launcher.menu_list.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "panel.home.test_page": "0 fields match in com.mobis.splitscreen.right.SplitScreenHome",
-    "settings.split_screen.supported": "0 methods match in com.android.settings.util.SplitScreenUtils"
+    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager",
+    "iap2.Iap2Service.startRouteUpdate": "0 methods match in com.tcc.iap2server.Iap2Service"
   },
-  "by_reference": [
-    "btsettings.projection_helper",
-    "btsettings.projection_helper.device_connections_available",
-    "btsettings.projection_helper.open_device_connections",
-    "btsettings.projection_helper.open_other_page",
-    "btsettings.projection_helper.open_wireless_page",
-    "dipo.iap2.bt_address",
-    "dipo.iap2.set_notify_on",
-    "panel.home.build_views",
-    "panel.test_gate",
-    "panel.test_gate.on",
-    "panel.test_page",
-    "themesettings.split_item.type"
-  ],
-  "names": {
-    "btsettings.projection_helper": {
-      "class": "com.android.settings2.bluetooth.iO"
-    },
-    "dipo.iap2_client.manager": {
-      "field": "N",
-      "type": "com.daudio.app.dipo.e.b",
-      "static": false
-    },
-    "dipo.iap2_listener.owner": {
-      "field": "mO",
-      "type": "com.daudio.app.dipo.e.a",
-      "static": false
-    },
-    "dipo.session_listener": {
-      "class": "com.daudio.app.dipo.service.r"
-    },
-    "homesetting.edit_list.items": {
-      "field": "ct",
-      "type": "java.util.List",
-      "static": true
-    },
-    "iap2.service_receiver": {
-      "class": "com.tcc.iap2server.f"
-    },
-    "iap2.service_receiver.service": {
-      "field": "bX",
-      "type": "com.tcc.iap2server.Iap2Service",
-      "static": false
-    },
-    "panel.test_gate.on": {
-      "method": "pE",
-      "params": [],
-      "ret": "boolean",
-      "static": true,
-      "sig": "c65792efa099ac9e"
-    },
-    "themesettings.split_item.type": {
-      "method": "gk",
-      "params": [],
-      "ret": "int",
-      "static": false,
-      "sig": "4425414b67eb43ee"
-    }
+  "namesets": {
+    "androidauto": "6fb84c3fba99",
+    "bluetoothsettings": "7eef1dee9d5b",
+    "btaudio": "f1514369bd3b",
+    "buttonsettings": "6ed28fa8d0b0",
+    "carplay": "e67f35b61de7",
+    "climate": "4f65175994c6",
+    "displaysettings": "97f638b1c6ff",
+    "ev": "9afdf6833b7b",
+    "framework": "357edf22486c",
+    "generalsettings": "703883b8fac1",
+    "homesettings": "e82b333a9996",
+    "iap2": "b955da1cccb2",
+    "launcher": "8058e643d980",
+    "mediagate": "8c1d8df72d52",
+    "navigation": "bc120fe17000",
+    "phoneprojection": "c6ac3c3cd218",
+    "rightscreen": "41153c74b7a7",
+    "soundsettings": "d0b4ae46bbdb",
+    "systemsettings": "5afc21045fda",
+    "systemui": "6c1950a3c62f",
+    "themesettings": "042cbcbd1237",
+    "usbmusic": "573701e596d2",
+    "vehiclesettings": "7f26d8345651",
+    "voice": "18312e1320dc"
+  },
+  "sig": {
+    "bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable": "78dd9126b1e70d24",
+    "bluetoothsettings.ProjectionHelper.openDeviceConnections": "3992e4b2185762b2",
+    "bluetoothsettings.ProjectionHelper.openOtherPage": "188748786200352d",
+    "bluetoothsettings.ProjectionHelper.openWirelessPage": "4c117e3a11d56395",
+    "buttonsettings.Adapter.setBooleanList": "6a616179a02d9954",
+    "buttonsettings.Adapter.setListItems": "85077ff0d19accb6",
+    "buttonsettings.Row.isCheck": "ac170d4ba2cb418a",
+    "buttonsettings.Row.setCheck": "91881a116e92e7d6",
+    "buttonsettings.WheelScreen.setSelected": "5464a8001e18d99c",
+    "carplay.Iap2Manager.bluetoothAddress": "2edc49e8aa876db7",
+    "carplay.Iap2Manager.setNotifications": "094ff907b5dded7c",
+    "iap2.Iap2Service.getComponent": "089f3907b547bb90",
+    "iap2.Iap2Service.receiveConnect": "952871bb0d50b32c",
+    "iap2.Iap2Service.receiveDisconnect": "cf5064196f995665",
+    "rightscreen.AvOffView.refresh": "b77aebf243ce29ff",
+    "rightscreen.AvOffView.show": "41558a0b4e1e660e",
+    "rightscreen.Home.buildViews": "1d313de826db318d",
+    "rightscreen.TestGate.on": "c65792efa099ac9e",
+    "themesettings.SplitItem.type": "4425414b67eb43ee"
+  },
+  "access": {
+    "buttonsettings.HeadScreen.keycode": [
+      "24043931b09ec301@0",
+      "4f7fc49d8171d803@0",
+      "7dde3db5f98d7201@0",
+      "d7eccc4823a09663@4"
+    ],
+    "buttonsettings.WheelScreen.keycode": [
+      "18f1803c5f3fa6cf@0",
+      "2679b124aeb6a055@5",
+      "9257d5d1a13d9d46@0"
+    ],
+    "iap2.InitInfo.routeGuidance": [
+      "089f3907b547bb90@0",
+      "201ec18625941484@44",
+      "226aaf6de6a012a7@0",
+      "254cb8a64e06a746@1",
+      "2b8c6b5242f7f348@17",
+      "62a026752e39075e@18"
+    ],
+    "iap2.InitInfo.useVehicleInformation": [
+      "201ec18625941484@18",
+      "2b8c6b5242f7f348@13",
+      "62a026752e39075e@13",
+      "a72726db258dc77e@0"
+    ],
+    "iap2.InitInfo.useVehicleStatus": [
+      "201ec18625941484@16",
+      "25ad68f1f85fcadd@0",
+      "2b8c6b5242f7f348@12",
+      "2bcb456e80d77f80@1",
+      "62a026752e39075e@12",
+      "dfa1f68dcc0aba4b@0",
+      "eb3c4e55c54d0c0a@0"
+    ],
+    "rightscreen.Home.testPage": [
+      "1d313de826db318d@86",
+      "9c159e089ae577b9@45"
+    ]
   }
 }

@@ -1,0 +1,1543 @@
+{
+ "genesis/ikfl/bra/260415": {
+  "car_region": [],
+  "ikfl_br": [
+   "ev"
+  ]
+ },
+ "genesis/ikfl/can/260903": {
+  "car_region": [],
+  "ikfl_ca": [],
+  "ikfl_us": [],
+  "ikpe2_ca": [],
+  "ikpe2_us": []
+ },
+ "genesis/ikfl/kor/260902": {
+  "car_region": [],
+  "ikfl_kr": [],
+  "ikpe2_kr": []
+ },
+ "genesis/ikfl/mes/260326": {
+  "ikfl_me": [
+   "ev"
+  ]
+ },
+ "genesis/ikpe2/kor/260902": {
+  "car_region": [],
+  "ikfl_kr": [],
+  "ikpe2_kr": [
+   "ev"
+  ]
+ },
+ "genesis/ikpe2/mes/260326": {
+  "ikpe2_me": [
+   "ev"
+  ]
+ },
+ "genesis/ikpe2/usa/260903": {
+  "car_region": [],
+  "ikfl_ca": [],
+  "ikfl_us": [],
+  "ikpe2_ca": [],
+  "ikpe2_us": []
+ },
+ "hyundai/ax1ev/jpn/260729": {
+  "ax1ev_jp": []
+ },
+ "hyundai/ceev/kor/260902": {
+  "car_region": [],
+  "ceev_kr": []
+ },
+ "hyundai/ceev/sgp/260907": {
+  "ceev_sg": []
+ },
+ "hyundai/ceev/usa/260903": {
+  "car_region": [],
+  "ceev_ca": [],
+  "ceev_us": []
+ },
+ "hyundai/cn7npe/usa/260903": {
+  "car_region": [],
+  "cn7hevpe_ca": [
+   "ev"
+  ],
+  "cn7hevpe_us": [
+   "ev"
+  ],
+  "cn7npe_ca": [
+   "ev"
+  ],
+  "cn7npe_us": [
+   "ev"
+  ],
+  "cn7pe_ca": [
+   "ev"
+  ],
+  "cn7pe_us": [
+   "ev"
+  ]
+ },
+ "hyundai/cn7pe/kor/260902": {
+  "ax1ev_kr": [],
+  "ax1evkev_kr": [],
+  "car_region": [],
+  "cn7hevpe_kr": [
+   "ev"
+  ],
+  "cn7npe_kr": [
+   "ev"
+  ],
+  "cn7pe_kr": [
+   "ev"
+  ],
+  "hr24_kr": [
+   "climate",
+   "ev"
+  ],
+  "hr26_kr": [
+   "climate",
+   "ev"
+  ],
+  "hrev26_kr": []
+ },
+ "hyundai/hmc/bra/260415": {
+  "car_region": [],
+  "lx2pe_br": [
+   "ev"
+  ],
+  "ospeev_br": [],
+  "su2b_br": [
+   "ev"
+  ],
+  "su2bfl_br": [
+   "ev"
+  ],
+  "su2bse_br": [
+   "ev"
+  ]
+ },
+ "hyundai/hmc/can/260206": {
+  "aepeev_ca": [],
+  "aepeev_us": [],
+  "aepehev_ca": [],
+  "aepehev_us": [],
+  "aepephev_ca": [],
+  "aepephev_us": [],
+  "car_region": [],
+  "cn723_ca": [],
+  "cn723_us": [],
+  "cn7_ca": [],
+  "cn7_us": [],
+  "cn7hev23_ca": [],
+  "cn7hev23_us": [],
+  "cn7hev_ca": [],
+  "cn7hev_us": [],
+  "dn822_ca": [],
+  "dn822_us": [],
+  "dn822hev_ca": [],
+  "dn822hev_us": [],
+  "dn823_ca": [],
+  "dn823_us": [],
+  "dn823hev_ca": [],
+  "dn823hev_us": [],
+  "dn8_ca": [],
+  "dn8_us": [],
+  "dn8hev_ca": [],
+  "dn8hev_us": [],
+  "jsn_ca": [],
+  "jsn_us": [],
+  "lx2_ca": [],
+  "lx2_us": [],
+  "osev_ca": [],
+  "osev_us": [],
+  "ospe23_ca": [],
+  "ospe23_us": [],
+  "ospe_ca": [],
+  "ospe_us": [],
+  "qx21_ca": [],
+  "qx21_us": [],
+  "tm23_ca": [],
+  "tm23_us": [],
+  "tmfl_ca": [],
+  "tmfl_us": [],
+  "tmhev23_ca": [],
+  "tmhev23_us": [],
+  "tmhev_ca": [],
+  "tmhev_us": [],
+  "tmphev23_ca": [],
+  "tmphev23_us": [],
+  "tmphev_ca": [],
+  "tmphev_us": []
+ },
+ "hyundai/hmc/kor/260902": {
+  "aepeev_kr": [],
+  "aepehev_kr": [
+   "ev"
+  ],
+  "aepephev_kr": [
+   "ev"
+  ],
+  "car_region": [],
+  "cn7_kr": [
+   "ev"
+  ],
+  "cn7hev22_kr": [
+   "ev"
+  ],
+  "cn7hev_kr": [
+   "ev"
+  ],
+  "dn822_kr": [
+   "ev"
+  ],
+  "dn822hev_kr": [
+   "ev"
+  ],
+  "dn823_kr": [
+   "ev"
+  ],
+  "dn823hev_kr": [
+   "ev"
+  ],
+  "dn8_kr": [
+   "ev"
+  ],
+  "dn8hev_kr": [
+   "ev"
+  ],
+  "igpe21_kr": [
+   "ev"
+  ],
+  "igpe21hev_kr": [
+   "ev"
+  ],
+  "igpe22_kr": [
+   "ev"
+  ],
+  "igpe22hev_kr": [
+   "ev"
+  ],
+  "igpe_kr": [
+   "ev"
+  ],
+  "igpehev_kr": [
+   "ev"
+  ],
+  "ikfl_kr": [],
+  "jsn_kr": [
+   "ev",
+   "rightscreen"
+  ],
+  "lx2_kr": [
+   "ev"
+  ],
+  "nx4_kr": [],
+  "nx4hev_kr": [],
+  "osev_kr": [],
+  "oshev_kr": [
+   "ev"
+  ],
+  "ospe_kr": [
+   "ev"
+  ],
+  "ospehev_kr": [
+   "ev"
+  ],
+  "qx21_kr": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "tmfl_kr": [
+   "ev"
+  ],
+  "tmhev_kr": [
+   "ev"
+  ]
+ },
+ "hyundai/hmc/usa/260507": {
+  "aepeev_ca": [],
+  "aepeev_us": [],
+  "aepehev_ca": [],
+  "aepehev_us": [],
+  "aepephev_ca": [],
+  "aepephev_us": [],
+  "car_region": [],
+  "cn723_ca": [],
+  "cn723_us": [],
+  "cn7_ca": [],
+  "cn7_us": [],
+  "cn7hev23_ca": [],
+  "cn7hev23_us": [],
+  "cn7hev_ca": [],
+  "cn7hev_us": [],
+  "dn822_ca": [],
+  "dn822_us": [],
+  "dn822hev_ca": [],
+  "dn822hev_us": [],
+  "dn823_ca": [],
+  "dn823_us": [],
+  "dn823hev_ca": [],
+  "dn823hev_us": [],
+  "dn8_ca": [],
+  "dn8_us": [],
+  "dn8hev_ca": [],
+  "dn8hev_us": [],
+  "jsn_ca": [],
+  "jsn_us": [],
+  "lx2_ca": [],
+  "lx2_us": [],
+  "osev_ca": [],
+  "osev_us": [],
+  "ospe23_ca": [],
+  "ospe23_us": [],
+  "ospe_ca": [],
+  "ospe_us": [],
+  "qx21_ca": [],
+  "qx21_us": [],
+  "tm23_ca": [],
+  "tm23_us": [],
+  "tmfl_ca": [],
+  "tmfl_us": [],
+  "tmhev23_ca": [],
+  "tmhev23_us": [],
+  "tmhev_ca": [],
+  "tmhev_us": [],
+  "tmphev23_ca": [],
+  "tmphev23_us": [],
+  "tmphev_ca": [],
+  "tmphev_us": []
+ },
+ "hyundai/hmc/usa/260903": {
+  "aepeev_ca": [],
+  "aepeev_us": [],
+  "aepehev_ca": [
+   "ev"
+  ],
+  "aepehev_us": [
+   "ev"
+  ],
+  "aepephev_ca": [
+   "ev"
+  ],
+  "aepephev_us": [
+   "ev"
+  ],
+  "car_region": [],
+  "cn723_ca": [
+   "ev"
+  ],
+  "cn723_us": [
+   "ev"
+  ],
+  "cn7_ca": [
+   "ev"
+  ],
+  "cn7_us": [
+   "ev"
+  ],
+  "cn7hev23_ca": [
+   "ev"
+  ],
+  "cn7hev23_us": [
+   "ev"
+  ],
+  "cn7hev_ca": [
+   "ev"
+  ],
+  "cn7hev_us": [
+   "ev"
+  ],
+  "dn822_ca": [
+   "ev"
+  ],
+  "dn822_us": [
+   "ev"
+  ],
+  "dn822hev_ca": [
+   "ev"
+  ],
+  "dn822hev_us": [
+   "ev"
+  ],
+  "dn823_ca": [
+   "ev"
+  ],
+  "dn823_us": [
+   "ev"
+  ],
+  "dn823hev_ca": [
+   "ev"
+  ],
+  "dn823hev_us": [
+   "ev"
+  ],
+  "dn8_ca": [
+   "ev"
+  ],
+  "dn8_us": [
+   "ev"
+  ],
+  "dn8hev_ca": [
+   "ev"
+  ],
+  "dn8hev_us": [
+   "ev"
+  ],
+  "jsn_ca": [
+   "ev",
+   "rightscreen"
+  ],
+  "jsn_us": [
+   "ev",
+   "rightscreen"
+  ],
+  "lx2_ca": [
+   "ev"
+  ],
+  "lx2_us": [
+   "ev"
+  ],
+  "osev_ca": [],
+  "osev_us": [],
+  "ospe23_ca": [
+   "ev"
+  ],
+  "ospe23_us": [
+   "ev"
+  ],
+  "ospe_ca": [
+   "ev"
+  ],
+  "ospe_us": [
+   "ev"
+  ],
+  "qx21_ca": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx21_us": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "tm23_ca": [
+   "ev"
+  ],
+  "tm23_us": [
+   "ev"
+  ],
+  "tmfl_ca": [
+   "ev"
+  ],
+  "tmfl_us": [
+   "ev"
+  ],
+  "tmhev23_ca": [
+   "ev"
+  ],
+  "tmhev23_us": [
+   "ev"
+  ],
+  "tmhev_ca": [
+   "ev"
+  ],
+  "tmhev_us": [
+   "ev"
+  ],
+  "tmphev23_ca": [
+   "ev"
+  ],
+  "tmphev23_us": [
+   "ev"
+  ],
+  "tmphev_ca": [
+   "ev"
+  ],
+  "tmphev_us": [
+   "ev"
+  ]
+ },
+ "hyundai/ks/idn/260907": {
+  "ks_id": [
+   "ev"
+  ]
+ },
+ "hyundai/lx2pe/usa/260903": {
+  "car_region": [],
+  "cn7n23_ca": [
+   "ev"
+  ],
+  "cn7n23_us": [
+   "ev"
+  ],
+  "cn7n_ca": [
+   "ev"
+  ],
+  "cn7n_us": [
+   "ev"
+  ],
+  "lx2pe_ca": [
+   "ev"
+  ],
+  "lx2pe_us": [
+   "ev"
+  ],
+  "nx423_ca": [
+   "ev"
+  ],
+  "nx423_us": [
+   "ev"
+  ],
+  "nx4_ca": [
+   "ev"
+  ],
+  "nx4_us": [
+   "ev"
+  ],
+  "nx4hev23_ca": [
+   "ev"
+  ],
+  "nx4hev23_us": [
+   "ev"
+  ],
+  "nx4hev_ca": [
+   "ev"
+  ],
+  "nx4hev_us": [
+   "ev"
+  ],
+  "nx4ob23_ca": [
+   "ev"
+  ],
+  "nx4ob23_us": [
+   "ev"
+  ],
+  "nx4ob_ca": [
+   "ev"
+  ],
+  "nx4ob_us": [
+   "ev"
+  ],
+  "nx4phev23_ca": [
+   "ev"
+  ],
+  "nx4phev23_us": [
+   "ev"
+  ],
+  "nx4phev_ca": [
+   "ev"
+  ],
+  "nx4phev_us": [
+   "ev"
+  ],
+  "osnpe23_ca": [
+   "ev"
+  ],
+  "osnpe23_us": [
+   "ev"
+  ],
+  "osnpe_ca": [
+   "ev"
+  ],
+  "osnpe_us": [
+   "ev"
+  ],
+  "ospeev23_ca": [],
+  "ospeev23_us": [],
+  "ospeev_ca": [],
+  "ospeev_us": [],
+  "qx23_ca": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx23_us": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx27_ca": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx27_us": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ]
+ },
+ "hyundai/neev/can/260206": {
+  "car_region": [],
+  "ceev_ca": [],
+  "ceev_us": [],
+  "neev23_us": [],
+  "neev23se_us": [],
+  "neev_ca": [],
+  "neev_us": []
+ },
+ "hyundai/neev/kor/260902": {
+  "car_region": [],
+  "ceev_kr": [],
+  "neev_kr": []
+ },
+ "hyundai/neev/usa/260507": {
+  "car_region": [],
+  "ceev_ca": [],
+  "ceev_us": [],
+  "neev23_us": [],
+  "neev23se_us": [],
+  "neev_ca": [],
+  "neev_us": []
+ },
+ "hyundai/neev23/usa/260903": {
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ceev_ca": [],
+  "ceev_us": [],
+  "neev23_us": [],
+  "neev23se_us": [],
+  "neev_ca": [],
+  "neev_us": []
+ },
+ "hyundai/nx4/kor/260902": {
+  "ax1_kr": [
+   "ev",
+   "rightscreen"
+  ],
+  "ax1pe_kr": [
+   "ev"
+  ],
+  "car_region": [],
+  "cn7n_kr": [
+   "ev"
+  ],
+  "hrev22_kr": [],
+  "hrev24_kr": [],
+  "lx2pe_kr": [
+   "ev"
+  ],
+  "neev_kr": [],
+  "nx4_kr": [
+   "ev"
+  ],
+  "nx4hev_kr": [
+   "ev"
+  ],
+  "osnpe_kr": [
+   "ev"
+  ],
+  "qx23_kr": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx27_kr": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "us424_kr": [
+   "ev"
+  ],
+  "us4_kr": [
+   "ev"
+  ],
+  "us4hev_kr": [
+   "ev"
+  ]
+ },
+ "hyundai/ospe/usa/260903": {
+  "aepeev_ca": [],
+  "aepeev_us": [],
+  "aepehev_ca": [
+   "ev"
+  ],
+  "aepehev_us": [
+   "ev"
+  ],
+  "aepephev_ca": [
+   "ev"
+  ],
+  "aepephev_us": [
+   "ev"
+  ],
+  "car_region": [],
+  "cn723_ca": [
+   "ev"
+  ],
+  "cn723_us": [
+   "ev"
+  ],
+  "cn7_ca": [
+   "ev"
+  ],
+  "cn7_us": [
+   "ev"
+  ],
+  "cn7hev23_ca": [
+   "ev"
+  ],
+  "cn7hev23_us": [
+   "ev"
+  ],
+  "cn7hev_ca": [
+   "ev"
+  ],
+  "cn7hev_us": [
+   "ev"
+  ],
+  "dn822_ca": [
+   "ev"
+  ],
+  "dn822_us": [
+   "ev"
+  ],
+  "dn822hev_ca": [
+   "ev"
+  ],
+  "dn822hev_us": [
+   "ev"
+  ],
+  "dn823_ca": [
+   "ev"
+  ],
+  "dn823_us": [
+   "ev"
+  ],
+  "dn823hev_ca": [
+   "ev"
+  ],
+  "dn823hev_us": [
+   "ev"
+  ],
+  "dn8_ca": [
+   "ev"
+  ],
+  "dn8_us": [
+   "ev"
+  ],
+  "dn8hev_ca": [
+   "ev"
+  ],
+  "dn8hev_us": [
+   "ev"
+  ],
+  "jsn_ca": [
+   "ev",
+   "rightscreen"
+  ],
+  "jsn_us": [
+   "ev",
+   "rightscreen"
+  ],
+  "lx2_ca": [
+   "ev"
+  ],
+  "lx2_us": [
+   "ev"
+  ],
+  "osev_ca": [],
+  "osev_us": [],
+  "ospe23_ca": [
+   "ev"
+  ],
+  "ospe23_us": [
+   "ev"
+  ],
+  "ospe_ca": [
+   "ev"
+  ],
+  "ospe_us": [
+   "ev"
+  ],
+  "qx21_ca": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "qx21_us": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "tm23_ca": [
+   "ev"
+  ],
+  "tm23_us": [
+   "ev"
+  ],
+  "tmfl_ca": [
+   "ev"
+  ],
+  "tmfl_us": [
+   "ev"
+  ],
+  "tmhev23_ca": [
+   "ev"
+  ],
+  "tmhev23_us": [
+   "ev"
+  ],
+  "tmhev_ca": [
+   "ev"
+  ],
+  "tmhev_us": [
+   "ev"
+  ],
+  "tmphev23_ca": [
+   "ev"
+  ],
+  "tmphev23_us": [
+   "ev"
+  ],
+  "tmphev_ca": [
+   "ev"
+  ],
+  "tmphev_us": [
+   "ev"
+  ]
+ },
+ "hyundai/su2i25/ind/260430": {
+  "ai3pe_in": [
+   "ev"
+  ],
+  "bn7ipe_in": [
+   "ev"
+  ],
+  "car_region": [],
+  "su2i25_in": [
+   "ev"
+  ],
+  "su2it25_in": [
+   "ev"
+  ]
+ },
+ "hyundai/su2iev/ind/260430": {
+  "ai3_in": [
+   "ev"
+  ],
+  "bi3pe_in": [
+   "ev"
+  ],
+  "bn7_in": [
+   "ev"
+  ],
+  "car_region": [],
+  "nx4_in": [
+   "ev"
+  ],
+  "qx23_in": [
+   "ev"
+  ],
+  "qxfl_in": [
+   "ev",
+   "rightscreen"
+  ],
+  "su2iev_in": [],
+  "su2ifl_in": [
+   "ev"
+  ],
+  "su2ilwbfl_in": [
+   "ev"
+  ]
+ },
+ "hyundai/su2ifl/ind/260430": {
+  "ai3_in": [
+   "ev"
+  ],
+  "bi3pe_in": [
+   "ev"
+  ],
+  "bn7_in": [
+   "ev"
+  ],
+  "car_region": [],
+  "nx4_in": [
+   "ev"
+  ],
+  "qx23_in": [
+   "ev"
+  ],
+  "qxfl_in": [
+   "ev",
+   "rightscreen"
+  ],
+  "su2iev_in": [],
+  "su2ifl_in": [
+   "ev"
+  ],
+  "su2ilwbfl_in": [
+   "ev"
+  ]
+ },
+ "kia/bdpe/kor/260902": {
+  "bdpe_kr": [
+   "ev"
+  ],
+  "car_region": [],
+  "gl323_kr": [
+   "ev"
+  ],
+  "gl323hev_kr": [
+   "ev"
+  ],
+  "gl3_kr": [
+   "ev"
+  ],
+  "gl3hev_kr": [
+   "ev"
+  ],
+  "hm21_kr": [
+   "ev"
+  ],
+  "hm22_kr": [
+   "ev"
+  ],
+  "jape2_kr": [
+   "climate",
+   "rightscreen",
+   "vehiclesettings"
+  ],
+  "ka422_kr": [
+   "ev"
+  ],
+  "ka4_kr": [
+   "ev"
+  ],
+  "nq5_kr": [
+   "ev"
+  ],
+  "nq5hev_kr": [
+   "ev"
+  ],
+  "puev22_kr": [],
+  "puev24_kr": [],
+  "sg2ev_kr": [],
+  "sg2hev_kr": [
+   "ev"
+  ],
+  "sp2pe_kr": [
+   "ev"
+  ],
+  "tam24_kr": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ],
+  "tamev_kr": [
+   "climate",
+   "rightscreen"
+  ],
+  "tampe_kr": [
+   "climate",
+   "ev",
+   "rightscreen"
+  ]
+ },
+ "kia/ev6/can/260206": {
+  "car_region": [],
+  "cvev_ca": [],
+  "cvev_us": []
+ },
+ "kia/ev6/usa/260507": {
+  "cvev_us": []
+ },
+ "kia/ev6/usa/260903": {
+  "car_region": [],
+  "cvev_ca": [],
+  "cvev_us": []
+ },
+ "kia/ka423/usa/260507": {
+  "bdpe_ca": [],
+  "bdpe_us": [],
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ka423_ca": [],
+  "ka423_us": [],
+  "ka4_ca": [],
+  "ka4_us": [],
+  "nq5_ca": [],
+  "nq5_us": [],
+  "nq5hev_ca": [],
+  "nq5hev_us": [],
+  "nq5phev_ca": [],
+  "nq5phev_us": [],
+  "onpe_ca": [],
+  "onpe_us": [],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [],
+  "sg2hev_us": [],
+  "sg2phev_ca": [],
+  "sg2phev_us": [],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [],
+  "sk3pe_us": [],
+  "sp2pe_ca": [],
+  "sp2pe_us": []
+ },
+ "kia/kmc/can/260206": {
+  "car_region": [],
+  "ckpe23_us": [],
+  "ckpe_ca": [],
+  "ckpe_us": [],
+  "de20ev_ca": [],
+  "de20ev_us": [],
+  "de22ev_ca": [],
+  "de22ev_us": [],
+  "de22hev_ca": [],
+  "de22hev_us": [],
+  "de22phev_ca": [],
+  "de22phev_us": [],
+  "depehev_ca": [],
+  "depehev_us": [],
+  "depephev_ca": [],
+  "depephev_us": [],
+  "dl322_ca": [],
+  "dl322_us": [],
+  "dl3_ca": [],
+  "dl3_us": [],
+  "mq422_ca": [],
+  "mq422_us": [],
+  "mq422hev_ca": [],
+  "mq422hev_us": [],
+  "mq4_ca": [],
+  "mq4_us": [],
+  "mq4hev_ca": [],
+  "mq4hev_us": [],
+  "mq4phev_ca": [],
+  "mq4phev_us": [],
+  "on22_ca": [],
+  "on22_us": [],
+  "on_ca": [],
+  "on_us": [],
+  "sk322_ca": [],
+  "sk322_us": [],
+  "sk3_ca": [],
+  "sk3_us": [],
+  "sk3ev22_ca": [],
+  "sk3ev22_us": [],
+  "sk3ev_ca": [],
+  "sk3ev_us": [],
+  "sp222_ca": [],
+  "sp222_us": [],
+  "sp2_ca": [],
+  "sp2_us": [],
+  "ygpe_ca": [],
+  "ygpe_us": []
+ },
+ "kia/kmc/kor/260902": {
+  "car_region": [],
+  "ckpe22_kr": [
+   "ev"
+  ],
+  "ckpe_kr": [
+   "ev"
+  ],
+  "de20ev_kr": [],
+  "de22ev_kr": [],
+  "de22hev_kr": [
+   "ev"
+  ],
+  "de22phev_kr": [
+   "ev"
+  ],
+  "deevpbv_kr": [],
+  "depehev_kr": [
+   "ev"
+  ],
+  "depephev_kr": [
+   "ev"
+  ],
+  "dl322_kr": [
+   "ev"
+  ],
+  "dl3_kr": [
+   "ev"
+  ],
+  "dl3hev22_kr": [
+   "ev"
+  ],
+  "dl3hev_kr": [
+   "ev"
+  ],
+  "hm21_kr": [],
+  "hmpe2_kr": [
+   "ev"
+  ],
+  "jape22_kr": [
+   "climate",
+   "ev",
+   "rightscreen",
+   "vehiclesettings"
+  ],
+  "jape_kr": [
+   "climate",
+   "ev",
+   "rightscreen",
+   "vehiclesettings"
+  ],
+  "ka4_kr": [],
+  "mq422_kr": [
+   "ev"
+  ],
+  "mq422hev_kr": [
+   "ev"
+  ],
+  "mq4_kr": [
+   "ev"
+  ],
+  "mq4hev_kr": [
+   "ev"
+  ],
+  "on_kr": [],
+  "sk321_kr": [
+   "ev",
+   "vehiclesettings"
+  ],
+  "sk3_kr": [
+   "ev",
+   "vehiclesettings"
+  ],
+  "sk3ev21_kr": [],
+  "sk3ev22_kr": [],
+  "sk3ev_kr": [],
+  "sp221_kr": [
+   "ev"
+  ],
+  "sp222_kr": [
+   "ev"
+  ],
+  "sp2_kr": [
+   "ev"
+  ],
+  "tam22_kr": [
+   "ev",
+   "rightscreen",
+   "vehiclesettings"
+  ],
+  "tam_kr": [
+   "ev",
+   "rightscreen",
+   "vehiclesettings"
+  ],
+  "ygpe_kr": [
+   "ev"
+  ],
+  "ygpehev_kr": [
+   "ev"
+  ]
+ },
+ "kia/kmc/usa/260507": {
+  "car_region": [],
+  "ckpe23_us": [],
+  "ckpe_ca": [],
+  "ckpe_us": [],
+  "de20ev_ca": [],
+  "de20ev_us": [],
+  "de22ev_ca": [],
+  "de22ev_us": [],
+  "de22hev_ca": [],
+  "de22hev_us": [],
+  "de22phev_ca": [],
+  "de22phev_us": [],
+  "depehev_ca": [],
+  "depehev_us": [],
+  "depephev_ca": [],
+  "depephev_us": [],
+  "dl322_ca": [],
+  "dl322_us": [],
+  "dl3_ca": [],
+  "dl3_us": [],
+  "mq422_ca": [],
+  "mq422_us": [],
+  "mq422hev_ca": [],
+  "mq422hev_us": [],
+  "mq4_ca": [],
+  "mq4_us": [],
+  "mq4hev_ca": [],
+  "mq4hev_us": [],
+  "mq4phev_ca": [],
+  "mq4phev_us": [],
+  "on22_ca": [],
+  "on22_us": [],
+  "on_ca": [],
+  "on_us": [],
+  "sk322_ca": [],
+  "sk322_us": [],
+  "sk3_ca": [],
+  "sk3_us": [],
+  "sk3ev22_ca": [],
+  "sk3ev22_us": [],
+  "sk3ev_ca": [],
+  "sk3ev_us": [],
+  "sp222_ca": [],
+  "sp222_us": [],
+  "sp2_ca": [],
+  "sp2_us": [],
+  "ygpe_ca": [],
+  "ygpe_us": []
+ },
+ "kia/kmc/usa/260903": {
+  "car_region": [],
+  "ckpe23_us": [
+   "ev"
+  ],
+  "ckpe_ca": [
+   "ev"
+  ],
+  "ckpe_us": [
+   "ev"
+  ],
+  "de20ev_ca": [],
+  "de20ev_us": [],
+  "de22ev_ca": [],
+  "de22ev_us": [],
+  "de22hev_ca": [
+   "ev"
+  ],
+  "de22hev_us": [
+   "ev"
+  ],
+  "de22phev_ca": [
+   "ev"
+  ],
+  "de22phev_us": [
+   "ev"
+  ],
+  "depehev_ca": [
+   "ev"
+  ],
+  "depehev_us": [
+   "ev"
+  ],
+  "depephev_ca": [
+   "ev"
+  ],
+  "depephev_us": [
+   "ev"
+  ],
+  "dl322_ca": [
+   "ev"
+  ],
+  "dl322_us": [
+   "ev"
+  ],
+  "dl3_ca": [
+   "ev"
+  ],
+  "dl3_us": [
+   "ev"
+  ],
+  "mq422_ca": [
+   "ev"
+  ],
+  "mq422_us": [
+   "ev"
+  ],
+  "mq422hev_ca": [
+   "ev"
+  ],
+  "mq422hev_us": [
+   "ev"
+  ],
+  "mq4_ca": [
+   "ev"
+  ],
+  "mq4_us": [
+   "ev"
+  ],
+  "mq4hev_ca": [
+   "ev"
+  ],
+  "mq4hev_us": [
+   "ev"
+  ],
+  "mq4phev_ca": [
+   "ev"
+  ],
+  "mq4phev_us": [
+   "ev"
+  ],
+  "on22_ca": [
+   "ev"
+  ],
+  "on22_us": [
+   "ev"
+  ],
+  "on_ca": [
+   "ev"
+  ],
+  "on_us": [
+   "ev"
+  ],
+  "sk322_ca": [
+   "ev"
+  ],
+  "sk322_us": [
+   "ev"
+  ],
+  "sk3_ca": [
+   "ev",
+   "vehiclesettings"
+  ],
+  "sk3_us": [
+   "ev",
+   "vehiclesettings"
+  ],
+  "sk3ev22_ca": [],
+  "sk3ev22_us": [],
+  "sk3ev_ca": [],
+  "sk3ev_us": [],
+  "sp222_ca": [
+   "ev"
+  ],
+  "sp222_us": [
+   "ev"
+  ],
+  "sp2_ca": [
+   "ev"
+  ],
+  "sp2_us": [
+   "ev"
+  ],
+  "ygpe_ca": [],
+  "ygpe_us": [
+   "ev"
+  ]
+ },
+ "kia/nq5/usa/260507": {
+  "bdpe_ca": [],
+  "bdpe_us": [],
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ka423_ca": [],
+  "ka423_us": [],
+  "ka4_ca": [],
+  "ka4_us": [],
+  "nq5_ca": [],
+  "nq5_us": [],
+  "nq5hev_ca": [],
+  "nq5hev_us": [],
+  "nq5phev_ca": [],
+  "nq5phev_us": [],
+  "onpe_ca": [],
+  "onpe_us": [],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [],
+  "sg2hev_us": [],
+  "sg2phev_ca": [],
+  "sg2phev_us": [],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [],
+  "sk3pe_us": [],
+  "sp2pe_ca": [],
+  "sp2pe_us": []
+ },
+ "kia/nq5/usa/260903": {
+  "bdpe_ca": [
+   "ev"
+  ],
+  "bdpe_us": [
+   "ev"
+  ],
+  "car_region": [],
+  "ka423_ca": [
+   "ev"
+  ],
+  "ka423_us": [
+   "ev"
+  ],
+  "ka4_ca": [
+   "ev"
+  ],
+  "ka4_us": [
+   "ev"
+  ],
+  "nq5_ca": [
+   "ev"
+  ],
+  "nq5_us": [
+   "ev"
+  ],
+  "nq5hev_ca": [
+   "ev"
+  ],
+  "nq5hev_us": [
+   "ev"
+  ],
+  "nq5phev_ca": [
+   "ev"
+  ],
+  "nq5phev_us": [
+   "ev"
+  ],
+  "onpe_ca": [
+   "ev"
+  ],
+  "onpe_us": [
+   "ev"
+  ],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [
+   "ev"
+  ],
+  "sg2hev_us": [
+   "ev"
+  ],
+  "sg2phev_ca": [
+   "ev"
+  ],
+  "sg2phev_us": [
+   "ev"
+  ],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [
+   "ev"
+  ],
+  "sk3pe_us": [
+   "ev"
+  ],
+  "sp2pe_ca": [
+   "ev"
+  ],
+  "sp2pe_us": [
+   "ev"
+  ]
+ },
+ "kia/onpe/usa/260507": {
+  "bdpe_ca": [],
+  "bdpe_us": [],
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ka423_ca": [],
+  "ka423_us": [],
+  "ka4_ca": [],
+  "ka4_us": [],
+  "nq5_ca": [],
+  "nq5_us": [],
+  "nq5hev_ca": [],
+  "nq5hev_us": [],
+  "nq5phev_ca": [],
+  "nq5phev_us": [],
+  "onpe_ca": [],
+  "onpe_us": [],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [],
+  "sg2hev_us": [],
+  "sg2phev_ca": [],
+  "sg2phev_us": [],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [],
+  "sk3pe_us": [],
+  "sp2pe_ca": [],
+  "sp2pe_us": []
+ },
+ "kia/sg225ev/kor/260902": {
+  "car_region": [],
+  "jape2_kr": [
+   "ev",
+   "rightscreen"
+  ],
+  "pu24_kr": [
+   "climate",
+   "ev"
+  ],
+  "pu26_kr": [
+   "climate",
+   "ev"
+  ],
+  "puev26_kr": [],
+  "sg225ev_kr": [],
+  "sg225hev_kr": [
+   "ev"
+  ]
+ },
+ "kia/sg225ev/usa/261020": {
+  "car_region": [],
+  "sg225ev_ca": [],
+  "sg225ev_us": [],
+  "sg225hev_ca": [
+   "ev"
+  ],
+  "sg225hev_us": [
+   "ev"
+  ],
+  "sg225phev_ca": [
+   "ev"
+  ],
+  "sg225phev_us": [
+   "ev"
+  ]
+ },
+ "kia/sg2ev/can/260206": {
+  "bdpe_ca": [],
+  "bdpe_us": [],
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ka423_ca": [],
+  "ka423_us": [],
+  "ka4_ca": [],
+  "ka4_us": [],
+  "nq5_ca": [],
+  "nq5_us": [],
+  "nq5hev_ca": [],
+  "nq5hev_us": [],
+  "nq5phev_ca": [],
+  "nq5phev_us": [],
+  "onpe_ca": [],
+  "onpe_us": [],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [],
+  "sg2hev_us": [],
+  "sg2phev_ca": [],
+  "sg2phev_us": [],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [],
+  "sk3pe_us": [],
+  "sp2pe_ca": [],
+  "sp2pe_us": []
+ },
+ "kia/sg2ev/usa/260507": {
+  "bdpe_ca": [],
+  "bdpe_us": [],
+  "build_product_list.txt": [],
+  "car_region": [],
+  "ka423_ca": [],
+  "ka423_us": [],
+  "ka4_ca": [],
+  "ka4_us": [],
+  "nq5_ca": [],
+  "nq5_us": [],
+  "nq5hev_ca": [],
+  "nq5hev_us": [],
+  "nq5phev_ca": [],
+  "nq5phev_us": [],
+  "onpe_ca": [],
+  "onpe_us": [],
+  "sg2ev_ca": [],
+  "sg2ev_us": [],
+  "sg2hev_ca": [],
+  "sg2hev_us": [],
+  "sg2phev_ca": [],
+  "sg2phev_us": [],
+  "sk3evpe_ca": [],
+  "sk3evpe_us": [],
+  "sk3pe_ca": [],
+  "sk3pe_us": [],
+  "sp2pe_ca": [],
+  "sp2pe_us": []
+ }
+}

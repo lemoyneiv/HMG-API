@@ -83,4 +83,30 @@ sig sign $T/m/other $T/author.key > /dev/null; (cd $T/m && zip -q -r -X $U/HMGAP
 eng usb-scan; check "another head unit's mod refused" refused "$(st other-1.0.0.zip)"
 check "... with what installing it anyway would do" new "$(printf '%s' "$out" | python3 -c "import json,sys; d=json.load(sys.stdin); print([p.get('any_car') for p in d['packages'] if p['file'].endswith('/other-1.0.0.zip')][0])")"
 check "a refusal that isn't about the car: no Install anyway" None "$(printf '%s' "$out" | python3 -c "import json,sys; d=json.load(sys.stdin); print([p.get('any_car') for p in d['packages'] if p['file'].endswith('/gamma-1.0.0.zip') or p['file'].endswith('/hmgapi-fake.zip')][-1])")"
+
+# engine rescue-stick: the unit's stock app_process to HMGAPI-RESCUE/ on every stick, only a known build
+mkdir -p $R/system/bin $R/data/hmgapi/stock/system/bin $T/usb1
+printf 'stock app_process bytes\n' > $T/stockap
+KS=$(md5sum < $T/stockap | cut -c1-32)
+printf '# test\n%s test stock\n' "$KS" > $R/data/hmgapi/stock.txt
+rm -rf $U/HMGAPI-RESCUE
+eng rescue-stick
+check "rescue-stick: nothing known on the unit: refused" 1 $rc
+has "... says why" "no known stock app_process on this unit" "$out"
+check "... nothing written" no "$([ -e $U/HMGAPI-RESCUE ] && echo yes || echo no)"
+printf 'a wrapper\n' > $R/system/bin/app_process.hmgapi-stock
+cp $T/stockap $R/data/hmgapi/stock/system/bin/app_process
+eng rescue-stick
+check "rescue-stick: from the /data backup when the stock copy isn't stock" 0 $rc
+check "... on the first stick" "$KS" "$(md5sum < $U/HMGAPI-RESCUE/app_process | cut -c1-32)"
+check "... and the second" "$KS" "$(md5sum < $T/usb1/HMGAPI-RESCUE/app_process | cut -c1-32)"
+has "... says where, with the md5" "rescue-stick: $U/HMGAPI-RESCUE/app_process ($KS)" "$out"
+check "... no temp files left" "" "$(ls $U/HMGAPI-RESCUE | grep tmp || true)"
+cp $T/stockap $R/system/bin/app_process.hmgapi-stock; rm $R/data/hmgapi/stock/system/bin/app_process
+eng rescue-stick
+check "rescue-stick: from the stock copy" 0 $rc
+rm -rf $U $T/usb1
+eng rescue-stick
+check "rescue-stick: no stick: fails" 1 $rc
+has "... says so" "no USB stick written" "$out"
 exit $fail

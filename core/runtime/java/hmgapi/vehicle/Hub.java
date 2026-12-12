@@ -212,9 +212,9 @@ public final class Hub {
         if (!Points.ready()) return;
         int p = -1, g = -1;
         try {
-            if (Points.has("framework.power_service.power_status")) p = num(call(power(), "framework.power_service.power_status"));
+            if (Points.has("framework.PowerService.powerStatus")) p = num(call(power(), "framework.PowerService.powerStatus"));
         } catch (Throwable t) {
-            services.remove("framework.car_services.power");
+            services.remove("framework.CarServices.power");
         }
         try {
             g = gearP();
@@ -319,6 +319,14 @@ public final class Hub {
         if (!Points.ready()) {
             System.out.println("vehicle: no good hook map for this car; every reading answers -");
         }
+        if (args.length > 0 && "read".equals(args[0])) {
+            // one read, no service (the Car Report's options when no mod keeps the service running):
+            // only readings that need no pushed state, the "option.*" ones
+            for (int i = 1; i < args.length; i++) {
+                if (args[i].startsWith("option.") && Vehicle.READINGS.containsKey(args[i])) System.out.println(args[i] + " " + value(args[i]));
+            }
+            System.exit(0);
+        }
         if (args.length > 0 && "restore-lines".equals(args[0])) {
             // the uninstaller (Android up): the guide lines' stock state back, if a mod changed them
             commands = new Commands(new CarServices());
@@ -352,7 +360,7 @@ public final class Hub {
                         Thread.sleep(2000);
                         checkSession();
                         int rdy = -1;
-                        try { if (Points.ready()) rdy = hev("framework.hev_flag.ev_ready"); } catch (Throwable ignored) {}
+                        try { if (Points.ready()) rdy = hev("framework.HevFlag.evReady"); } catch (Throwable ignored) {}
                         synchronized (Hub.class) {
                             if (lastReady == 1 && rdy == 0 && commands != null) {
                                 System.out.println("vehicle: EV_RDY off; resetting per-drive command guards");
@@ -469,8 +477,8 @@ public final class Hub {
         }
         if (!Points.ready()) return null;
         if ("power".equals(name)) {
-            if (!Points.has("framework.power_service.power_status")) return null;
-            return Parking.powerName(num(call(power(), "framework.power_service.power_status")));
+            if (!Points.has("framework.PowerService.powerStatus")) return null;
+            return Parking.powerName(num(call(power(), "framework.PowerService.powerStatus")));
         }
         if ("doors.closed".equals(name)) {
             int c;
@@ -485,36 +493,36 @@ public final class Hub {
             }
         }
         if ("parking_brake".equals(name)) {   // EPB status: 2 engaged, 1 released (EV6, 2026-10-31)
-            int st = num(call(system(), "framework.system_service.parking_brake_status"));
+            int st = num(call(system(), "framework.SystemService.parkingBrakeStatus"));
             return st == 2 ? "1" : st == 1 ? "0" : null;
         }
-        if ("speed".equals(name)) return dec(((Float) call(hscan(), "framework.hscan_service.car_speed", (byte) 0)).floatValue());
-        if ("moving".equals(name)) return bool(Boolean.TRUE.equals(call(hscan(), "framework.hscan_service.moving")));
+        if ("speed".equals(name)) return dec(((Float) call(hscan(), "framework.HscanService.carSpeed", (byte) 0)).floatValue());
+        if ("moving".equals(name)) return bool(Boolean.TRUE.equals(call(hscan(), "framework.HscanService.isMoving")));
         if ("driving.restricted".equals(name)) return bool(num(regulation()) == 1);
         if ("steering.angle".equals(name)) {
-            float f = (Float) call(hscan(), "framework.hscan_service.steering_angle");
+            float f = (Float) call(hscan(), "framework.HscanService.steeringAngle");
             if (Float.isNaN(f) || f < 0 || f > 65535 || Math.abs(f - Math.round(f)) > .001f) return null;
             int raw = Math.round(f);   // signed 16 bits, 0.1 degree (as Steering Arcade found)
             return dec((raw < 0x8000 ? raw : raw - 0x10000) / 10f);
         }
-        if ("pedal.accel".equals(name)) return dec((Float) call(hscan(), "framework.hscan_service.accel_pedal"));
-        if ("brake.pressure".equals(name)) return dec((Float) call(hscan(), "framework.hscan_service.brake_pressure"));
-        if ("battery12v.soc".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.battery_12v_soc")), 0, 100);
-        if ("battery12v.sensor_state".equals(name)) return mapped(hscan(), "framework.hscan_service.battery_12v_sensor_state");
-        if ("battery12v.sensor_invalid".equals(name)) return mapped(hscan(), "framework.hscan_service.battery_12v_sensor_invalid");
-        if ("battery12v.sensor_error".equals(name)) return mapped(hscan(), "framework.hscan_service.battery_12v_sensor_error");
-        if ("battery12v.saver".equals(name)) return mapped(hscan(), "framework.hscan_service.battery_12v_saver");
-        if ("hv.health".equals(name)) return valid(num(call(hscan(), "framework.hscan_service.hv_health")), 0, 255);
-        if ("charging".equals(name)) return String.valueOf(num(call(hscan(), "framework.hscan_service.charging_status")));
+        if ("pedal.accel".equals(name)) return dec((Float) call(hscan(), "framework.HscanService.acceleratorPedal"));
+        if ("brake.pressure".equals(name)) return dec((Float) call(hscan(), "framework.HscanService.brakePressure"));
+        if ("battery12v.soc".equals(name)) return valid(num(call(hscan(), "framework.HscanService.battery12vStateOfCharge")), 0, 100);
+        if ("battery12v.sensor_state".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorState");
+        if ("battery12v.sensor_invalid".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorInvalid");
+        if ("battery12v.sensor_error".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSensorError");
+        if ("battery12v.saver".equals(name)) return mapped(hscan(), "framework.HscanService.battery12vSaver");
+        if ("hv.health".equals(name)) return valid(num(call(hscan(), "framework.HscanService.highVoltageBatteryHealth")), 0, 255);
+        if ("charging".equals(name)) return String.valueOf(num(call(hscan(), "framework.HscanService.chargingStatus")));
         if ("hv.soc".equals(name)) {
-            int half = hev("framework.hev_flag.display_soc");
+            int half = hev("framework.HevFlag.displayStateOfCharge");
             return half < 0 || half > 200 ? null : dec(half / 2f);
         }
-        if ("hv.ready".equals(name)) return hevRaw("framework.hev_flag.ev_ready");
-        if ("hv.conditioning".equals(name)) return hevRaw("framework.hev_flag.battery_conditioning");
-        if ("hv.conditioning_active".equals(name)) return valid(num(call(bcm(), "framework.bcm_service.batt_cond_indicator")), 0, 1);
-        if ("hv.conditioning_failure".equals(name)) return String.valueOf(num(call(hev(), "framework.hev_service.hev_status",
-                Points.get(null, "framework.hev_flag.batt_cond_failure", null))));
+        if ("hv.ready".equals(name)) return hevRaw("framework.HevFlag.evReady");
+        if ("hv.conditioning".equals(name)) return hevRaw("framework.HevFlag.batteryConditioning");
+        if ("hv.conditioning_active".equals(name)) return valid(num(call(bcm(), "framework.BcmService.batteryConditioningIndicator")), 0, 1);
+        if ("hv.conditioning_failure".equals(name)) return String.valueOf(num(call(hev(), "framework.HevService.hevStatus",
+                Points.get(null, "framework.HevFlag.batteryConditioningFailure", null))));
         if ("hv.battery_temp_min".equals(name)) {
             int t = callbacks.packTempMin(500);
             return t == Integer.MIN_VALUE ? null : String.valueOf(t);
@@ -523,16 +531,37 @@ public final class Hub {
         if (name.startsWith("seat_heat.") || name.startsWith("seat_vent.") || name.startsWith("seat_state.")) {
             String seat = name.substring(name.indexOf('.') + 1);
             String id = seatId(seat);
-            int st = num(call(bcm(), "framework.bcm_service." + id + "_seat_heat_state"));
+            int st = num(call(bcm(), "framework.BcmService." + id + "SeatHeatState"));
             if (name.startsWith("seat_state.")) return String.valueOf(st);
             if (st == 0 || st == 0xf || st < 0) return null;   // not known yet / invalid
             if (name.startsWith("seat_heat.")) {
                 if (st < 6 || st > 8) return "0";
-                boolean two = num(call(bcm(), "framework.bcm_service." + id + "_seat_heat_option")) == 1;   // two levels: 1, 2
+                boolean two = num(call(bcm(), "framework.BcmService." + id + "SeatHeatOption")) == 1;   // two levels: 1, 2
                 return String.valueOf(two ? (st == 6 ? 1 : 2) : st - 5);   // 6-8: heater low-high
             }
             return String.valueOf(st >= 3 && st <= 5 ? st - 2 : 0);   // 3-5: ventilation low-high
         }
+        if ("volume".equals(name) || "volume.stream".equals(name)) {
+            // as EQ Engine (alexkozler/Gen5W-EQ-Engine) found: getVolume(stream, 0) is the number the volume
+            // strip shows. The stream as the knob picks it: an active call/ring/Bluetooth stream first. Never
+            // asked while no source plays (AVOFF): the service answers -1 and logs an error each time.
+            Object a = audio();
+            int st = num(call(a, "framework.MicomAudioService.knobStream"));
+            if (st < 0) st = num(call(a, "framework.MicomAudioService.currentStream"));
+            Object off = Points.has("framework.MicomStreamType.avOff") ? Points.get(null, "framework.MicomStreamType.avOff", null) : null;
+            if (st < 0 || (off instanceof Integer && st == (Integer) off)) return null;
+            if ("volume.stream".equals(name)) return String.valueOf(st);
+            int v = num(call(a, "framework.MicomAudioService.volume", st, 0));
+            return v < 0 ? null : String.valueOf(v);
+        }
+        if ("volume.muted".equals(name)) {
+            Object m = call(audio(), "framework.MicomAudioService.userMuted");
+            return m instanceof Boolean ? bool((Boolean) m) : null;
+        }
+        if ("option.trim".equals(name)) return mapped(system(), "framework.SystemService.vehicleTrimInfo");
+        if ("option.doors".equals(name)) return vehicleOption("framework.VehicleOptionManager.doors");
+        if ("option.rear_camera".equals(name)) return vehicleOption("framework.VehicleOptionManager.rearCamera");
+        if ("option.right_hand_drive".equals(name)) return vehicleOption("framework.VehicleOptionManager.rightHandDrive");
         if ("wheel_heat".equals(name)) return callbacks.wheelHeat == Integer.MIN_VALUE ? null : String.valueOf(callbacks.wheelHeat);
         if ("defogger".equals(name)) return callbacks.defogger == Integer.MIN_VALUE ? null : String.valueOf(callbacks.defogger);
         if ("outside_temp".equals(name) || "outside_temp_f".equals(name)) {
@@ -543,26 +572,26 @@ public final class Hub {
             if ("outside_temp_f".equals(name)) return dec(f10 / 10f);
             return dec(c10 != Integer.MIN_VALUE ? c10 / 10f : (f10 / 10f - 32f) * 5f / 9f);
         }
-        if ("hv.energy".equals(name)) return scaled(hev("framework.hev_flag.energy_map"), 0xfffe, 2);
-        if ("hv.capacity_nominal".equals(name)) return scaled(hev("framework.hev_flag.energy_capacity"), 0xfffe, 2);
+        if ("hv.energy".equals(name)) return scaled(hev("framework.HevFlag.energyMap"), 0xfffe, 2);
+        if ("hv.capacity_nominal".equals(name)) return scaled(hev("framework.HevFlag.energyCapacity"), 0xfffe, 2);
         if ("range".equals(name)) {
             int km = callbacks.rangeKm(500);
             return km < 0 ? null : String.valueOf(km);
         }
         if ("charge.target_ac".equals(name) || "charge.target_dc".equals(name)) {
-            int half = hev("charge.target_ac".equals(name) ? "framework.hev_flag.target_soc_ac" : "framework.hev_flag.target_soc_dc");
+            int half = hev("charge.target_ac".equals(name) ? "framework.HevFlag.acChargeTarget" : "framework.HevFlag.dcChargeTarget");
             return half < 0 || half > 200 ? null : dec(half / 2f);
         }
-        if ("charge.minutes_dc".equals(name)) return scaled(hev("framework.hev_flag.dc_minutes"), 0xfffe, 1);
-        if ("aux.climate_power".equals(name)) return scaled(hev("framework.hev_flag.climate_power"), 0xfffe, 20);
-        if ("aux.other_ecu_power".equals(name)) return scaled(hev("framework.hev_flag.other_ecu_power"), 0xfe, 10);
-        if ("aux.battery_conditioning_power".equals(name)) return scaled(hev("framework.hev_flag.battery_comp_power"), 0xfe, 20);
+        if ("charge.minutes_dc".equals(name)) return scaled(hev("framework.HevFlag.dcChargeMinutes"), 0xfffe, 1);
+        if ("aux.climate_power".equals(name)) return scaled(hev("framework.HevFlag.climatePower"), 0xfffe, 20);
+        if ("aux.other_ecu_power".equals(name)) return scaled(hev("framework.HevFlag.otherElectronicsPower"), 0xfe, 10);
+        if ("aux.battery_conditioning_power".equals(name)) return scaled(hev("framework.HevFlag.batteryCompressorPower"), 0xfe, 20);
         if ("drive_mode".equals(name)) {
             int m = callbacks.driveMode;
             return m < 0 ? null : String.valueOf(m);   // not heard yet (MIN_VALUE), or the car's "unknown" (-1, outside READY)
         }
         if ("odometer".equals(name)) {
-            int tenths = hev("framework.hev_flag.odometer");
+            int tenths = hev("framework.HevFlag.odometer");
             return tenths < 0 ? null : dec(tenths / 10f);
         }
         return null;
@@ -571,7 +600,7 @@ public final class Hub {
     static int hev(String flag) throws Exception {
         if (!Points.has(flag)) return -1;   // not in this car's map yet: "-", without a failed call
         int f = (Integer) Points.get(null, flag, null);
-        int v = num(call(service("framework.car_services.hev", "framework.hev_service_stub.as_interface", null), "framework.hev_service.hev_status", f));
+        int v = num(call(service("framework.CarServices.hev", "framework.HevServiceStub.asInterface", null), "framework.HevService.hevStatus", f));
         return v == 0xffff ? -1 : v;   // the car's "invalid"
     }
 
@@ -591,13 +620,13 @@ public final class Hub {
     static int gearP() {
         boolean mapHas;
         try {
-            mapHas = Points.ready() && Points.has("framework.system_service.gear_p_status");
+            mapHas = Points.ready() && Points.has("framework.SystemService.gearParkStatus");
         } catch (Throwable t) {
             mapHas = false;
         }
         return Gear.pick(mapHas, new Gear.Source() {
             public int read() throws Exception {
-                return num(call(system(), "framework.system_service.gear_p_status"));
+                return num(call(system(), "framework.SystemService.gearParkStatus"));
             }
         }, new Gear.Source() {
             public int read() {
@@ -641,52 +670,67 @@ public final class Hub {
     }
 
     static Object system() throws Exception {
-        return service("framework.car_services.system", "framework.system_service_stub.as_interface", null);
+        return service("framework.CarServices.system", "framework.SystemServiceStub.asInterface", null);
     }
 
     static Object hscan() throws Exception {
         if (hcan == null) return null;
-        return service("framework.hscan_adapter.service_name", "framework.hscan_service_stub.as_interface", hcan);
+        return service("framework.HscanAdapter.serviceName", "framework.HscanServiceStub.asInterface", hcan);
     }
 
+    /** a seat as hook point ids name it (framework.BcmService.<seat>SeatHeatState) */
     static String seatId(String seat) {
-        return "driver".equals(seat) ? "drv" : "passenger".equals(seat) ? "ast" : "rear_left".equals(seat) ? "rl" : "rr";
+        return "driver".equals(seat) ? "driver" : "passenger".equals(seat) ? "passenger" : "rear_left".equals(seat) ? "rearLeft" : "rearRight";
     }
 
     static Object power() throws Exception {
-        return service("framework.car_services.power", "framework.power_service_stub.as_interface", null);
+        return service("framework.CarServices.power", "framework.PowerServiceStub.asInterface", null);
     }
 
     static Object usm() throws Exception {
-        return service("framework.car_services.usm", "framework.usm_service_stub.as_interface", null);
+        return service("framework.CarServices.usm", "framework.UsmServiceStub.asInterface", null);
     }
 
     static Object pgs() throws Exception {
-        return service("framework.car_services.pgs", "framework.pgs_service_stub.as_interface", null);
+        return service("framework.CarServices.pgs", "framework.PgsServiceStub.asInterface", null);
+    }
+
+    /** a variant option by its id's name in the car's own framework (VehicleOptionManager), "-" past the list (-1) */
+    static String vehicleOption(String idPoint) throws Exception {
+        if (!Points.has(idPoint) || !Points.has("framework.VehicleOptionService.getVehicleOption")) return null;
+        Object id = Points.get(null, idPoint, null);
+        if (!(id instanceof Integer)) return null;
+        Object s = service("framework.CarServices.vehicleOption", "framework.VehicleOptionServiceStub.asInterface", null);
+        int v = num(call(s, "framework.VehicleOptionService.getVehicleOption", id));
+        return v < 0 ? null : String.valueOf(v);
+    }
+
+    static Object audio() throws Exception {
+        return service("framework.CarServices.audioSetup", "framework.MicomAudioServiceStub.asInterface", null);
     }
 
     static Object bcm() throws Exception {
-        return service("framework.car_services.bcm", "framework.bcm_service_stub.as_interface", null);
+        return service("framework.CarServices.bcm", "framework.BcmServiceStub.asInterface", null);
     }
 
     static Object vr() throws Exception {
-        return service("framework.car_services.vr", "framework.vr_service_stub.as_interface", null);
+        return service("framework.CarServices.vr", "framework.VrServiceStub.asInterface", null);
     }
 
     static Object hev() throws Exception {
-        return service("framework.car_services.hev", "framework.hev_service_stub.as_interface", null);
+        return service("framework.CarServices.hev", "framework.HevServiceStub.asInterface", null);
     }
 
     static Object cluster() throws Exception {
-        return service("framework.car_services.cluster", "framework.cluster_service_stub.as_interface", null);
+        return service("framework.CarServices.cluster", "framework.ClusterServiceStub.asInterface", null);
     }
 
     static Object datc() throws Exception {
-        return service("framework.car_services.datc", "framework.datc_service_stub.as_interface", null);
+        return service("framework.CarServices.datc", "framework.DatcServiceStub.asInterface", null);
     }
 
     static Object factory() throws Exception {
-        return service("framework.car_services.factory", "framework.factory_service_stub.as_interface", null);
+        return service("framework.CarServices.factory", "framework.FactoryServiceStub.asInterface", null);
     }
 
     static Commands commands;
@@ -745,33 +789,31 @@ public final class Hub {
             return gearP() == 1;
         }
 
-        public void chargeDoor(boolean close) { run(get("bcm"), "framework.bcm_service.charge_door", close); }
+        public void chargeDoor(boolean close) { run(get("bcm"), "framework.BcmService.chargeDoor", close); }
 
         public int seatOption(String seat) {
             try {
-                return num(call(get("bcm"), "framework.bcm_service." + seatId(seat) + "_seat_heat_option"));
+                return num(call(get("bcm"), "framework.BcmService." + seatId(seat) + "SeatHeatOption"));
             } catch (RuntimeException e) {
                 return -1;
             }
         }
 
         public void seatStep(String seat, int step) {
-            String id = "driver".equals(seat) ? "seat_heat_driver" : "passenger".equals(seat) ? "seat_heat_passenger"
-                    : "rear_left".equals(seat) ? "seat_heat_rear_left" : "seat_heat_rear_right";
-            run(get("usm"), "framework.usm_service." + id, step);
+            run(get("usm"), "framework.UsmService." + seatId(seat) + "SeatHeat", step);
         }
 
-        public void wheelHeat(int on) { run(get("vr"), "framework.vr_service.wheel_heat", on); }
+        public void wheelHeat(int on) { run(get("vr"), "framework.VrService.wheelHeat", on); }
 
-        public void conditioningRoute(int km) { run(get("hev"), "framework.hev_service.batt_cond_route_distance", km); }
+        public void conditioningRoute(int km) { run(get("hev"), "framework.HevService.batteryConditioningRouteDistance", km); }
 
-        public void conditioningTime(int minutes) { run(get("hev"), "framework.hev_service.batt_cond_remain_time", minutes); }
+        public void conditioningTime(int minutes) { run(get("hev"), "framework.HevService.batteryConditioningRemainingTime", minutes); }
 
-        public void conditioningStation(int a, int b) { run(get("hev"), "framework.hev_service.batt_cond_station", a, b); }
+        public void conditioningStation(int a, int b) { run(get("hev"), "framework.HevService.batteryConditioningStation", a, b); }
 
         public int ready() {
             try {
-                return hev("framework.hev_flag.ev_ready");
+                return hev("framework.HevFlag.evReady");
             } catch (Exception e) {
                 return -1;
             }
@@ -779,7 +821,7 @@ public final class Hub {
 
         public int conditioningSetting() {
             try {
-                return hev("framework.hev_flag.battery_conditioning");
+                return hev("framework.HevFlag.batteryConditioning");
             } catch (Exception e) {
                 return -1;
             }
@@ -787,7 +829,7 @@ public final class Hub {
 
         public int conditioningIndicator() {
             try {
-                int v = num(call(get("bcm"), "framework.bcm_service.batt_cond_indicator"));
+                int v = num(call(get("bcm"), "framework.BcmService.batteryConditioningIndicator"));
                 return v == 0 || v == 1 ? v : -1;
             } catch (RuntimeException e) {
                 return -1;
@@ -801,10 +843,10 @@ public final class Hub {
             return m == null ? "" : m;
         }
 
-        public void lightBrightness(int level) { run(get("system"), "framework.system_service.sml_configuration", 5, level); }
+        public void lightBrightness(int level) { run(get("system"), "framework.SystemService.ambientLightSetting", 5, level); }
 
         public void lightColor(int r, int g, int b) {
-            run(get("system"), "framework.system_service.sml_rgb", two(r), two(g), two(b));
+            run(get("system"), "framework.SystemService.ambientLightColor", two(r), two(g), two(b));
         }
 
         static byte[] two(int v) {
@@ -821,11 +863,11 @@ public final class Hub {
             return new int[] { (s[0] & 255) << 8 | s[1] & 255, (s[2] & 255) << 8 | s[3] & 255, (s[4] & 255) << 8 | s[5] & 255, s[6] & 255 };
         }
 
-        public void lightStatus() { run(get("system"), "framework.system_service.sml_status"); }
+        public void lightStatus() { run(get("system"), "framework.SystemService.ambientLightStatus"); }
 
-        public int guideLines() { return num(call(get("pgs"), "framework.pgs_service.guide_lines")); }
+        public int guideLines() { return num(call(get("pgs"), "framework.PgsService.guideLines")); }
 
-        public void setGuideLines(int state) { run(get("pgs"), "framework.pgs_service.request_guide_lines", state); }
+        public void setGuideLines(int state) { run(get("pgs"), "framework.PgsService.requestGuideLines", state); }
 
         public int linesKept() {
             try {
@@ -860,7 +902,7 @@ public final class Hub {
 
         public void hideStartupNotice() {
             final int gen = noticeGen.incrementAndGet();
-            run(get("factory"), "framework.factory_service.hide_consent_screen");
+            run(get("factory"), "framework.FactoryService.hideConsentScreen");
             Thread t = new Thread("startup-notice-confirm") {
                 @Override
                 public void run() {
@@ -870,7 +912,7 @@ public final class Hub {
                         if (noticeGen.get() != gen) return;
                         try {
                             if (!park()) return;
-                            CarServices.run(get("factory"), "framework.factory_service.hide_consent_screen");
+                            CarServices.run(get("factory"), "framework.FactoryService.hideConsentScreen");
                         } catch (Throwable ignored) {}
                     }
                 }
@@ -928,8 +970,8 @@ public final class Hub {
     }
 
     static Object regulation() throws Exception {
-        return call(service("framework.car_services.regulation", "framework.regulation_service_stub.as_interface", null),
-                "framework.regulation_service.status");
+        return call(service("framework.CarServices.regulation", "framework.RegulationServiceStub.asInterface", null),
+                "framework.RegulationService.status");
     }
 
     /**
@@ -940,7 +982,7 @@ public final class Hub {
         Object s = services.get(namePoint);
         if (s != null) return s;
         String name = (String) Points.get(cl, namePoint, null);
-        IBinder b = (IBinder) Points.call(null, "framework.service_manager.get_service", null, name);
+        IBinder b = (IBinder) Points.call(null, "framework.ServiceManager.getService", null, name);
         if (b == null) return null;
         s = Points.call(cl, asInterface, null, b);
         if (s != null) services.put(namePoint, s);

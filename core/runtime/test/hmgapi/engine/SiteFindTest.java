@@ -397,6 +397,15 @@ public final class SiteFindTest {
                 SiteFind.resolve("id t\nfile /system/lib/libt.so\n" + ps + "\nverify p 32\npatch p+0x8 9fedff0a\n", pc).recipe == null);
         check("... and vldr d0, [pc, #-1020]: refused",
                 SiteFind.resolve("id t\nfile /system/lib/libt.so\n" + ps + "\nverify p 32\npatch p+0x8 1fedff0b\n", pc).recipe == null);
+        check("a plain patch with tbb [pc, r1] in its site: refused (a jump table read where it sits, not an ldrd)",
+                SiteFind.resolve("id t\nfile /system/lib/libt.so\n" + ps + "\nverify p 32\npatch p+0x8 dfe801f0\n", pc).recipe == null);
+        check("... and tbh [pc, r1, lsl #1]",
+                SiteFind.resolve("id t\nfile /system/lib/libt.so\n" + ps + "\nverify p 32\npatch p+0x8 dfe811f0\n", pc).recipe == null);
+        check("tbb decodes as not followed (-2), never as an ldrd literal",
+                SiteFind.decode(new byte[] { (byte) 0xdf, (byte) 0xe8, 0x01, (byte) 0xf0 }, 0)[1] == -2);
+        check("ldrd literal still decodes: ldrd r0, r1, [pc, #8] at 0 is 4 + 8, [pc, #-8] is 4 - 8",
+                SiteFind.decode(new byte[] { (byte) 0xdf, (byte) 0xe9, 0x02, 0x01 }, 0)[1] == 4 + 8
+                && SiteFind.decode(new byte[] { 0x5f, (byte) 0xe9, 0x02, 0x01 }, 0)[1] == 4 - 8);
         check("vldr's target: the word-aligned pc plus its offset (vldr s0, [pc, #8] at 2: 4 + 8)",
                 SiteFind.decode(new byte[] { 0, 0, (byte) 0x9f, (byte) 0xed, 0x02, 0x0a }, 2)[1] == 4 + 8);
         check("a plain patch with cmp r0, #25: resolved",

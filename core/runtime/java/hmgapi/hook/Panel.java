@@ -102,7 +102,7 @@ final class Panel {
 
     static void panel(final LoadedApp app) throws Exception {
         final ClassLoader cl = app.classLoader;
-        Points.hook(cl, "panel.test_gate.on", new MethodHook() {
+        Points.hook(cl, "rightscreen.TestGate.on", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (Boolean.TRUE.equals(building.get())) p.setResult(Boolean.TRUE);
@@ -122,9 +122,9 @@ final class Panel {
                 building.set(null);
             }
         };
-        Points.hook(cl, "panel.home.page_for_id", slot);
-        Points.hook(cl, "panel.home.build_views", slot);
-        Points.hook(cl, "panel.test_page.get_view", new MethodHook() {
+        Points.hook(cl, "rightscreen.Home.pageForId", slot);
+        Points.hook(cl, "rightscreen.Home.buildViews", slot);
+        Points.hook(cl, "rightscreen.TestPage.getView", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (p.thisObject == page && host != null) p.setResult(host.ui());
@@ -146,12 +146,12 @@ final class Panel {
     /** HMG-API's page object: Mobis' test page class (it has no constructor of its own), filled in like theirs would be */
     static void ensurePage(ClassLoader cl, Object home) throws Exception {
         if (page != null) return;
-        Object pg = allocate(Points.cls(cl, "panel.test_page"));
-        Points.field(cl, "panel.page.context").set(pg, host.context);
-        Points.field(cl, "panel.page.handler").set(pg, new Handler(Looper.getMainLooper()));
-        Points.field(cl, "panel.page.view_id").set(pg, SLOT);
-        Points.field(cl, "panel.page.view").set(pg, host.ui());
-        Points.field(cl, "panel.home.test_page").set(home, pg);
+        Object pg = allocate(Points.cls(cl, "rightscreen.TestPage"));
+        Points.field(cl, "rightscreen.Page.context").set(pg, host.context);
+        Points.field(cl, "rightscreen.Page.handler").set(pg, new Handler(Looper.getMainLooper()));
+        Points.field(cl, "rightscreen.Page.viewId").set(pg, SLOT);
+        Points.field(cl, "rightscreen.Page.view").set(pg, host.ui());
+        Points.field(cl, "rightscreen.Home.testPage").set(home, pg);
         page = pg;
         HmgApi.i("panel: HMG-API's page is in slot " + SLOT);
     }
@@ -320,7 +320,7 @@ final class Panel {
 
     /** Settings drops unsupported ids from the page lists: 22 is supported while a mod has a page */
     static void settings(ClassLoader cl) throws Exception {
-        Points.hook(cl, "settings.split_screen.supported", new MethodHook() {
+        Points.hook(cl, "systemsettings.SplitScreenUtils.supported", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (Integer.valueOf(SLOT).equals(p.args[1]) && !pages().isEmpty()) p.setResult(Boolean.TRUE);
@@ -334,26 +334,26 @@ final class Panel {
         // the car has none for slot 22 (getString(0) crashed it). Also once no mod has a page:
         // a saved list can still hold 22
         HmgApi.hookEntryResources();
-        Points.hook(cl, "themesettings.split_items.string_id", new MethodHook() {
+        Points.hook(cl, "themesettings.SplitItems.stringId", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (Integer.valueOf(SLOT).equals(p.args[0])) p.setResult(TITLE_ID);
             }
         });
         // the editor's own check (as Settings'): unknown ids are dropped and the list saved without them
-        Points.hook(cl, "themesettings.split_items.available", new MethodHook() {
+        Points.hook(cl, "themesettings.SplitItems.available", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (Integer.valueOf(SLOT).equals(p.args[0]) && !pages().isEmpty()) p.setResult(Boolean.TRUE);
             }
         });
-        Points.hook(cl, "themesettings.split_items.view_name", new MethodHook() {
+        Points.hook(cl, "themesettings.SplitItems.viewName", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (Integer.valueOf(SLOT).equals(p.args[1])) p.setResult(slotTitle(pages()));
             }
         });
-        Points.hook(cl, "themesettings.split_items.make", new MethodHook() {
+        Points.hook(cl, "themesettings.SplitItems.make", new MethodHook() {
             @Override
             @SuppressWarnings("unchecked")
             protected void afterHookedMethod(Param p) throws Throwable {
@@ -361,16 +361,16 @@ final class Panel {
                 List<Object> out = (List<Object>) p.getResult();
                 List<Page> pages = pages();
                 if (in == null || out == null || !in.containsKey(SLOT_ID) || pages.isEmpty()) return;
-                for (Object it : out) if (Integer.valueOf(SLOT).equals(Points.call(cl, "themesettings.split_item.type", it))) return;
+                for (Object it : out) if (Integer.valueOf(SLOT).equals(Points.call(cl, "themesettings.SplitItem.type", it))) return;
                 // where the map's order puts it: after the items whose ids come before it
                 int at = 0;
                 List<String> order = new ArrayList<String>(in.keySet());
                 int mine = order.indexOf(SLOT_ID);
                 for (Object it : out) {
-                    String id = String.valueOf(Points.call(cl, "themesettings.split_item.type", it));
+                    String id = String.valueOf(Points.call(cl, "themesettings.SplitItem.type", it));
                     if (order.indexOf(id) >= 0 && order.indexOf(id) < mine) at++;
                 }
-                Object item = Points.newInstance(cl, "themesettings.split_item.new", SLOT, slotTitle(pages), "on".equals(in.get(SLOT_ID)));
+                Object item = Points.newInstance(cl, "themesettings.SplitItem.new", SLOT, slotTitle(pages), "on".equals(in.get(SLOT_ID)));
                 out.add(Math.min(at, out.size()), item);
             }
         });

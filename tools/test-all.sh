@@ -83,6 +83,7 @@ R=$(mktemp -d); trap 'rm -rf "$R"' EXIT
 START=$(date +%s)
 # hmgapi.engine compiled once for every test (tools/engine-classes.sh); if it doesn't compile,
 # each test tries and says so
+. tools/env.sh   # javac: JDK 17 where there is one, as engine-classes.sh
 mkdir -p "$R/engine" && javac --release 8 -Xlint:-options -nowarn -d "$R/engine" core/runtime/java/hmgapi/engine/*.java 2>/dev/null \
     && HMGAPI_TEST_ENGINE=$R/engine && export HMGAPI_TEST_ENGINE
 # the serial ones as one item, first (together they take longest), then the rest, J at a time

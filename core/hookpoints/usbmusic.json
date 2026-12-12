@@ -1,0 +1,91 @@
+{
+  "app": "usbmusic",
+  "package": "com.daudio.av.app.usbmusic",
+  "files": [
+    "/system/app/HKMC_USBMusic.odex"
+  ],
+  "points": [
+    {
+      "id": "usbmusic.PopupType",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.av.app.usbmusic.ui.popup.define.PopupType"
+      },
+      "about": "an enum; its constants keep their real names at run time (name(): NOT_SUPPORTED_FILE, NOT_EXIST_SUPPORTED_FILE ...)"
+    },
+    {
+      "id": "usbmusic.PopupDismissListener",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.av.app.usbmusic.ui.popup",
+        "methods": [
+          {
+            "name": "onDismiss",
+            "params": [],
+            "ret": "void"
+          }
+        ]
+      },
+      "about": "the alert popup's close listener (an interface)"
+    },
+    {
+      "id": "usbmusic.PopupDismissListener.onDismiss",
+      "kind": "method",
+      "of": "usbmusic.PopupDismissListener",
+      "find": {
+        "name": "onDismiss",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "usbmusic.AlertPopupView",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.av.app.usbmusic.ui.popup",
+        "ctors": [
+          [
+            "android.content.Context",
+            "@usbmusic.PopupType"
+          ]
+        ],
+        "methods": [
+          {
+            "name": "show",
+            "params": [],
+            "ret": "void"
+          }
+        ]
+      },
+      "about": "the app's alert popups"
+    },
+    {
+      "id": "usbmusic.AlertPopupView.show",
+      "kind": "method",
+      "of": "usbmusic.AlertPopupView",
+      "find": {
+        "name": "show",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "builds and shows the dialog for its type; the timed ones close themselves 3 s later through the dismiss listener"
+    },
+    {
+      "id": "usbmusic.AlertPopupView.type",
+      "kind": "field",
+      "of": "usbmusic.AlertPopupView",
+      "find": {
+        "type": "@usbmusic.PopupType"
+      }
+    },
+    {
+      "id": "usbmusic.AlertPopupView.dismissListener",
+      "kind": "field",
+      "of": "usbmusic.AlertPopupView",
+      "find": {
+        "type": "@usbmusic.PopupDismissListener"
+      },
+      "about": "null when nobody listens"
+    }
+  ]
+}

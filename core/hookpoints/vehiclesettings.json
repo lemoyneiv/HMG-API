@@ -1,0 +1,59 @@
+{
+  "app": "vehiclesettings",
+  "package": "com.android.vehiclesettings",
+  "files": [
+    "/system/app/HKMC_VehicleSetting.odex"
+  ],
+  "points": [
+    {
+      "id": "vehiclesettings.VehicleSettingsMainActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.android.vehiclesettings.VehicleSettingsMainActivity"
+      },
+      "about": "Vehicle Settings' main screen"
+    },
+    {
+      "id": "vehiclesettings.VehicleSettingsMainActivity.onCreate",
+      "kind": "method",
+      "of": "vehiclesettings.VehicleSettingsMainActivity",
+      "find": {
+        "name": "onCreate",
+        "params": [
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "vehiclesettings.VehicleSettingsMainActivity.onResume",
+      "kind": "method",
+      "of": "vehiclesettings.VehicleSettingsMainActivity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "vehiclesettings.VehicleSettingsMainActivity.menuItems",
+      "kind": "method",
+      "of": "vehiclesettings.VehicleSettingsMainActivity",
+      "find": {
+        "params": [
+          "int"
+        ],
+        "ret": "java.util.ArrayList"
+      },
+      "about": "(category) the item ids that category shows on this car, after its feature checks (Integer list); an after-hook can drop items. Adding new items needs the item views as well (not mapped yet)"
+    },
+    {
+      "id": "vehiclesettings.VehicleSettingTabActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.android.vehiclesettings.VehicleSettingTabActivity"
+      },
+      "about": "Vehicle Settings' tabbed category screen"
+    }
+  ]
+}

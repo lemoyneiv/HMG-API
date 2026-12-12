@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Settings > Home Wi-Fi: the owner's switch, the saved networks (Android's own Wi-Fi config), the
+ * Settings > Wi-Fi, Home Wi-Fi: the owner's switch, the saved networks (Android's own Wi-Fi config), the
  * networks seen last time home Wi-Fi was on, add and forget. Everything goes through hmgapid wifi
  * (the keeper's script, as root); a key is only ever sent to it, never shown or logged. Typing a
  * key needs the car in P.

@@ -1,0 +1,40 @@
+{
+  "bluetoothsettings.ProjectionHelper": {
+    "class": "com.android.settings2.bluetooth.iP"
+  },
+  "bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable": {
+    "method": "ih",
+    "params": [],
+    "ret": "boolean",
+    "static": true,
+    "sig": "78dd9126b1e70d24"
+  },
+  "bluetoothsettings.ProjectionHelper.openDeviceConnections": {
+    "method": "a",
+    "params": [
+      "android.content.Context",
+      "int"
+    ],
+    "ret": "void",
+    "static": true,
+    "sig": "3992e4b2185762b2"
+  },
+  "bluetoothsettings.ProjectionHelper.openOtherPage": {
+    "method": "aj",
+    "params": [
+      "android.content.Context"
+    ],
+    "ret": "void",
+    "static": true,
+    "sig": "188748786200352d"
+  },
+  "bluetoothsettings.ProjectionHelper.openWirelessPage": {
+    "method": "aQ",
+    "params": [
+      "android.content.Context"
+    ],
+    "ret": "void",
+    "static": true,
+    "sig": "4c117e3a11d56395"
+  }
+}

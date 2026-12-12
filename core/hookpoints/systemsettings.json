@@ -1,0 +1,35 @@
+{
+  "app": "systemsettings",
+  "package": "com.android.settings",
+  "files": [
+    "/system/app/Settings_W.odex"
+  ],
+  "points": [
+    {
+      "id": "systemsettings.SplitScreenUtils",
+      "kind": "class",
+      "find": {
+        "name": "com.android.settings.util.SplitScreenUtils"
+      },
+      "about": "Settings' split-screen page list helpers"
+    },
+    {
+      "id": "systemsettings.SplitScreenUtils.supported",
+      "kind": "method",
+      "of": "systemsettings.SplitScreenUtils",
+      "find": {
+        "params": [
+          "android.content.Context",
+          "int"
+        ],
+        "ret": "boolean",
+        "static": true,
+        "strings": [
+          "com.hkmc.hardware.phev",
+          "com.hkmc.hardware.hev"
+        ]
+      },
+      "about": "is a panel view id supported here (unsupported ones are dropped from the page lists)"
+    }
+  ]
+}

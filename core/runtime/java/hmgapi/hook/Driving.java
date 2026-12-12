@@ -83,12 +83,12 @@ final class Driving {
     }
 
     static Object manager(Context c) {
-        return Points.call(null, "framework.regulation_manager.get_instance", null, c.getApplicationContext());
+        return Points.call(null, "framework.RegulationActivityManager.getInstance", null, c.getApplicationContext());
     }
 
     static boolean restricted(Context c) {
         try {
-            return Integer.valueOf(1).equals(Points.call(null, "framework.regulation_manager.status", manager(c)));
+            return Integer.valueOf(1).equals(Points.call(null, "framework.RegulationActivityManager.status", manager(c)));
         } catch (Throwable t) {
             HmgApi.e("driving: restriction status", t);
             return false;
@@ -98,7 +98,7 @@ final class Driving {
     static void close(Activity act) {
         try {
             CharSequence label = act.getApplicationInfo().loadLabel(act.getPackageManager());
-            Points.call(null, "framework.regulation_manager.show_popup", manager(act), label + " isn't available while driving.");
+            Points.call(null, "framework.RegulationActivityManager.showPopup", manager(act), label + " isn't available while driving.");
         } catch (Throwable t) {
             HmgApi.e("driving: popup", t);
         }

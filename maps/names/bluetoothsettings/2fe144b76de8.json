@@ -1,0 +1,43 @@
+{
+  "app": "bluetoothsettings",
+  "name_set": "2fe144b76de8",
+  "files": [
+    "/system/app/HKMC_BtSettings.odex"
+  ],
+  "points": {
+    "bluetoothsettings.ProjectionHelper": {
+      "class": "com.android.settings2.bluetooth.iO"
+    },
+    "bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable": {
+      "method": "ih",
+      "params": [],
+      "ret": "boolean",
+      "static": true
+    },
+    "bluetoothsettings.ProjectionHelper.openDeviceConnections": {
+      "method": "a",
+      "params": [
+        "android.content.Context",
+        "int"
+      ],
+      "ret": "void",
+      "static": true
+    },
+    "bluetoothsettings.ProjectionHelper.openOtherPage": {
+      "method": "aj",
+      "params": [
+        "android.content.Context"
+      ],
+      "ret": "void",
+      "static": true
+    },
+    "bluetoothsettings.ProjectionHelper.openWirelessPage": {
+      "method": "aQ",
+      "params": [
+        "android.content.Context"
+      ],
+      "ret": "void",
+      "static": true
+    }
+  }
+}

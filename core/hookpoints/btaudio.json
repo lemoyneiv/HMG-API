@@ -1,0 +1,45 @@
+{
+  "app": "btaudio",
+  "package": "com.daudio.av.app.btaudio.ui",
+  "files": [
+    "/system/app/BTAudio.odex"
+  ],
+  "points": [
+    {
+      "id": "btaudio.MusicService",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.av.app.btaudio.service.MusicService"
+      },
+      "about": "Bluetooth audio's service (AVRCP to the phone); now-playing for every source is in framework.MicomClusterService"
+    },
+    {
+      "id": "btaudio.MusicService.onCreate",
+      "kind": "method",
+      "of": "btaudio.MusicService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "btaudio.MusicService.onDestroy",
+      "kind": "method",
+      "of": "btaudio.MusicService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "btaudio.BtMusicMainActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.av.app.btaudio.ui.BtMusicMainActivity"
+      },
+      "about": "the Bluetooth audio screen"
+    }
+  ]
+}

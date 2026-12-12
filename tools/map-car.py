@@ -108,12 +108,85 @@ def parse(root):
     return classes
 
 
+CACHE = os.environ.get('HMGAPI_CACHE') or os.path.join(
+    os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'hmgapi', 'smali')
+PARSE_VERSION = 1   # bump when parse() or Cls change: old cache entries are then never read
+_fw_prints = {}
+
+
+def _sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _jar_print():
+    if 'jar' not in _fw_prints:
+        _fw_prints['jar'] = _sha(BAKSMALI)
+    return _fw_prints['jar']
+
+
+def _deodex_args(fw):
+    """baksmali's options for an odex beside framework dir fw (deodex() and the cache key share them)"""
+    return ['-a', '18', '-b', ':'.join(j + '.odex' for j in BCP)]
+
+
+def _fw_print(fw):
+    """what an odex's decompile depends on besides itself: the boot class path beside it"""
+    if fw not in _fw_prints:
+        h = hashlib.sha256()
+        for j in BCP:
+            o = os.path.join(fw, j + '.odex')
+            h.update(('%s=%s\n' % (j, _sha(o) if os.path.isfile(o) else '-')).encode())
+        _fw_prints[fw] = h.hexdigest()
+    return _fw_prints[fw]
+
+
+def classes_of(odex, fw, out):
+    """parse(deodex(...)), cached by content (HMGAPI_CACHE, default ~/.cache/hmgapi/smali;
+    HMGAPI_CACHE=off turns it off). A stock file never changes, so baksmali, most of a
+    tree's mapping time, runs once per file instead of once per run. Entries are plain data."""
+    if CACHE == 'off':
+        return parse(deodex(odex, fw, out))
+    import pickle, zlib
+    dep = 'jar' if odex.endswith('.jar') else _fw_print(fw)
+    # the key holds everything the decompile depends on: the parser, baksmali's own bytes,
+    # the deodex options, the boot class path and the file
+    key = hashlib.sha256(('v%d %s %s %s %s' % (PARSE_VERSION, _jar_print(), ' '.join(_deodex_args(fw)), dep,
+                                             _sha(odex))).encode()).hexdigest()
+    p = os.path.join(CACHE, key[:2], key + '.pz')
+    try:
+        with open(p, 'rb') as f:
+            data = pickle.loads(zlib.decompress(f.read()))
+    except (OSError, ValueError, EOFError, zlib.error, pickle.UnpicklingError):
+        data = None
+    if data is None:
+        data = {n: (c.sup, c.fields, c.methods, c.strings, c.code)
+                for n, c in parse(deodex(odex, fw, out)).items()}
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            tmp = '%s.%d.tmp' % (p, os.getpid())
+            with open(tmp, 'wb') as f:
+                f.write(zlib.compress(pickle.dumps(data, protocol=4), 1))
+            os.replace(tmp, p)
+        except OSError:
+            pass   # a full or read-only cache only costs time
+    classes = {}
+    for n, (sup, fields, methods, strings, code) in data.items():
+        c = Cls(n)
+        c.sup, c.fields, c.methods, c.strings, c.code = sup, fields, methods, strings, code
+        classes[n] = c
+    return classes
+
+
 def deodex(odex, fw, out):
     if not os.path.isdir(out):
         if odex.endswith('.jar'):   # a library that isn't odexed: its jar holds a plain classes.dex
             cmd = ['java', '-jar', BAKSMALI, 'd', '-o', out, odex]
         else:
-            cmd = ['java', '-jar', BAKSMALI, 'x', '-a', '18', '-d', fw, '-b', ':'.join(j + '.odex' for j in BCP), '-o', out, odex]
+            cmd = ['java', '-jar', BAKSMALI, 'x'] + _deodex_args(fw)[:2] + ['-d', fw] + _deodex_args(fw)[2:] + ['-o', out, odex]
         subprocess.run(cmd, check=True, stderr=subprocess.DEVNULL)
     return out
 
@@ -122,12 +195,13 @@ class Mapper:
     def __init__(self, tree, work):
         self.tree, self.work = tree, work
         self.sigs = {}
+        self.code = {}   # file -> dexsig.code(): what each method's field instructions name
         self.fw = os.path.join(tree, 'framework')
         self.framework = {}
         for j in BCP:
             o = os.path.join(self.fw, j + '.odex')
             if os.path.isfile(o):
-                self.framework.update(parse(deodex(o, self.fw, os.path.join(work, 'fw-' + j))))
+                self.framework.update(classes_of(o, self.fw, os.path.join(work, 'fw-' + j)))
         self.found = {}   # point id -> resolved (class name, or member dict)
 
     def local(self, path):
@@ -154,7 +228,7 @@ class Mapper:
             local = self.local(f)
             if not os.path.isfile(local):
                 raise MapError('no stock %s in the tree' % f)
-            cls.update(parse(deodex(local, self.fw, os.path.join(self.work, os.path.basename(f)))))
+            cls.update(classes_of(local, self.fw, os.path.join(self.work, os.path.basename(f))))
         return cls
 
     def class_matches(self, c, f):
@@ -268,7 +342,7 @@ class Mapper:
     def sig(self, cat, cls, r):
         """a method's code signature (tools/dexsig.py), kept on smali-only method points: the on-car
         mapper borrows another car's name for one only when the code is the same"""
-        key = (cls, r['method'], tuple(r['params']))
+        key = (cls, r['method'], tuple(r['params']), r['ret'])
         for f in cat['files']:
             if not os.path.isfile(self.local(f)):
                 continue
@@ -277,6 +351,21 @@ class Mapper:
             if key in self.sigs[f]:
                 return self.sigs[f][key]
         raise MapError('%s.%s: no code in %s' % (cls, r['method'], ', '.join(cat['files'])))
+
+    def access(self, cat, cls, field):
+        """the code that uses a smali-only field (MapProbe.access): each method of its class whose
+        code names it, as "sig@n" (n: its first field instruction that does), sorted. The on-car
+        mapper finds the field on a build no map covers by this code, never by another car's name"""
+        out = set()
+        for f in cat['files']:
+            if not os.path.isfile(self.local(f)):
+                continue
+            if f not in self.code:
+                self.code[f] = dexsig.code(self.local(f))
+            for (c, _, _, _), (sig, fl) in self.code[f].items():
+                if c == cls and (cls, field) in fl:
+                    out.add('%s@%d' % (sig, fl.index((cls, field))))
+        return sorted(out)
 
     def map_catalogue(self, cat, missing=None):
         """the catalogue's points found in the tree. missing: a dict to collect {point: why}
@@ -309,6 +398,10 @@ class Mapper:
                 out[pt['id']] = {'class': r} if pt['kind'] == 'class' else r
                 if pt['kind'] == 'method' and ('pattern' in pt['find'] or 'code' in pt['find']):
                     r['sig'] = self.sig(cat, self.found[pt['of']], r)
+                if pt['kind'] == 'field' and ('pattern' in pt['find'] or 'code' in pt['find']):
+                    acc = self.access(cat, self.found[pt['of']], r['field'])
+                    if acc:   # none: only quickened code reads it (an instance field), nothing to find it by
+                        r['access'] = acc
                 pending.remove(pt)
                 progress = True
             if not progress:
@@ -396,8 +489,8 @@ def run(a, work):
     cj = os.path.join(d, 'car.json')
     prev, old = maplib.load(d, a.maps) if os.path.isfile(cj) else ({}, {})   # either form (tools/maplib.py)
     old = {app: old.get(app) for app in apps}
-    # a map that only gains code signatures ("sig") is the same map: it keeps its status
-    nosig = lambda m: {k: {x: y for x, y in v.items() if x != 'sig'} for k, v in (m or {}).items()}
+    # a map that only gains code facts (a method's "sig", a field's "access") is the same map: it keeps its status
+    nosig = lambda m: {k: {x: y for x, y in v.items() if x not in maplib.CODE_KEYS} for k, v in (m or {}).items()}
     same = all(nosig(old[app]) == nosig(apps[app]) for app in apps) and prev.get('files') == files and prev.get('missing', {}) == (missing or {})
     car = {
         'make': a.make, 'model': a.model, 'name': a.name or prev.get('name') or a.model, 'region': a.region,

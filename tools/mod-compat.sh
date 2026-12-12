@@ -44,9 +44,13 @@ else
 fi
 echo "Against HMG-API $VERSION"
 POINTS=$T/points.txt
+# the catalogue's ids, and the old ids it still takes (core/hookpoints-aliases.json, docs/hook-naming.md)
 python3 -I - core/hookpoints/*.json > "$POINTS" <<'PY'
-import json, sys
-print("\n".join(sorted({p["id"] for f in sys.argv[1:] for p in json.load(open(f))["points"]})))
+import json, os, sys
+ids = {p["id"] for f in sys.argv[1:] for p in json.load(open(f))["points"]}
+if os.path.exists("core/hookpoints-aliases.json"):
+    ids |= set(json.load(open("core/hookpoints-aliases.json")))
+print("\n".join(sorted(ids)))
 PY
 [ $# -gt 0 ] || set -- catalog/*.json
 field() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$1" "$2"; }
@@ -90,7 +94,9 @@ for c in "$@"; do
 import json, sys
 pts = set(open(sys.argv[1]).read().split())
 m = json.load(sys.stdin)
-print(" ".join(sorted(p for p in ((m.get("hooks") or {}).get("points") or {}) if p not in pts)))' "$POINTS")
+# an optional point ({"mode": ..., "optional": true}) this tree lacks is no problem: the engine loads the mod without it
+decl = (m.get("hooks") or {}).get("points") or {}
+print(" ".join(sorted(p for p, v in decl.items() if p not in pts and not (isinstance(v, dict) and v.get("optional") is True))))' "$POINTS")
             [ -z "$unknown" ] || why="${why:+$why; }hook points this HMG-API doesn't have: $unknown"
             eng remove "$id"
             [ $rc = 0 ] || why="${why:+$why; }engine remove failed (exit $rc)"

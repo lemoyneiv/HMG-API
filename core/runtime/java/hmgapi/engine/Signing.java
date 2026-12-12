@@ -28,6 +28,14 @@ import java.util.Map;
  *   sign <mod folder> <key file>         writes META-HMGAPI/manifest.json and META-HMGAPI/signature
  *   sign-hmgapi <payload folder> <key>   the same for a HMG-API release (id "hmgapi", version from VERSION)
  *   verify <mod folder> [<expected uuid>] checks every file, the signature, and the UUID
+ *   handover <mod folder> <old key file> <new key file or .pub> [<replaced id>]
+ *                                        adds a step to <mod folder>/key-handover.json: the old key
+ *                                        says the mod's updates now come from the new key. With a
+ *                                        replaced id (a mod the folder's "replaces"): the old key,
+ *                                        that mod's, says this mod may take over from it
+ *   handover-check <mod folder> <installed uuid> [<replaced id>]
+ *                                        verify, and that key-handover.json leads from that key to
+ *                                        the one the folder is signed with (for the replaced id's steps)
  *
  * A mod's UUID is derived from its author's public key (SHA-256 of the encoded
  * key, first 16 bytes, as a version-8 UUID), so only the key holder can sign a
@@ -37,6 +45,15 @@ import java.util.Map;
  * manifest.json: {"format": 1, "id", "version", "uuid", "key": <base64 X.509
  * public key>, "files": {"<path>": "<sha256>", ...}}. signature: base64 ECDSA
  * (DER) over the manifest's exact bytes.
+ *
+ * Moving a mod to a new key: an update signed with another key than the installed
+ * mod's is refused, unless the mod carries key-handover.json, where the installed
+ * key itself says which key comes next: {"format": 1, "steps": [{"id", "from",
+ * "from_key": <base64 X.509 public key>, "to", "signature"}, ...]}, each signature
+ * the from key's ECDSA over handoverText(id, from, to). The steps chain (old to
+ * newer to newest), so a car that skipped a release still follows. The file is an
+ * ordinary file of the mod (in the manifest, so the new key signs over it too) and
+ * stays in every later release.
  */
 public final class Signing {
     private Signing() {}
@@ -61,12 +78,21 @@ public final class Signing {
         } else if (a.length >= 3 && "sign-hmgapi".equals(a[0])) {
             File d = new File(a[1]);
             System.out.println(signAs(d, new File(a[2]), "hmgapi", Engine.read(new File(d, "VERSION")).trim()));
+        } else if (a.length >= 4 && "handover".equals(a[0])) {
+            System.out.println(handover(new File(a[1]), new File(a[2]), new File(a[3]), a.length > 4 ? a[4] : null));
+        } else if (a.length >= 3 && "handover-check".equals(a[0])) {
+            Result r = verify(new File(a[1]), null);
+            String id = a.length > 3 ? a[3] : r.id;
+            String why = !r.ok ? r.error : handoverChain(new File(a[1]), id, a[2], r.uuid);
+            System.out.println(why == null ? "ok: " + r.id + " " + r.version + " key " + a[2] + " to " + r.uuid + (id.equals(r.id) ? "" : " (for " + id + ")") : "FAILED: " + why);
+            System.exit(why == null ? 0 : 1);
         } else if (a.length >= 2 && "verify".equals(a[0])) {
             Result r = verify(new File(a[1]), a.length > 2 ? a[2] : null);
             System.out.println(r.ok ? "ok: " + r.id + " " + r.version + " uuid " + r.uuid : "FAILED: " + r.error);
             System.exit(r.ok ? 0 : 1);
         } else {
-            System.err.println("usage: keygen <key> | uuid <key|pub> | sign <mod dir> <key> | verify <mod dir> [uuid]");
+            System.err.println("usage: keygen <key> | uuid <key|pub> | sign <mod dir> <key> | verify <mod dir> [uuid]"
+                    + " | handover <mod dir> <old key> <new key|pub> [<replaced id>] | handover-check <mod dir> <installed uuid> [<replaced id>]");
             System.exit(2);
         }
     }
@@ -125,6 +151,93 @@ public final class Signing {
         Engine.write(new File(d, "manifest.json"), new String(bytes, "UTF-8"));
         Engine.write(new File(d, "signature"), b64(s.sign()) + "\n");
         return "signed " + id + " " + version + ": " + files.size() + " files, uuid " + man.get("uuid");
+    }
+
+    // ---- key handover
+
+    static final String HANDOVER = "key-handover.json";
+
+    /** what the old key signs: the mod, the old key and the next one */
+    static String handoverText(String id, String from, String to) {
+        return "HMG-API key handover\nid " + id + "\nfrom " + from + "\nto " + to + "\n";
+    }
+
+    /**
+     * Adds a step from oldKey to newKey (a key file or its .pub) to mod's key-handover.json: for the mod
+     * itself, or (replaced, not null) for a mod it replaces, whose key says it may take over.
+     */
+    @SuppressWarnings("unchecked")
+    public static String handover(File mod, File oldKey, File newKey, String replaced) throws Exception {
+        Map<String, Object> mj = Json.object(Engine.read(new File(mod, "mod.json")));
+        String id = String.valueOf(mj.get("id"));
+        if (replaced != null) {
+            boolean listed = false;
+            for (Version.Dep d : Catalog.deps(mj.get("replaces"))) listed |= d.id.equals(replaced);
+            if (!listed) throw new IOException(id + "'s mod.json doesn't list " + replaced + " in \"replaces\"");
+            id = replaced;
+        }
+        PublicKey oldPub = publicOf(oldKey);
+        String from = uuid(oldPub.getEncoded()), to = uuid(publicOf(newKey).getEncoded());
+        if (from.equals(to)) throw new IOException("the old and new keys are the same key");
+        PrivateKey priv = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(unb64(Engine.read(oldKey).trim())));
+        Signature s = Signature.getInstance("SHA256withECDSA");
+        s.initSign(priv);
+        s.update(handoverText(id, from, to).getBytes("UTF-8"));
+        File f = new File(mod, HANDOVER);
+        Map<String, Object> doc = f.isFile() ? Json.object(Engine.read(f)) : new LinkedHashMap<String, Object>();
+        List<Object> steps = doc.get("steps") instanceof List ? (List<Object>) doc.get("steps") : new ArrayList<Object>();
+        for (Object o : steps) {
+            if (o instanceof Map && from.equals(((Map<String, Object>) o).get("from")) && id.equals(((Map<String, Object>) o).get("id")))
+                throw new IOException(HANDOVER + " already hands " + from + " over for " + id);
+        }
+        Map<String, Object> step = new LinkedHashMap<String, Object>();
+        step.put("id", id);
+        step.put("from", from);
+        step.put("from_key", b64(oldPub.getEncoded()));
+        step.put("to", to);
+        step.put("signature", b64(s.sign()));
+        steps.add(step);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("format", 1L);
+        out.put("steps", steps);
+        Engine.write(f, Json.write(out) + "\n");
+        return "key-handover " + id + ": " + from + " to " + to + " (" + steps.size() + (steps.size() == 1 ? " step)" : " steps)")
+                + "; sign the mod with the new key, and keep " + HANDOVER + " in every release";
+    }
+
+    /**
+     * null when mod's key-handover.json leads from key {@code from} to key {@code to} for mod {@code id},
+     * each step signed by the key it leaves; else why not.
+     */
+    @SuppressWarnings("unchecked")
+    public static String handoverChain(File mod, String id, String from, String to) {
+        try {
+            File f = new File(mod, HANDOVER);
+            if (!f.isFile()) return "no " + HANDOVER;
+            Object st = Json.object(Engine.read(f)).get("steps");
+            List<Object> steps = st instanceof List ? (List<Object>) st : new ArrayList<Object>();
+            String cur = from.toLowerCase();
+            for (int hops = 0; hops < 16 && !cur.equalsIgnoreCase(to); hops++) {
+                Map<String, Object> next = null;   // the step from cur for id; else any from cur (to say why not)
+                for (Object o : steps) {
+                    if (!(o instanceof Map) || !cur.equals(((Map<String, Object>) o).get("from"))) continue;
+                    if (next == null || !id.equals(next.get("id"))) next = (Map<String, Object>) o;
+                }
+                if (next == null) return HANDOVER + " has no step from key " + cur;
+                if (!id.equals(next.get("id"))) return HANDOVER + ": the step from " + cur + " is for " + next.get("id") + ", not " + id;
+                byte[] key = unb64(String.valueOf(next.get("from_key")));
+                if (!cur.equals(uuid(key))) return HANDOVER + ": the step from " + cur + " carries another key";
+                String nx = String.valueOf(next.get("to"));
+                Signature s = Signature.getInstance("SHA256withECDSA");
+                s.initVerify(KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(key)));
+                s.update(handoverText(id, cur, nx).getBytes("UTF-8"));
+                if (!s.verify(unb64(String.valueOf(next.get("signature"))))) return HANDOVER + ": the step from " + cur + " isn't signed by that key";
+                cur = nx.toLowerCase();
+            }
+            return cur.equalsIgnoreCase(to) ? null : HANDOVER + " doesn't lead to key " + to;
+        } catch (Exception x) {
+            return HANDOVER + ": " + x;
+        }
     }
 
     // ---- verify

@@ -1,0 +1,53 @@
+{
+  "app": "launcher",
+  "name_set": "9e706243f71b",
+  "files": [
+    "/system/app/Launcher_WP3.odex"
+  ],
+  "points": {
+    "launcher.MenuEntry": {
+      "class": "com.android.launcher3.view.a.Q"
+    },
+    "launcher.MenuEntry.new": {
+      "ctor": [
+        "com.android.launcher3.view.a.g",
+        "android.content.Context",
+        "java.lang.String",
+        "java.lang.String",
+        "int",
+        "int",
+        "int"
+      ]
+    },
+    "launcher.MenuList": {
+      "class": "com.android.launcher3.view.a.g"
+    },
+    "launcher.MenuList.getContext": {
+      "method": "getContext",
+      "params": [],
+      "ret": "android.content.Context",
+      "static": false
+    },
+    "launcher.MenuList.items": {
+      "field": "by",
+      "type": "java.util.List",
+      "static": false
+    },
+    "launcher.MenuList.load": {
+      "method": "load",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "launcher.MenuList.lock": {
+      "field": "mLock",
+      "type": "java.lang.Object",
+      "static": false
+    },
+    "launcher.MenuList.new": {
+      "ctor": [
+        "android.content.Context"
+      ]
+    }
+  }
+}

@@ -217,6 +217,8 @@ public class UpdatesActivity extends Activity {
     }
 
     static final String UPDATING = "Updating HMG-API";
+    /** install.sh: another install or uninstall has the lock (install/common/lib.sh LOCK_HELD) */
+    static final int LOCK_HELD = 77;
 
     private void updateHmgApi(final JSONObject p, final boolean unknownOk) {
         message.setText("Updating HMG-API… " + Park.STAY);
@@ -236,11 +238,19 @@ public class UpdatesActivity extends Activity {
                             + "own; restart the head unit once it's done.");
                     return;
                 }
-                if (r.code == Park.NOT_PARKED || r.code == Park.UNKNOWN) {
-                    // refused before the installer ran (not in P, or no reading): the progress screen
+                if (r.code == Park.NOT_PARKED || r.code == Park.UNKNOWN || r.code == LOCK_HELD) {
+                    // refused before the installer ran (not in P, no reading, another install or
+                    // uninstall running): the progress screen
                     // would wait on "Starting…" over this one's answer; back to this screen first
                     startActivity(new Intent(UpdatesActivity.this, UpdatesActivity.class)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                }
+                if (r.code == LOCK_HELD) {
+                    new AlertDialog.Builder(UpdatesActivity.this).setTitle("Not updated")
+                            .setMessage("Another HMG-API install or uninstall is running on this head unit. Nothing was changed: "
+                                    + "try again once it has finished.").setPositiveButton("OK", null).show();
+                    message.setText("Not updated: another install or uninstall is running.");
+                    return;
                 }
                 if (Park.refused(UpdatesActivity.this, r, UPDATING, new Park.Go() {
                     @Override

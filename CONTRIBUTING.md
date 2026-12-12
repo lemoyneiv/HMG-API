@@ -6,8 +6,8 @@ Thanks for helping. Bug reports, Car Reports and ideas go in
 ## Before a pull request
 
 - Test off the car. No car files or keys needed for any of it.
-  - `tools/test-all.sh --fast`: 28 of the 35 suites (the engine, the NEMESIS package
-    scripts, the tools) in under a minute, on Linux or macOS. Needs a JDK, a C compiler
+  - `tools/test-all.sh --fast`: 44 of the 52 suites (the engine, the install scripts, the
+    tools) in under a minute, on Linux or macOS. Needs JDK 17, a C compiler
     and the Python packages at the versions in `tools/requirements.txt`:
     `pip install --require-hashes -r tools/requirements.txt` (in a venv if pip refuses).
     A plain `pip install bsdiff4` gets 1.4, which the delta tools don't work with.
@@ -24,8 +24,7 @@ Thanks for helping. Bug reports, Car Reports and ideas go in
 - The mods HMG-API ships each have their own repo (Wireless CarPlay + Android Auto:
   [hmgapi-wireless-cp-aa](https://github.com/Open-HMG/hmgapi-wireless-cp-aa);
   [hmgapi-adb](https://github.com/Open-HMG/hmgapi-adb),
-  [hmgapi-adbd](https://github.com/Open-HMG/hmgapi-adbd),
-  [hmgapi-nemesis-shortcut](https://github.com/Open-HMG/hmgapi-nemesis-shortcut)): changes
+  [hmgapi-adbd](https://github.com/Open-HMG/hmgapi-adbd)): changes
   to a mod go there. A new hook point a mod needs starts here ([docs/mod-repos.md](docs/mod-repos.md), section 4).
 - Versions, release candidates and hotfixes (core and mods): [docs/releasing.md](docs/releasing.md).
   Don't change `HMGAPI_VERSION` or a mod's `"version"` in a feature PR: the release PR sets it.

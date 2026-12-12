@@ -1,0 +1,51 @@
+{
+  "app": "generalsettings",
+  "package": "com.android.generalsettings",
+  "files": [
+    "/system/app/GeneralSettings.odex"
+  ],
+  "points": [
+    {
+      "id": "generalsettings.GeneralSettingService",
+      "kind": "class",
+      "find": {
+        "name": "com.android.generalsettings.GeneralSettingService"
+      },
+      "about": "General settings' service (units, clock, language, keyboard, last mode)"
+    },
+    {
+      "id": "generalsettings.GeneralSettingService.onCreate",
+      "kind": "method",
+      "of": "generalsettings.GeneralSettingService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "generalsettings.GeneralSettingService.onStartCommand",
+      "kind": "method",
+      "of": "generalsettings.GeneralSettingService",
+      "find": {
+        "name": "onStartCommand",
+        "params": [
+          "android.content.Intent",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      }
+    },
+    {
+      "id": "generalsettings.GeneralSettingService.onDestroy",
+      "kind": "method",
+      "of": "generalsettings.GeneralSettingService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    }
+  ]
+}

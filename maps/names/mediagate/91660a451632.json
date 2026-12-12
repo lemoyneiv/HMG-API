@@ -1,0 +1,86 @@
+{
+  "app": "mediagate",
+  "name_set": "91660a451632",
+  "files": [
+    "/system/app/HKMC_MediaGate.odex"
+  ],
+  "points": {
+    "mediagate.IconInfo": {
+      "class": "com.hkmc.av.app.mediagate.data.IconInfo"
+    },
+    "mediagate.IconInfo.available": {
+      "field": "mAvailable",
+      "type": "boolean",
+      "static": false
+    },
+    "mediagate.IconInfo.className": {
+      "field": "mClassName",
+      "type": "java.lang.String",
+      "static": false
+    },
+    "mediagate.IconInfo.modeType": {
+      "field": "mModeType",
+      "type": "int",
+      "static": false
+    },
+    "mediagate.IconInfo.new": {
+      "ctor": [
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int"
+      ]
+    },
+    "mediagate.IconInfo.packageName": {
+      "field": "mPackageName",
+      "type": "java.lang.String",
+      "static": false
+    },
+    "mediagate.IconInfo.title": {
+      "field": "mIconTitle",
+      "type": "java.lang.String",
+      "static": false
+    },
+    "mediagate.MediaGateActivity": {
+      "class": "com.hkmc.av.app.mediagate.MediaGateActivity"
+    },
+    "mediagate.MediaGateActivity.buildIcons": {
+      "method": "a",
+      "params": [
+        "int",
+        "int",
+        "java.lang.String[]",
+        "java.lang.String[]",
+        "int[]",
+        "int[]",
+        "int[]",
+        "int[]"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "mediagate.MediaGateActivity.icons": {
+      "field": "dc",
+      "type": "com.hkmc.av.app.mediagate.data.IconInfo[]",
+      "static": false
+    },
+    "mediagate.MediaGateActivity.onCreate": {
+      "method": "onCreate",
+      "params": [
+        "android.os.Bundle"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "mediagate.MediaGateActivity.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    }
+  }
+}

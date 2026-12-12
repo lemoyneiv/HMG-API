@@ -1,0 +1,56 @@
+{
+  "app": "climate",
+  "package": "com.hkmc.telematics.service.apps.climate",
+  "files": [
+    "/system/app/HKMC_Climate.odex"
+  ],
+  "points": [
+    {
+      "id": "climate.ClimateManager",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.telematics.service.apps.climate.ClimateManager"
+      },
+      "about": "the climate service's controller: every climate and seat screen the car opens (panel, keys, launcher) starts here. The app runs as android.uid.phone"
+    },
+    {
+      "id": "climate.ClimateManager.context",
+      "kind": "field",
+      "of": "climate.ClimateManager",
+      "find": {
+        "name": "mContext",
+        "type": "android.content.Context"
+      }
+    },
+    {
+      "id": "climate.ClimateManager.openClimate",
+      "kind": "method",
+      "of": "climate.ClimateManager",
+      "find": {
+        "params": [
+          "boolean"
+        ],
+        "ret": "void",
+        "strings": [
+          "com.hkmc.telematics.service.apps.climate.activities.NewClimateControl"
+        ]
+      },
+      "about": "(short key press) starts the climate screen: explicit intent, flags 0x14010000, extra CLIMATE_SHORT_KEY",
+      "allow": "observe"
+    },
+    {
+      "id": "climate.ClimateManager.openSeats",
+      "kind": "method",
+      "of": "climate.ClimateManager",
+      "find": {
+        "params": [],
+        "ret": "void",
+        "strings": [
+          "com.hkmc.telematics.service.apps.climate.activities.SeatHeatVentPopup"
+        ]
+      },
+      "about": "starts the seat heating and ventilation screen (seat key)",
+      "allow": "observe"
+    }
+  ]
+}

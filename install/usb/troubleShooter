@@ -43,7 +43,7 @@ toast() {
 # wait has no time limit, on purpose: the restart happens the next time the car is in P.
 # finish <rc> norestart: the clean-up only (an uninstall out of P: the owner restarts).
 finish() {
-    [ -n "$ROOT" ] && exit "$1"
+    [ -n "$ROOT" ] && { [ "${2:-}" = norestart ] || echo "(restart)"; exit "$1"; }   # off-car: what the tests see of the restart
     sync
     if [ "${2:-}" = norestart ]; then : > /data/local/tmp/hmgapi-ota-norestart; else rm -f /data/local/tmp/hmgapi-ota-norestart; fi
     cat > /data/local/tmp/hmgapi-ota-finish.sh << 'END'
@@ -67,6 +67,25 @@ END
 # install.sh showed its progress screen: it says the result, so no toast on top of it for a success
 shown() { grep -q '^shown=1$' "$ROOT/data/hmgapi/public/progress" 2>/dev/null; }
 
+# Another install or uninstall has the lock (lib.sh's install_lock: install.sh and uninstall.sh
+# exit 77; 75 is "not in P", below): this stick stops there, with no restart and nothing cleaned up. finish's restart
+# and its emptying of /storage/upgrade would cut that run off, a USB one too (isaacwisdom on
+# #478). Its staging folder is left alone as well: it may be that USB run's.
+LOCK_HELD=77
+busy() {
+    toast "HMG-API: another install or uninstall is running on this unit. Nothing was changed. Use the stick again once it has finished and the head unit has restarted."
+    exit $LOCK_HELD
+}
+# checked before staging: a USB run in progress runs from $STAGE, which staging empties first.
+# install_lock is still what decides; this only keeps the stick off that run's files. A lock with
+# no pid yet counts: its holder may be between its mkdir and the pid (install_lock refuses it too).
+lock_held() {
+    local p
+    [ -d "$ROOT/dev/.hmgapi-install" ] || return 1
+    p=$(cat "$ROOT/dev/.hmgapi-install/pid" 2>/dev/null)
+    [ -z "$p" ] || grep -q install.sh "/proc/$p/cmdline" 2>/dev/null
+}
+
 U=
 for d in ${HMGAPI_USB_DIRS:-/storage/usb0 /storage/usb1 /storage/usb2 /mnt/media_rw/usb0 /mnt/media_rw/usb1 /mnt/media_rw/usb2}; do
     if [ -d "$d/HMGAPI" ]; then U=$d; break; fi
@@ -83,6 +102,7 @@ fi
 # stick file back, uncomment this line and the one in install/nemesis/scripts/postinstall.sh
 #[ -f "$U/HMGAPI/FORCE" ] && export HMGAPI_FORCE=1
 if [ -f "$U/HMGAPI/UNINSTALL" ] || [ -f "$U/HMGAPI/UNINSTALL-PURGE" ]; then
+    lock_held && busy
     UNINSTALL=$ROOT/data/hmgapi/uninstall.sh
     P=$U/HMGAPI/install/payload
     # A failed install (#477) can leave binaries without an on-unit uninstaller.
@@ -116,6 +136,7 @@ if [ -f "$U/HMGAPI/UNINSTALL" ] || [ -f "$U/HMGAPI/UNINSTALL-PURGE" ]; then
     sh "$UNINSTALL" $PURGE > "$STAGE.log" 2>&1
     rc=$?
     cp "$STAGE.log" "$U/HMGAPI/install.log" 2>/dev/null
+    [ $rc = $LOCK_HELD ] && busy
     rm -rf "$STAGE"; rm -f "$STAGE.log"
     if [ $rc = 0 ] && [ "$G" = 0 ]; then
         toast "HMG-API uninstalled. The car doesn't read as in P, so the head unit isn't restarting: with the car in P, restart it to finish."
@@ -133,11 +154,32 @@ if [ ! -f "$P/MANIFEST" ]; then
 fi
 toast "HMG-API $(cat "$P/VERSION" 2>/dev/null): installing. Keep the car in P until the head unit restarts."
 # from /data: the stick may be pulled, and it may not allow running files
+lock_held && busy
 rm -r "$STAGE" 2>/dev/null
 mkdir -p "${STAGE%/*}" && cp -r "$P" "$STAGE" || { toast "HMG-API: can't copy from the USB stick. Nothing was changed."; finish 1; }
 HMGAPI_FROM_USB=1 sh "$STAGE/install.sh" "$STAGE" > "$STAGE.log" 2>&1   # FROM_USB: the Car Report goes on the stick too
 rc=$?
+# This stick becomes the unit's rescue stick: its own stock app_process in HMGAPI-RESCUE/, which
+# the zygote wrapper takes when its stock copy and the /data backup are both lost (core/README.md).
+# Only a file whose md5 is in this release's stock.txt, the same list built into the wrapper.
+if [ $rc = 0 ]; then
+    k=$ROOT/system/bin/app_process.hmgapi-stock
+    m=$(sh -c '. "$1/lib.sh"; sum "$2"' sh "$STAGE" "$k")
+    if [ -n "$m" ] && grep -q "^$m " "$STAGE/stock.txt"; then
+        if mkdir -p "$U/HMGAPI-RESCUE" && cp "$k" "$U/HMGAPI-RESCUE/app_process.new" \
+            && [ "$(sh -c '. "$1/lib.sh"; sum "$2"' sh "$STAGE" "$U/HMGAPI-RESCUE/app_process.new")" = "$m" ] \
+            && mv "$U/HMGAPI-RESCUE/app_process.new" "$U/HMGAPI-RESCUE/app_process"; then
+            echo "rescue stick: HMGAPI-RESCUE/app_process is this unit's stock app_process ($m); keep this stick" >> "$STAGE.log"
+        else
+            rm -f "$U/HMGAPI-RESCUE/app_process.new"
+            echo "rescue stick: couldn't copy the stock app_process to the stick (HMG-API is installed)" >> "$STAGE.log"
+        fi
+    else
+        echo "rescue stick: the stock copy isn't a known stock build, not copied" >> "$STAGE.log"
+    fi
+fi
 cp "$STAGE.log" "$U/HMGAPI/install.log" 2>/dev/null
+[ $rc = $LOCK_HELD ] && busy
 rm -r "$STAGE" "$STAGE.log" 2>/dev/null
 if [ $rc = 0 ]; then
     shown || toast "HMG-API installed, restarting."

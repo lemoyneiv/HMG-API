@@ -166,8 +166,11 @@ final class UsbUpdates {
      * catalogue's update asks this before it downloads.
      */
     static String pendingWhy(Engine e) {
-        if (!e.journalFile.exists()) return null;
-        return "an earlier apply isn't finished or is a trial: run `engine keep` (trial) or `engine recover` first, then update HMG-API";
+        if (e.journalFile.exists()) return "an earlier apply isn't finished or is a trial: run `engine keep` (trial) or `engine recover` first, then update HMG-API";
+        // an apply cut off before its journal, or a restore that failed: staged mod code in mods/ that
+        // `engine recover` puts back (state/staged-swap.json); the installer mustn't build on it
+        if (Catalog.swapFile(e).exists()) return "an earlier apply's staged mod updates aren't settled: run `engine recover` first, then update HMG-API";
+        return null;
     }
 
     static int updateHmgApi(Engine e, String path, boolean force) throws Exception {

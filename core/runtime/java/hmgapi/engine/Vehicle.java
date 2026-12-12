@@ -85,6 +85,19 @@ public final class Vehicle {
         add(m, "outside_temp", "C", 1000, "outside temperature, Celsius (climate control's; converted on a car that shows Fahrenheit)");
         add(m, "outside_temp_f", "F", 1000, "outside temperature, Fahrenheit (climate control's, what the cluster shows)");
         add(m, "guide_lines", "raw", 1000, "rear camera guide lines (1 off, 2 on)");
+        // the car's volume: the car's audio service, not Android's (whose stream volumes stay fixed on
+        // these cars). Reading it this way follows EQ Engine (alexkozler/Gen5W-EQ-Engine, its Loudness),
+        // checked against the stock framework (2026-12-08); no EQ Engine code is used.
+        add(m, "volume", "steps", 500, "the volume the knob controls now, as the volume strip shows it (the call/ring/Bluetooth stream while one is active, else the stream playing); - while no source plays");
+        add(m, "volume.stream", "raw", 500, "that stream's number (the audio service's MicomAudioManagerConstant.StreamType: 22 Android Auto music, 14 CarPlay music, ...); - while no source plays");
+        add(m, "volume.muted", "0/1", 500, "the owner muted the audio");
+        // what this car was built with (its trim), as the head unit knows it: one system build serves
+        // many cars and trims, and the stock files can't tell them apart. Raw until Car Reports from
+        // different trims show what the values mean (the Car Report lists them all).
+        add(m, "option.trim", "raw", 600000, "the trim byte the MICOM reports (system service getVehicleTrimInfo)");
+        add(m, "option.doors", "raw", 600000, "the head unit's variant option for the doors (CPU_VAR_OPT2_DOOR)");
+        add(m, "option.rear_camera", "raw", 600000, "the head unit's variant option for the rear camera (CPU_VAR_OPT3_RRCAM)");
+        add(m, "option.right_hand_drive", "raw", 600000, "the head unit's variant option for right-hand drive (CPU_VAR_OPT4_RHD)");
         READINGS = Collections.unmodifiableMap(m);
     }
 

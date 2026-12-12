@@ -27,6 +27,34 @@ H=$ROOT/system/bin/hmgapid
 echo "$(date) boot"
 rm -f $D/public/restart-needed   # a restart the last boot was waiting for: this start is it
 
+# An install, update or uninstall cut off (a power cut, a restart) leaves the progress file at
+# "running" until the next one rewrites it, and the app's progress screen would show it as still
+# going. Nothing can be running at this point unless it holds the install lock (lib.sh
+# install_lock: a live install.sh, or one just taking it, with no pid yet): otherwise it's
+# marked failed, saying it was cut off. Power cuts at every step left a unit that starts and a
+# second run that finishes (2026-12-10, an emulated US EV6), so the advice is to run it again.
+PG=$D/public/progress
+if [ -f "$PG" ] && grep -q '^state=running$' "$PG"; then
+    lp=$(cat $ROOT/dev/.hmgapi-install/pid 2>/dev/null)
+    # the same live test as lib.sh's lock_live (keep the two alike): lib.sh isn't sourced here
+    if [ -n "$lp" ] && grep -q install.sh /proc/$lp/cmdline 2>/dev/null; then
+        :   # running now
+    elif [ -d $ROOT/dev/.hmgapi-install ] && [ -z "$lp" ]; then
+        :   # being taken right now
+    else
+        # every other line copied as it is (grep, not echo: the unit's mksh expands backslashes in
+        # echo's arguments), then the three that change; the app reads key=value lines in any order
+        if { grep -v -e '^state=' -e '^result=' -e '^restart=' "$PG"
+             echo "state=failed"
+             echo "result=It was cut off before it finished (the head unit lost power or restarted). Run it again to finish."
+             echo "restart=no"; } > "$PG.new" && chmod 644 "$PG.new" && mv "$PG.new" "$PG"; then
+            echo "$(date) progress: an install or uninstall was cut off, marked failed for the app"
+        else
+            rm -f "$PG.new"
+        fi
+    fi
+fi
+
 # The restart after a rollback, once the car is parked. A restart takes the reverse camera's
 # picture away for about a minute (Android shows it on these units), and right after power-on,
 # when this runs, the driver may be about to reverse: in P isn't enough then. So it waits, in
@@ -72,7 +100,9 @@ restart_when_parked() {
 # here: through `hmgapid sh` they'd hold its output pipe (mksh's saved fds), and this with it.
 if [ -s $D/state/binds.txt ]; then $H binds > $D/binds.log 2>&1 & fi
 if [ -f $D/public/HmgApi.apk ]; then sh $D/app-pending.sh </dev/null >/dev/null 2>&1 & fi
-if [ -f $D/hook-check.sh ]; then sh $D/hook-check.sh </dev/null >/dev/null 2>&1 & fi
+# then, after NEMESIS was removed, HMG-API checks its own state once (after-nemesis.sh), with the
+# boot line already back
+if [ -f $D/hook-check.sh ]; then (sh $D/hook-check.sh; [ ! -f $D/after-nemesis.sh ] || sh $D/after-nemesis.sh) </dev/null >/dev/null 2>&1 & fi
 if [ -x $ROOT/system/xbin/nemesis ]; then (sleep 120; $H engine nemesis-sync) </dev/null >$D/nemesis-sync.log 2>&1 & fi
 # mods' relocatable native recipes, for this unit's libraries: a library that changed since (a
 # firmware update, another package's build of it) gets its sites found once, kept by its md5
@@ -114,7 +144,8 @@ if [ -f $D/state/open-once ]; then (
         echo "$(date) open-once: open.sh failed (exit $rc): next start"
     fi
 ) </dev/null >$D/open-once.log 2>&1 & fi
-if [ -f $D/state/journal.json ]; then
+# a journal, or staged updates an apply put in mods/ (state/staged-swap.json) before it was cut off
+if [ -f $D/state/journal.json ] || [ -f $D/state/staged-swap.json ]; then
     # Restart only after a recover that finished (it takes the journal away). One that
     # failed part-way has "rolled back" in its log too and keeps the journal: restarting
     # on that would come straight back here, at every start. It's tried again at the

@@ -1,0 +1,151 @@
+{
+  "app": "ev",
+  "package": "com.hkmc.daudio.app.ev3",
+  "files": [
+    "/system/app/HKMC_TAppEV3.odex"
+  ],
+  "points": [
+    {
+      "id": "ev.EvService",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.daudio.app.ev3.service.EV_Service"
+      },
+      "about": "the EV app's service: charging, departure and climate schedules, battery conditioning state, in the EV app's process"
+    },
+    {
+      "id": "ev.EvService.onCreate",
+      "kind": "method",
+      "of": "ev.EvService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "ev.EvService.onDestroy",
+      "kind": "method",
+      "of": "ev.EvService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "ev.EvSettingActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.daudio.app.ev3.EvSettingActivity"
+      },
+      "about": "EV Settings"
+    },
+    {
+      "id": "ev.EvSettingActivity.onResume",
+      "kind": "method",
+      "of": "ev.EvSettingActivity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "ev.Page",
+      "kind": "class",
+      "find": {
+        "package": "com.hkmc.daudio.app.ev3.ui",
+        "ctors": [
+          [
+            "android.content.Context",
+            "android.view.View",
+            "android.os.Handler"
+          ],
+          [
+            "android.content.Context",
+            "android.view.View",
+            "android.os.Handler",
+            "int"
+          ]
+        ],
+        "fields": [
+          {
+            "name": "mContext",
+            "type": "android.content.Context"
+          },
+          {
+            "name": "mDialog",
+            "type": "android.app.Dialog"
+          }
+        ]
+      },
+      "about": "the base class of the EV app's pages (each page wraps a view of its activity)"
+    },
+    {
+      "id": "ev.Page.view",
+      "kind": "field",
+      "of": "ev.Page",
+      "find": {
+        "type": "android.view.View"
+      },
+      "about": "the page's root view"
+    },
+    {
+      "id": "ev.Page.context",
+      "kind": "field",
+      "of": "ev.Page",
+      "find": {
+        "name": "mContext",
+        "type": "android.content.Context"
+      }
+    },
+    {
+      "id": "ev.ConditioningPage",
+      "kind": "class",
+      "find": {
+        "package": "com.hkmc.daudio.app.ev3.ui.ev_settings",
+        "strings": [
+          "restoreSeekBarProgress REQ_TYPE_WINTER_MODE"
+        ]
+      },
+      "about": "EV Settings' battery conditioning (winter mode) page; the setting itself: framework.HevFlag.batteryConditioning and the conditioning_setting command"
+    },
+    {
+      "id": "ev.ConditioningPage.new",
+      "kind": "ctor",
+      "of": "ev.ConditioningPage",
+      "find": {
+        "params": [
+          "android.content.Context",
+          "android.view.View",
+          "android.os.Handler",
+          "com.hkmc.media.MicomAudioManager"
+        ]
+      },
+      "about": "builds the page's rows: a mod adds its own after it"
+    },
+    {
+      "id": "ev.ConditioningPage.checkBox",
+      "kind": "field",
+      "of": "ev.ConditioningPage",
+      "find": {
+        "type": "android.widget.CheckBox"
+      },
+      "about": "the stock battery conditioning checkbox"
+    },
+    {
+      "id": "ev.ConditioningPage.setVisibility",
+      "kind": "method",
+      "of": "ev.ConditioningPage",
+      "find": {
+        "name": "setVisibility",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the page is shown (0) or hidden"
+    }
+  ]
+}

@@ -1,0 +1,642 @@
+{
+  "app": "androidauto",
+  "package": "com.google.android.projection.sink",
+  "files": [
+    "/system/app/HKMC_GPM.odex",
+    "/system/framework/com.broadcom.bt.jar"
+  ],
+  "points": [
+    {
+      "id": "androidauto.NavigationStatus",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.NavigationStatus"
+      }
+    },
+    {
+      "id": "androidauto.NavigationStatus.init",
+      "kind": "method",
+      "of": "androidauto.NavigationStatus",
+      "find": {
+        "name": "init",
+        "params": [
+          "int",
+          "long",
+          "int",
+          "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "boolean"
+      },
+      "about": "tells the phone what the cluster takes: IMAGE (pictures) or ENUM (turn data)"
+    },
+    {
+      "id": "androidauto.NavigationStatus.nextTurn",
+      "kind": "method",
+      "of": "androidauto.NavigationStatus",
+      "find": {
+        "name": "navigationNextTurnCallback",
+        "params": [
+          "java.lang.String",
+          "int",
+          "int",
+          "byte[]",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the phone's next turn (road, side, event, image, angle, number), from the AA library"
+    },
+    {
+      "id": "androidauto.NavigationStatus.nextTurnDistance",
+      "kind": "method",
+      "of": "androidauto.NavigationStatus",
+      "find": {
+        "name": "navigationNextTurnDistanceCallback",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "distance to the next turn (meters, time, display distance x1000, unit)"
+    },
+    {
+      "id": "androidauto.NavigationStatus.status",
+      "kind": "method",
+      "of": "androidauto.NavigationStatus",
+      "find": {
+        "name": "navigationStatusCallback",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the phone's guidance status (1 active, 2 inactive, 3 rerouting)"
+    },
+    {
+      "id": "androidauto.NavigationStatus.receiver",
+      "kind": "field",
+      "of": "androidauto.NavigationStatus",
+      "find": {
+        "name": "mGalReceiver",
+        "type": "@androidauto.Receiver"
+      }
+    },
+    {
+      "id": "androidauto.ClusterType",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType"
+      }
+    },
+    {
+      "id": "androidauto.ClusterType.turnData",
+      "kind": "field",
+      "of": "androidauto.ClusterType",
+      "find": {
+        "name": "ENUM",
+        "type": "@androidauto.ClusterType",
+        "static": true
+      }
+    },
+    {
+      "id": "androidauto.ClusterType.pictures",
+      "kind": "field",
+      "of": "androidauto.ClusterType",
+      "find": {
+        "name": "IMAGE",
+        "type": "@androidauto.ClusterType",
+        "static": true
+      }
+    },
+    {
+      "id": "androidauto.Receiver",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.GalReceiver"
+      },
+      "about": "GPM's link to the AA library for one connection"
+    },
+    {
+      "id": "androidauto.Receiver.sendNavigationFocus",
+      "kind": "method",
+      "of": "androidauto.Receiver",
+      "find": {
+        "name": "sendNavigationFocusState",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the car answers who navigates: the car's own navigation (native) or the phone (projected)"
+    },
+    {
+      "id": "androidauto.Receiver.focusNative",
+      "kind": "field",
+      "of": "androidauto.Receiver",
+      "find": {
+        "name": "NAVIGATION_FOCUS_STATE_NATIVE",
+        "type": "int",
+        "static": true
+      }
+    },
+    {
+      "id": "androidauto.Receiver.destroy",
+      "kind": "method",
+      "of": "androidauto.Receiver",
+      "find": {
+        "name": "destroy",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "the connection ends"
+    },
+    {
+      "id": "androidauto.ReceiverService",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.service.GalReceiverService"
+      },
+      "about": "GPM's service: Android Auto sessions (wired, wireless)"
+    },
+    {
+      "id": "androidauto.ReceiverService.disconnected",
+      "kind": "method",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "onDisconnected",
+        "params": [
+          "int",
+          "boolean",
+          "int"
+        ],
+        "ret": "void",
+        "strings": [
+          "==> onDisconnected retry="
+        ]
+      },
+      "about": "a session ended, also when the phone is just gone (ping timeout, Wi-Fi off), where destroy isn't called"
+    },
+    {
+      "id": "androidauto.VideoSink",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.VideoSink"
+      },
+      "about": "Android Auto's video sink (what the car offers the phone)"
+    },
+    {
+      "id": "androidauto.VideoSink.nearest",
+      "kind": "method",
+      "of": "androidauto.VideoSink",
+      "find": {
+        "name": "nearestVideoConfiguration",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "one video setting: (width, height, density, real density, fps, depth); density is what AA DPI changes"
+    },
+    {
+      "id": "androidauto.SensorSource",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.SensorSource"
+      },
+      "about": "Android Auto's sensor service"
+    },
+    {
+      "id": "androidauto.SensorSource.init",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "init",
+        "params": [
+          "int",
+          "long",
+          "int[]",
+          "int",
+          "int[]",
+          "int[]"
+        ],
+        "ret": "boolean"
+      },
+      "about": "(type, native, sensors offered to the phone, location, fuel types, EV connector types): once per connection"
+    },
+    {
+      "id": "androidauto.SensorSource.shutdown",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "shutdown",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "the sensor service ends, before nativeShutdown frees its native object: a mod sending through it stops here"
+    },
+    {
+      "id": "androidauto.SensorSource.reportDiagnostics",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "nativeReportDiagnosticsData",
+        "params": [
+          "byte[]"
+        ],
+        "ret": "int"
+      },
+      "about": "(bytes) the native diagnostics send; nothing calls it in stock GPM. A mod whose memory recipe repoints the library's reportDiagnosticsData sends raw sensor data through it"
+    },
+    {
+      "id": "androidauto.SensorSource.speed",
+      "kind": "field",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "SENSOR_TYPE_SPEED",
+        "type": "int",
+        "static": true
+      },
+      "about": "the speed sensor (offered: the phone limits taps while moving)",
+      "safety": [
+        "driving"
+      ]
+    },
+    {
+      "id": "androidauto.ConnectionManager",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.service.GalConnectionManager"
+      },
+      "about": "GPM's Android Auto session manager"
+    },
+    {
+      "id": "androidauto.ConnectionManager.sendByeBye",
+      "kind": "method",
+      "of": "androidauto.ConnectionManager",
+      "find": {
+        "name": "sessionSendByeByeRequest",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "ends the session the way the protocol does (ByeByeRequest, reason: 1 user selection; this GPM knows 1-5)"
+    },
+    {
+      "id": "androidauto.ReceiverService.connectionManager",
+      "kind": "field",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "mConnectionManager",
+        "type": "@androidauto.ConnectionManager"
+      }
+    },
+    {
+      "id": "androidauto.ReceiverService.onCreate",
+      "kind": "method",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "GPM's service starts (once per GPM process)"
+    },
+    {
+      "id": "androidauto.WirelessExplorer",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.WirelessExplorer"
+      },
+      "about": "GPM's wireless Android Auto (Bluetooth start, Wi-Fi session)"
+    },
+    {
+      "id": "androidauto.ReceiverService.wirelessExplorer",
+      "kind": "field",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "mWirelessExplorer",
+        "type": "@androidauto.WirelessExplorer"
+      }
+    },
+    {
+      "id": "androidauto.WirelessExplorer.connectedDevice",
+      "kind": "method",
+      "of": "androidauto.WirelessExplorer",
+      "find": {
+        "name": "getConnectedDevice",
+        "params": [],
+        "ret": "java.lang.String"
+      },
+      "about": "the Bluetooth address of the phone on wireless Android Auto, or null"
+    },
+    {
+      "id": "androidauto.ReceiverService.connectWirelessSession",
+      "kind": "method",
+      "of": "androidauto.ReceiverService",
+      "find": {
+        "name": "connectWirelessSession",
+        "params": [
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "starts wireless Android Auto with the phone at this Bluetooth address (what Phone Projection's connect does)"
+    },
+    {
+      "id": "androidauto.BtcmManager",
+      "kind": "class",
+      "find": {
+        "name": "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager"
+      },
+      "about": "Broadcom's Bluetooth connection manager in GPM's process (library com.broadcom.bt, one per process; dipo.btcm is DiPO's)"
+    },
+    {
+      "id": "androidauto.BtcmManager.connectivityStatus",
+      "kind": "method",
+      "of": "androidauto.BtcmManager",
+      "find": {
+        "name": "IbtcmSetupConnectivityConnectionStatus",
+        "params": [
+          "int",
+          "boolean",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "GPM tells the Bluetooth manager a projection connection is up or down (true when the phone's Android Auto pairing request comes in, on the session's reader thread; false at the session's end): a synchronous binder call"
+    },
+    {
+      "id": "androidauto.InputSource",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.InputSource"
+      },
+      "about": "Android Auto's input channel to the phone: keys, touch, feedback"
+    },
+    {
+      "id": "androidauto.InputSource.registerKeyCodes",
+      "kind": "method",
+      "of": "androidauto.InputSource",
+      "find": {
+        "name": "registerKeyCodes",
+        "params": [
+          "int[]"
+        ],
+        "ret": "void"
+      },
+      "about": "the key codes the car tells the phone it has (add Home, Back, Play/Pause here)"
+    },
+    {
+      "id": "androidauto.InputSource.sendKeyEvent",
+      "kind": "method",
+      "of": "androidauto.InputSource",
+      "find": {
+        "name": "sendKeyEvent",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(key code): a key press to the phone"
+    },
+    {
+      "id": "androidauto.InputSource.sendKeyEventB",
+      "kind": "method",
+      "of": "androidauto.InputSource",
+      "find": {
+        "name": "sendKeyEvent",
+        "params": [
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the three-argument form"
+    },
+    {
+      "id": "androidauto.InputSource.sendBackEvent",
+      "kind": "method",
+      "of": "androidauto.InputSource",
+      "find": {
+        "name": "sendBackEvent",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "androidauto.SensorSource.reportFuelData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportFuelData",
+        "params": [
+          "int",
+          "int",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(level %, range, low fuel): what Google Maps reads for range; on an EV the level and range are the battery's"
+    },
+    {
+      "id": "androidauto.SensorSource.reportOdometerData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportOdometerData",
+        "params": [
+          "double"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "androidauto.SensorSource.reportEnvironmentData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportEnvironmentData",
+        "params": [
+          "float",
+          "float"
+        ],
+        "ret": "void"
+      },
+      "about": "(outside temperature, pressure)"
+    },
+    {
+      "id": "androidauto.SensorSource.reportGearData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportGearData",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the gear the phone is told (park, reverse, drive...)",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
+    },
+    {
+      "id": "androidauto.SensorSource.reportParkingBrakeData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportParkingBrakeData",
+        "params": [
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "whether the phone is told the parking brake is on",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
+    },
+    {
+      "id": "androidauto.SensorSource.reportDrivingStatusData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportDrivingStatusData",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the driving restrictions the phone applies",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
+    },
+    {
+      "id": "androidauto.SensorSource.reportNightModeData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportNightModeData",
+        "params": [
+          "boolean"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "androidauto.SensorSource.reportHvacData",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportHvacData",
+        "params": [
+          "float",
+          "float"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "androidauto.SensorSource.reportLocation",
+      "kind": "method",
+      "of": "androidauto.SensorSource",
+      "find": {
+        "name": "reportLocation",
+        "params": [
+          "android.location.Location"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "androidauto.PhoneStatus",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.PhoneStatus"
+      },
+      "about": "Android Auto's phone status channel (calls on the phone)"
+    },
+    {
+      "id": "androidauto.PhoneStatus.phoneStatusCallback",
+      "kind": "method",
+      "of": "androidauto.PhoneStatus",
+      "find": {
+        "name": "phoneStatusCallback",
+        "params": [
+          "byte[]"
+        ],
+        "ret": "int"
+      },
+      "about": "(protobuf bytes): the phone's call state: for the cluster's call status",
+      "allow": "observe",
+      "safety": [
+        "call_audio"
+      ]
+    },
+    {
+      "id": "androidauto.MediaPlaybackStatus",
+      "kind": "class",
+      "find": {
+        "name": "com.google.android.projection.protocol.MediaPlaybackStatus"
+      },
+      "about": "Android Auto's media playback channel"
+    },
+    {
+      "id": "androidauto.MediaPlaybackStatus.metadataCallback",
+      "kind": "method",
+      "of": "androidauto.MediaPlaybackStatus",
+      "find": {
+        "name": "mediaPlaybackMetadataCallback",
+        "params": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "byte[]",
+          "java.lang.String",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(song, artist, album, album art, playlist, duration, rating)",
+      "allow": "observe"
+    },
+    {
+      "id": "androidauto.MediaPlaybackStatus.statusCallback",
+      "kind": "method",
+      "of": "androidauto.MediaPlaybackStatus",
+      "find": {
+        "name": "mediaPlaybackStatusCallback",
+        "params": [
+          "int",
+          "java.lang.String",
+          "int",
+          "boolean",
+          "boolean",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(state, source, position, shuffle, repeat, repeat one)",
+      "allow": "observe"
+    }
+  ]
+}

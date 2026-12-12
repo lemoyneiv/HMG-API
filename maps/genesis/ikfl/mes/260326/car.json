@@ -1,0 +1,326 @@
+{
+  "make": "genesis",
+  "model": "ikfl",
+  "name": "G70",
+  "region": "mes",
+  "firmware": "260326",
+  "products": [
+    "IKFL.MES."
+  ],
+  "status": "mapped",
+  "files": {
+    "/system/app/HKMC_GPM.odex": "0cd28cf1a3e749edc274b5dbdd6afe7e",
+    "/system/framework/com.broadcom.bt.jar": "ec1364c01d3979b6a423bce9aae3bb1e",
+    "/system/app/HKMC_BtSettings.odex": "814d1483f33a89e10f4d93aab6306bab",
+    "/system/app/BTAudio.odex": "4c38eab46e95d523a6ee689e98a6a5ee",
+    "/system/app/ButtonSettings.odex": "5b76e6b77af7f41b690b1621419c3490",
+    "/system/app/HKMC_DiPO.odex": "86dcd519e50c51bf7eb0644e65de80fe",
+    "/system/framework/com.tcc.iap2.odex": "693af8b63b28e46c9e3aacc9b9ca578c",
+    "/system/app/HKMC_Climate.odex": "8651442e24d644e9bcb9a22a10e4c370",
+    "/system/app/DisplaySettings.odex": "2a2536f97907c70683ed1eb7cbcdaee1",
+    "/system/framework/framework.odex": "30c4b328fe116dec3179476165d7886d",
+    "/system/framework/core.odex": "127500535fb73547a274505c5ba29402",
+    "/system/framework/framework2.odex": "0f424c87b4c4cbb9c6206e0f3259fe8f",
+    "/system/framework/automotive.odex": "8b9bd50389fd1322307566a7f4b02618",
+    "/system/framework/com.hkmc.ext.hcan.odex": "47390ba378e7e2df7de302e44752c1f7",
+    "/system/framework/automotive-service.odex": "9e62cb3cfb1e0c18683584109ada24ed",
+    "/system/app/GeneralSettings.odex": "6cd5f0714948a9d494c5caa8c4217e31",
+    "/system/app/HKMC_HomeSetting_WP.odex": "c33b4a5f0c4bfb7b63d49e40ad7b1320",
+    "/system/app/Iap2ServerApp.odex": "cbf9f8be9ca94a1a40e0eac39da0aa6b",
+    "/system/app/Launcher_WP3.odex": "60331a061e1738a215d48dd2d44132da",
+    "/system/app/HKMC_MediaGate.odex": "6c6afea51f66f877ea3e44daf3c44480",
+    "/system/app/HKMC_Navi_ExSL.odex": "cc80942f9d58cff58cbb12eb70b475f1",
+    "/system/app/PhoneProjection.odex": "d66849ab0f513c5a88c3573f09843299",
+    "/system/app/RightScreenHome.odex": "2b240b609f84448b157784968362f61e",
+    "/system/app/SoundSettings.odex": "c02697df6be8d05e0681b4545812ab9c",
+    "/system/app/Settings_W.odex": "668cbddb18eef65f0633fb24e82c68bb",
+    "/system/priv-app/SystemUI.odex": "d5c540b21e6a6c627708f141cb5d3c32",
+    "/system/app/ThemeSettings.odex": "57f0a7df4927e63459cd20d54740b3c5",
+    "/system/app/HKMC_USBMusic.odex": "7c9b6dce69adc776d94b95178b1ff8cb",
+    "/system/app/HKMC_VehicleSetting.odex": "12218a001e2a48d086e25df585de0d37",
+    "/system/app/HKMC_VoiceHandler.odex": "9c937f143fc0bf60fa765afcef6dfe4d"
+  },
+  "apps": [
+    "androidauto",
+    "bluetoothsettings",
+    "btaudio",
+    "buttonsettings",
+    "carplay",
+    "climate",
+    "displaysettings",
+    "ev",
+    "framework",
+    "generalsettings",
+    "homesettings",
+    "iap2",
+    "launcher",
+    "mediagate",
+    "navigation",
+    "phoneprojection",
+    "rightscreen",
+    "soundsettings",
+    "systemsettings",
+    "systemui",
+    "themesettings",
+    "usbmusic",
+    "vehiclesettings",
+    "voice"
+  ],
+  "app_files": {
+    "androidauto": {
+      "package": "com.google.android.projection.sink",
+      "files": [
+        "/system/app/HKMC_GPM.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "bluetoothsettings": {
+      "package": "com.android.btsettings",
+      "files": [
+        "/system/app/HKMC_BtSettings.odex"
+      ]
+    },
+    "btaudio": {
+      "package": "com.daudio.av.app.btaudio.ui",
+      "files": [
+        "/system/app/BTAudio.odex"
+      ]
+    },
+    "buttonsettings": {
+      "package": "com.android.buttonsettings",
+      "files": [
+        "/system/app/ButtonSettings.odex"
+      ]
+    },
+    "carplay": {
+      "package": "com.daudio.app.dipo",
+      "files": [
+        "/system/app/HKMC_DiPO.odex",
+        "/system/framework/com.tcc.iap2.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "climate": {
+      "package": "com.hkmc.telematics.service.apps.climate",
+      "files": [
+        "/system/app/HKMC_Climate.odex"
+      ]
+    },
+    "displaysettings": {
+      "package": "com.android.displaysettings",
+      "files": [
+        "/system/app/DisplaySettings.odex"
+      ]
+    },
+    "ev": {
+      "package": "com.hkmc.daudio.app.ev3",
+      "files": [
+        "/system/app/HKMC_TAppEV3.odex"
+      ]
+    },
+    "framework": {
+      "package": null,
+      "files": [
+        "/system/framework/framework.odex",
+        "/system/framework/core.odex",
+        "/system/framework/framework2.odex",
+        "/system/framework/automotive.odex",
+        "/system/framework/com.hkmc.ext.hcan.odex",
+        "/system/framework/automotive-service.odex"
+      ]
+    },
+    "generalsettings": {
+      "package": "com.android.generalsettings",
+      "files": [
+        "/system/app/GeneralSettings.odex"
+      ]
+    },
+    "homesettings": {
+      "package": "com.hkmc.system.app.homesetting",
+      "files": [
+        "/system/app/HKMC_HomeSetting_WP.odex"
+      ]
+    },
+    "iap2": {
+      "package": "com.tcc.iap2server",
+      "files": [
+        "/system/app/Iap2ServerApp.odex"
+      ]
+    },
+    "launcher": {
+      "package": "com.android.launcher3",
+      "files": [
+        "/system/app/Launcher_WP3.odex"
+      ]
+    },
+    "mediagate": {
+      "package": "com.hkmc.av.app.mediagate",
+      "files": [
+        "/system/app/HKMC_MediaGate.odex"
+      ]
+    },
+    "navigation": {
+      "package": "com.mnsoft.navi",
+      "files": [
+        "/system/app/HKMC_Navi_ExSL.odex"
+      ]
+    },
+    "phoneprojection": {
+      "package": "com.daudio.app.phoneprojection",
+      "files": [
+        "/system/app/PhoneProjection.odex"
+      ]
+    },
+    "rightscreen": {
+      "package": "com.mobis.splitscreen.right",
+      "files": [
+        "/system/app/RightScreenHome.odex"
+      ]
+    },
+    "soundsettings": {
+      "package": "com.android.soundsettings",
+      "files": [
+        "/system/app/SoundSettings.odex"
+      ]
+    },
+    "systemsettings": {
+      "package": "com.android.settings",
+      "files": [
+        "/system/app/Settings_W.odex"
+      ]
+    },
+    "systemui": {
+      "package": "com.android.systemui",
+      "files": [
+        "/system/priv-app/SystemUI.odex"
+      ]
+    },
+    "themesettings": {
+      "package": "com.android.themesettings",
+      "files": [
+        "/system/app/ThemeSettings.odex"
+      ]
+    },
+    "usbmusic": {
+      "package": "com.daudio.av.app.usbmusic",
+      "files": [
+        "/system/app/HKMC_USBMusic.odex"
+      ]
+    },
+    "vehiclesettings": {
+      "package": "com.android.vehiclesettings",
+      "files": [
+        "/system/app/HKMC_VehicleSetting.odex"
+      ]
+    },
+    "voice": {
+      "package": "com.mobis.voicehandler",
+      "files": [
+        "/system/app/HKMC_VoiceHandler.odex"
+      ]
+    }
+  },
+  "missing": {
+    "ev.ConditioningPage": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.ConditioningPage.checkBox": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.ConditioningPage.new": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.ConditioningPage.setVisibility": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.EvService": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.EvService.onCreate": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.EvService.onDestroy": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.EvSettingActivity": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.EvSettingActivity.onResume": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.Page": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.Page.context": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "ev.Page.view": "no stock /system/app/HKMC_TAppEV3.odex in the tree",
+    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager"
+  },
+  "namesets": {
+    "androidauto": "90680686b46c",
+    "bluetoothsettings": "b876f36f8de7",
+    "btaudio": "f7857820f59f",
+    "buttonsettings": "dfaf481d7e7e",
+    "carplay": "b8bd6c5fcb40",
+    "climate": "da89eff6c051",
+    "displaysettings": "af181750c865",
+    "ev": "76eaf6545380",
+    "framework": "a80bf511e1b3",
+    "generalsettings": "560ea1d7426c",
+    "homesettings": "c1b51c9b16dd",
+    "iap2": "c39ea47feaf0",
+    "launcher": "fe4d7820ab94",
+    "mediagate": "0bac40fa0bc0",
+    "navigation": "fea14c5d98d5",
+    "phoneprojection": "0a71122db087",
+    "rightscreen": "d5fc8ad73cfd",
+    "soundsettings": "6f007128a99d",
+    "systemsettings": "1cc6e17a1dc6",
+    "systemui": "c55e8c4b6c3c",
+    "themesettings": "5614e999172c",
+    "usbmusic": "d81dbc361458",
+    "vehiclesettings": "c2cf2ca70f1a",
+    "voice": "ab29b1b24ee3"
+  },
+  "sig": {
+    "bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable": "78dd9126b1e70d24",
+    "bluetoothsettings.ProjectionHelper.openDeviceConnections": "3992e4b2185762b2",
+    "bluetoothsettings.ProjectionHelper.openOtherPage": "188748786200352d",
+    "bluetoothsettings.ProjectionHelper.openWirelessPage": "4c117e3a11d56395",
+    "buttonsettings.Adapter.setBooleanList": "3a44d97a15ed5e2c",
+    "buttonsettings.Adapter.setListItems": "d7c9ebf06f7af4f2",
+    "buttonsettings.Row.isCheck": "fed9594b40ab3366",
+    "buttonsettings.Row.setCheck": "9efebe10e53335ea",
+    "buttonsettings.WheelScreen.setSelected": "defc58006c98c44c",
+    "carplay.Iap2Manager.bluetoothAddress": "2edc49e8aa876db7",
+    "carplay.Iap2Manager.setNotifications": "094ff907b5dded7c",
+    "iap2.Iap2Service.getComponent": "089f3907b547bb90",
+    "iap2.Iap2Service.receiveConnect": "952871bb0d50b32c",
+    "iap2.Iap2Service.receiveDisconnect": "cf5064196f995665",
+    "rightscreen.AvOffView.refresh": "b77aebf243ce29ff",
+    "rightscreen.AvOffView.show": "41558a0b4e1e660e",
+    "rightscreen.Home.buildViews": "1d313de826db318d",
+    "rightscreen.TestGate.on": "c65792efa099ac9e",
+    "themesettings.SplitItem.type": "4425414b67eb43ee"
+  },
+  "access": {
+    "buttonsettings.HeadScreen.keycode": [
+      "24043931b09ec301@0",
+      "aa70752cf0ba7445@0",
+      "b2caaf06decb7069@0",
+      "d7eccc4823a09663@4"
+    ],
+    "buttonsettings.WheelScreen.keycode": [
+      "2679b124aeb6a055@5",
+      "65627e189bce87bc@0",
+      "9257d5d1a13d9d46@0"
+    ],
+    "iap2.InitInfo.routeGuidance": [
+      "089f3907b547bb90@0",
+      "201ec18625941484@44",
+      "226aaf6de6a012a7@0",
+      "254cb8a64e06a746@1",
+      "2b8c6b5242f7f348@17",
+      "62a026752e39075e@18"
+    ],
+    "iap2.InitInfo.useVehicleInformation": [
+      "201ec18625941484@18",
+      "2b8c6b5242f7f348@13",
+      "62a026752e39075e@13",
+      "a72726db258dc77e@0"
+    ],
+    "iap2.InitInfo.useVehicleStatus": [
+      "201ec18625941484@16",
+      "25ad68f1f85fcadd@0",
+      "2b8c6b5242f7f348@12",
+      "2bcb456e80d77f80@1",
+      "62a026752e39075e@12",
+      "92268713974096ce@18",
+      "dfa1f68dcc0aba4b@0",
+      "eb3c4e55c54d0c0a@0"
+    ],
+    "rightscreen.Home.testPage": [
+      "1d313de826db318d@86",
+      "9c159e089ae577b9@45"
+    ]
+  }
+}

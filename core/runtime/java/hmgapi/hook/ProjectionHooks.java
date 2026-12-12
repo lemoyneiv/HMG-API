@@ -64,13 +64,13 @@ public final class ProjectionHooks {
     static void dipo(LoadedApp app) throws Exception {
         settings(app);
         if (listeners.isEmpty()) return;
-        Points.hook(app.classLoader, "dipo.carplay.session_started", new MethodHook() {
+        Points.hook(app.classLoader, "carplay.CarPlayService.sessionStarted", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param m) {
                 tell("cp_connected", (Integer) m.args[0]);   // transport: 1 wireless
             }
         });
-        Points.hook(app.classLoader, "dipo.carplay.session_finalized", new MethodHook() {
+        Points.hook(app.classLoader, "carplay.CarPlayService.sessionFinalized", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param m) {
                 tell("cp_disconnected", 0);
@@ -89,9 +89,9 @@ public final class ProjectionHooks {
     static final List<Object[]> navListeners = new CopyOnWriteArrayList<Object[]>();
 
     /** the points HMG-API's own Android Auto settings and events hook (all mapped, or they're off) */
-    static final String[] GPM_POINTS = { "gpm.video_sink.nearest", "gpm.sensor_source.speed", "gpm.sensor_source.init",
-            "gpm.receiver.destroy", "gpm.receiver_service.disconnected", "gpm.receiver.send_navigation_focus",
-            "gpm.navigation_status.status" };
+    static final String[] GPM_POINTS = { "androidauto.VideoSink.nearest", "androidauto.SensorSource.speed", "androidauto.SensorSource.init",
+            "androidauto.Receiver.destroy", "androidauto.ReceiverService.disconnected", "androidauto.Receiver.sendNavigationFocus",
+            "androidauto.NavigationStatus.status" };
 
     /** Hears Android Auto navigation messages (hook code; apps get them as the aa_navigation_message event). */
     public interface NavigationListener {
@@ -122,7 +122,7 @@ public final class ProjectionHooks {
      * (mod.json "projection": {"aa_raw": true}), one of its own hooks.native recipes for
      * libautoreceiver_infobank.so is in place in this process (it is what makes the
      * library send the bytes as a whole message), an Android Auto session is up, and
-     * this car's map has gpm.sensor_source.report_diagnostics.
+     * this car's map has androidauto.SensorSource.reportDiagnostics.
      */
     public static boolean rawReady(ModContext mod) {
         return why(mod) == null && raw.ready();
@@ -154,7 +154,7 @@ public final class ProjectionHooks {
         if (!mod.enabled()) return "the mod is off";
         if (!rawMods.contains(mod.id)) return "the mod doesn't declare \"projection\": {\"aa_raw\": true}";
         if (!NativePatch.patched(mod.id, AaMessages.LIB)) return "none of its hooks.native recipes for " + AaMessages.LIB + " is in place";
-        if (raw.sender == null) return "gpm.sensor_source.report_diagnostics isn't mapped on this car";
+        if (raw.sender == null) return "androidauto.SensorSource.reportDiagnostics isn't mapped on this car";
         return null;
     }
 
@@ -173,8 +173,8 @@ public final class ProjectionHooks {
         rawMods.clear();
         for (int i = 0; rawBy != null && i < rawBy.length(); i++) rawMods.add(rawBy.getString(i));
         if (!rawMods.isEmpty()) {
-            if (Points.needAll("Android Auto raw messages", "gpm.sensor_source.report_diagnostics")) {
-                final Method report = Points.method(cl, "gpm.sensor_source.report_diagnostics");
+            if (Points.needAll("Android Auto raw messages", "androidauto.SensorSource.reportDiagnostics")) {
+                final Method report = Points.method(cl, "androidauto.SensorSource.reportDiagnostics");
                 raw.sender = new AaMessages.Sender() {
                     @Override
                     public void send(Object source, byte[] message) throws Exception {
@@ -184,7 +184,7 @@ public final class ProjectionHooks {
             }
         }
         if (density > 0) {
-            Points.hook(cl, "gpm.video_sink.nearest", new MethodHook() {
+            Points.hook(cl, "androidauto.VideoSink.nearest", new MethodHook() {
                 @Override
                 protected void beforeHookedMethod(Param m) {
                     m.args[2] = density;
@@ -193,8 +193,8 @@ public final class ProjectionHooks {
             });
             HmgApi.i("projection: Android Auto density " + density + " (" + p.optString("aa_density_by") + ")");
         }
-        final int speed = (Integer) Points.get(cl, "gpm.sensor_source.speed", null);
-        Points.hook(cl, "gpm.sensor_source.init", new MethodHook() {
+        final int speed = (Integer) Points.get(cl, "androidauto.SensorSource.speed", null);
+        Points.hook(cl, "androidauto.SensorSource.init", new MethodHook() {
             boolean dropLogged;
 
             @Override
@@ -234,7 +234,7 @@ public final class ProjectionHooks {
             }
         };
         started.priority = 2;
-        Points.hook(cl, "gpm.sensor_source.init", started);
+        Points.hook(cl, "androidauto.SensorSource.init", started);
         // the sensor source ends before its native object is freed: no raw send after this.
         // Cars whose map lacks the point stop at the session's end below, as before (so do
         // cars that mapped it themselves: HMG-API's own hooks use only its map's points)
@@ -244,8 +244,8 @@ public final class ProjectionHooks {
                 raw.stop();
             }
         };
-        if (Points.has("gpm.sensor_source.shutdown") && !Points.localOnly("gpm.sensor_source.shutdown"))
-            Points.hook(cl, "gpm.sensor_source.shutdown", rawEnd);
+        if (Points.has("androidauto.SensorSource.shutdown") && !Points.localOnly("androidauto.SensorSource.shutdown"))
+            Points.hook(cl, "androidauto.SensorSource.shutdown", rawEnd);
         // a clean end calls destroy; a phone that's just gone (Wi-Fi off, ping timeout) only
         // onDisconnected. One aa_disconnected per session either way
         MethodHook ended = new MethodHook() {
@@ -257,15 +257,15 @@ public final class ProjectionHooks {
                 tell("aa_disconnected", 0);
             }
         };
-        Points.hook(cl, "gpm.receiver.destroy", ended);
-        Points.hook(cl, "gpm.receiver_service.disconnected", ended);
-        Points.hook(cl, "gpm.receiver.send_navigation_focus", new MethodHook() {
+        Points.hook(cl, "androidauto.Receiver.destroy", ended);
+        Points.hook(cl, "androidauto.ReceiverService.disconnected", ended);
+        Points.hook(cl, "androidauto.Receiver.sendNavigationFocus", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param m) {
                 tell("aa_navigation_focus", (Integer) m.args[0]);   // NAVIGATION_FOCUS_STATE_NATIVE: the car's navigation
             }
         });
-        Points.hook(cl, "gpm.navigation_status.status", new MethodHook() {
+        Points.hook(cl, "androidauto.NavigationStatus.status", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param m) {
                 tell("aa_guidance", (Integer) m.args[0]);   // 1 active, 2 inactive, 3 rerouting

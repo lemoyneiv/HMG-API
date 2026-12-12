@@ -1,7 +1,6 @@
 #!/bin/sh
 # Versions sort the same everywhere (docs/releasing.md): hmgapi.engine.Version (order and
-# ranges, VersionTest), and on VersionTest's list tools/check-points.py and tools/catalog.py,
-# and NEMESIS's package-versions from tools/nemesis-version.py and NemesisSync.packageVersion.
+# ranges, VersionTest), and on VersionTest's list tools/check-points.py and tools/catalog.py.
 set -e
 cd "$(dirname "$0")/.."
 CP=$(mktemp -d); trap 'rm -rf "$CP"' EXIT
@@ -70,36 +69,25 @@ printf '{"id": "m", "version": "2.2.0", "hmgapi": ">=1.1.0", "hooks": {"points":
 check "check-points: ... its points from the SDK's own list" 0 "$(set +e; python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" >/dev/null 2>&1; echo $?)"
 printf '{"id": "m", "version": "2.2.0", "hmgapi": ">=1.1.0", "hooks": {"points": {"c.point": "observe"}}}\n' > "$CP/m/m/mod.json"
 check "check-points: ... a point it doesn't have: fails" 1 "$(set +e; python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" >/dev/null 2>&1; echo $?)"
-
-# NEMESIS's package-version
-pv() { python3 tools/nemesis-version.py "$1" 2>/dev/null || echo none; }
-for v in 1.1.0 1.1.0-alpha.1 1.1.0-beta.1 1.1.0-rc.1 1.1.0-rc.10 1.0.3-rc.2 2.0.0-beta.3 1.0.0-rc.1; do
-    case $v in
-        1.1.0) want=1.1.0 ;; 1.1.0-alpha.1) want=1.0.97.1 ;; 1.1.0-beta.1) want=1.0.98.1 ;; 1.1.0-rc.1) want=1.0.99.1 ;;
-        1.1.0-rc.10) want=1.0.99.10 ;; 1.0.3-rc.2) want=1.0.2.99.2 ;; 2.0.0-beta.3) want=1.98.3 ;; 1.0.0-rc.1) want=0.99.1 ;;
-    esac
-    check "package-version of $v" "$want" "$(pv $v)"
-done
-for v in 1.1.0-pre.1 1.1.0-rc 1.1.0-rc.01 1.1.0-beta.x 0.0.0-rc.1; do
-    check "no package-version for $v" none "$(pv $v)"
-done
-# every list form, Python and Java alike; and they sort as the versions, compared as NEMESIS
-# does (dotted numbers, part by part)
-EVERY="0.9.0 1.0.0-alpha.1 1.0.0-beta.4 1.0.0 1.0.2 1.0.3-rc.1 1.1.0-alpha.1 1.1.0-alpha.2 1.1.0-beta.1 1.1.0-beta.2 1.1.0-beta.11 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.9 1.1.0-rc.10 1.1.0 1.1.1-rc.1 1.1.1 1.2.0-beta.1 1.10.0 2.0.0-rc.1 2.0.0"
-py=$(for v in $EVERY; do pv $v; done)
-check "NemesisSync.packageVersion is nemesis-version.py" "$py" "$(java -cp "$CP" hmgapi.engine.VersionTest pv $EVERY)"
-check "package-versions sort as the versions" yes "$(echo "$py" | python3 -c '
-import sys
-k = [tuple(map(int, l.split("."))) for l in sys.stdin.read().split()]
-print("yes" if all(a < b for a, b in zip(k, k[1:])) else "no: %s" % k)')"
-# what has shipped: 1.0.0's betas were 0.99.<n> (the old rule), below everything since
-check "1.0.0's betas (0.99.1..0.99.6) below every version since" yes "$(echo "$py" | python3 -c '
-import sys
-since = [tuple(map(int, l.split("."))) for l in sys.stdin.read().split()][3:]   # 1.0.0 on
-print("yes" if all((0, 99, n) < s for n in range(1, 7) for s in since) else "no")')"
-check "1.1.0-beta.1 below 1.1.0-rc.1" yes "$(python3 -c '
-import sys
-a, b = (tuple(map(int, x.split("."))) for x in sys.argv[1:])
-print("yes" if a < b else "no")' "$(pv 1.1.0-beta.1)" "$(pv 1.1.0-rc.1)")"
+# optional points ({"mode": ..., "optional": true}): the object form needs a 2.0.0 floor; one the
+# floor release lacks is a warning when this SDK has it
+cpt() {   # cpt <"hmgapi"> <hooks.points>: exit code, then the last line
+    printf '{"id": "m", "version": "3.0.0", "hmgapi": "%s", "hooks": {"points": %s}}\n' "$1" "$2" > "$CP/m/m/mod.json"
+    set +e; out=$(HMGAPI_FLOOR_POINTS="$CP/floor.txt" python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" 2>&1); rc=$?; set -e
+    echo "$rc ${out##*
+}"
+}
+printf 'a.point\nb.point\nnew.point\n' > "$CP/sdk/points.txt"; echo 2.1.0 > "$CP/sdk/VERSION"; printf 'a.point\nb.point\n' > "$CP/floor.txt"
+check "check-points: object form on a 1.1.0 floor: fails" "1 FAIL  m: hook points in the object form (new.point) need \"hmgapi\" >=2.0.0: an older HMG-API doesn't load the mod" \
+    "$(cpt '>=1.1.0' '{"new.point": {"mode": "observe", "optional": true}}')"
+check "check-points: optional point newer than the floor, in the SDK: passes" "0 ok    m: \"hmgapi\" '>=2.0.0', SDK 2.1.0, 2 hook points all in 2.0.0" \
+    "$(cpt '>=2.0.0' '{"a.point": "observe", "new.point": {"mode": "observe", "optional": true}}')"
+check "check-points: ... with a warning" "warn  m: optional hook point new.point isn't in HMG-API 2.0.0: the mod loads without that hook there" \
+    "$(printf '{"id": "m", "version": "3.0.0", "hmgapi": ">=2.0.0", "hooks": {"points": {"new.point": {"mode": "observe", "optional": true}}}}\n' > "$CP/m/m/mod.json"; HMGAPI_FLOOR_POINTS="$CP/floor.txt" python3 "$CP/sdk/bin/check-points.py" "$CP/m/m" | grep '^warn')"
+check "check-points: the same point, not optional: fails" "1 FAIL  m: not in HMG-API 2.0.0's hook points: new.point (raise \"hmgapi\" to the release that has them)" \
+    "$(cpt '>=2.0.0' '{"new.point": "observe"}')"
+check "check-points: an optional point the SDK doesn't have either (a typo): fails" "1 FAIL  m: not in HMG-API 2.0.0's hook points: typo.point (raise \"hmgapi\" to the release that has them)" \
+    "$(cpt '>=2.0.0' '{"typo.point": {"mode": "observe", "optional": true}}')"
+rm -f "$CP/floor.txt"
 
 [ $fail = 0 ] && echo "version: all ok" || { echo "version: FAILED"; exit 1; }

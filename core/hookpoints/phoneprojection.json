@@ -1,0 +1,72 @@
+{
+  "app": "phoneprojection",
+  "package": "com.daudio.app.phoneprojection",
+  "files": [
+    "/system/app/PhoneProjection.odex"
+  ],
+  "points": [
+    {
+      "id": "phoneprojection.PhoneProjectionService",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.phoneprojection.service.PhoneProjectionService"
+      },
+      "about": "Phone Projection's service: which phone and which projection (CarPlay, Android Auto) on USB or wireless"
+    },
+    {
+      "id": "phoneprojection.PhoneProjectionService.onCreate",
+      "kind": "method",
+      "of": "phoneprojection.PhoneProjectionService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "phoneprojection.PhoneProjectionService.onStartCommand",
+      "kind": "method",
+      "of": "phoneprojection.PhoneProjectionService",
+      "find": {
+        "name": "onStartCommand",
+        "params": [
+          "android.content.Intent",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      }
+    },
+    {
+      "id": "phoneprojection.PhoneProjectionService.onDestroy",
+      "kind": "method",
+      "of": "phoneprojection.PhoneProjectionService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "phoneprojection.DeviceStatusReceiver",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.phoneprojection.receiver.DeviceStatusReceiver"
+      },
+      "about": "device attach and detach for projection"
+    },
+    {
+      "id": "phoneprojection.DeviceStatusReceiver.onReceive",
+      "kind": "method",
+      "of": "phoneprojection.DeviceStatusReceiver",
+      "find": {
+        "name": "onReceive",
+        "params": [
+          "android.content.Context",
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      }
+    }
+  ]
+}

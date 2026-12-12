@@ -7,7 +7,7 @@
   through there, and HMG-API adds nothing of its own. No mod may hook the camera and
   telematics classes that run in `system_server` (`com.hkmc.pgs.*`, `PgsService`,
   `TMUService`, `com.hkmc.tmu.*`, their MICOM protocols), declared or not. A mod that
-  declares `framework.pgs_service*`, `framework.car_services.pgs` or `framework.tmu*` isn't
+  declares `framework.pgs_service*`, `framework.CarServices.pgs` or `framework.tmu*` isn't
   loaded. Names are from the US Ioniq 5 260507's stock files and logs.
 - **Direct hooks are reported.** A mod's `Bridge.hookMethod`/`Hooks.findAndHookMethod`
   call outside its declared points still works outside the protected processes and

@@ -14,7 +14,6 @@ the Android SDK (build-tools, a platform android.jar) and set ANDROID_HOME.
   bin/mod-deps.py <mod>         the mods it requires, from HMG-API's catalogue (hmgapi-mod deps)
   bin/build-mod.sh <mod> <out>  hooks.jar from src/, the APK from app/
   bin/mkmodpkg.sh <mod> <key>   the signed package, out/packages/<id>-<version>.zip
-  bin/mknemesismod.sh <zip>     the same mod as a NEMESIS package, out/dist/
   bin/check-scripts.sh <mod>    unit-only commands in the mod's scripts (unit-commands.txt)
   bin/check-points.py <mod>     the "hmgapi" floor and hooks.points against HMG-API's releases
   bin/lpatch-host, src/lpatch/  lpatch for host tests (src/lpatch/build.sh builds it elsewhere)
@@ -29,7 +28,6 @@ the Android SDK (build-tools, a platform android.jar) and set ANDROID_HOME.
   maps/                         HMG-API's hook maps (public: point names and the md5s of the
                                 stock files each map was made from; no car files)
   points.txt, catalogue/        the hook points this release has, and their catalogue
-  nemesis/                      the NEMESIS package templates
 
 hmgapi-mod, from the mod repository's root (<mod>: the mod's folder, by default the one
 folder there with a mod.json):
@@ -45,7 +43,7 @@ folder there with a mod.json):
                                 pins of a pre-release, from the mod's own repo, same author key
   hmgapi-mod test [<mod>]       build, deps, then its test.sh (HMGAPI_MOD_BUILD, HMGAPI_MOD_DEPS
                                 set), or the plan test if it has none
-  hmgapi-mod package [<mod>] --key <file>    bin/mkmodpkg.sh, then bin/mknemesismod.sh
+  hmgapi-mod package [<mod>] --key <file>    bin/mkmodpkg.sh: the signed package
   hmgapi-mod install --adb [<zip>|<mod>] [--no-reboot]   push, hmgapid engine install, engine
                                 apply, wait for adb (the apply may restart adbd), hmgapid reboot
   hmgapi-mod logs <id> [<service>]           its lines in HMG-API's log (logcat only holds

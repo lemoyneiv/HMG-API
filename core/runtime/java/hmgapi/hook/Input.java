@@ -93,14 +93,14 @@ final class Input {
 
     /** In the zygote: when system_server loads automotive-service.jar, hook its key entry. */
     static void zygote() {
-        if (!Points.needAll("buttons", "framework.hkmc_loader.automotive_service", "framework.hkmc_loader.class_loader",
-                "framework.window_manager_service.intercept_key")) return;
-        Points.hook(null, "framework.hkmc_loader.automotive_service", new MethodHook() {
+        if (!Points.needAll("buttons", "framework.HkmcLoader.automotiveService", "framework.HkmcLoader.classLoader",
+                "framework.WindowManagerService.interceptKey")) return;
+        Points.hook(null, "framework.HkmcLoader.automotiveService", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
                 if (installed || p.getResult() == null) return;
                 try {
-                    ClassLoader cl = (ClassLoader) Points.get(null, "framework.hkmc_loader.class_loader", p.getResult());
+                    ClassLoader cl = (ClassLoader) Points.get(null, "framework.HkmcLoader.classLoader", p.getResult());
                     install(cl, (Context) p.args[0]);
                 } catch (Throwable t) {
                     HmgApi.e("input: key hooks", t);
@@ -116,7 +116,7 @@ final class Input {
         t.start();
         handler = new Handler(t.getLooper());
         // every key, once Android is up (ModeManagerService.interceptKeyBefore* aren't called on 260507)
-        Points.hook(null, "framework.window_manager_service.intercept_key", new MethodHook() {
+        Points.hook(null, "framework.WindowManagerService.interceptKey", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
                 if (p.args[0] == null) return;

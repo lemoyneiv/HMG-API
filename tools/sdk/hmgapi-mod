@@ -9,7 +9,7 @@
 #                                            checked and cached in .hmgapi/deps (bin/mod-deps.py)
 #   hmgapi-mod test [<mod>]                  build, deps, then the mod's test.sh, or without one
 #                                            the plan test (test/lib.sh plan_test)
-#   hmgapi-mod package [<mod>] --key <file>  bin/mkmodpkg.sh, then bin/mknemesismod.sh
+#   hmgapi-mod package [<mod>] --key <file>  bin/mkmodpkg.sh: the signed package (from 2.0 no NEMESIS one)
 #   hmgapi-mod install --adb [<zip>|<mod>] [--no-reboot] [--gear-unknown-ok]   over adb: push,
 #                                            engine install, apply, wait for adb, restart the unit
 #                                            (apply and restart only in P; --gear-unknown-ok: go on
@@ -231,8 +231,6 @@ package)
     [ -n "$key" ] || die "package: --key <your author key> (new one: java -cp \$HMGAPI_SDK/lib/hmgapi-engine.jar hmgapi.engine.Signing keygen <file>; keep it out of the repo)"
     mod_dir "$arg"; mod_id
     sh "$B/mkmodpkg.sh" "$M" "$key"
-    V=$(jget "$M/mod.json" version)
-    sh "$B/mknemesismod.sh" "out/packages/$ID-$V.zip"
     ;;
 install)
     adb=; arg=; reboot=1; gok=

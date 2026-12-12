@@ -11,7 +11,7 @@
   ],
   "points": [
     {
-      "id": "framework.activity",
+      "id": "framework.Activity",
       "kind": "class",
       "find": {
         "name": "android.app.Activity"
@@ -19,9 +19,9 @@
       "about": "Android's activity class: every screen of every app"
     },
     {
-      "id": "framework.activity.start_activity_for_result",
+      "id": "framework.Activity.startActivityForResult",
       "kind": "method",
-      "of": "framework.activity",
+      "of": "framework.Activity",
       "find": {
         "name": "startActivityForResult",
         "params": [
@@ -34,7 +34,7 @@
       "about": "an activity starts another (startActivity comes through here too); the Wireless mod: the car's \"connect a phone\" popup opens the Phone Projection settings these builds have"
     },
     {
-      "id": "framework.activity_thread",
+      "id": "framework.ActivityThread",
       "kind": "class",
       "find": {
         "name": "android.app.ActivityThread"
@@ -42,63 +42,63 @@
       "about": "Android's per-process main thread; every app's start goes through it"
     },
     {
-      "id": "framework.activity_thread.handle_bind_application",
+      "id": "framework.ActivityThread.handleBindApplication",
       "kind": "method",
-      "of": "framework.activity_thread",
+      "of": "framework.ActivityThread",
       "find": {
         "name": "handleBindApplication",
         "params": [
-          "@framework.app_bind_data"
+          "@framework.AppBindData"
         ],
         "ret": "void"
       },
       "about": "an app process starts: HMG-API gives mods the app (LoadedApp)"
     },
     {
-      "id": "framework.activity_thread.initial_application",
+      "id": "framework.ActivityThread.initialApplication",
       "kind": "field",
-      "of": "framework.activity_thread",
+      "of": "framework.ActivityThread",
       "find": {
         "name": "mInitialApplication",
         "type": "android.app.Application"
       }
     },
     {
-      "id": "framework.app_bind_data",
+      "id": "framework.AppBindData",
       "kind": "class",
       "find": {
         "name": "android.app.ActivityThread$AppBindData"
       }
     },
     {
-      "id": "framework.app_bind_data.app_info",
+      "id": "framework.AppBindData.appInfo",
       "kind": "field",
-      "of": "framework.app_bind_data",
+      "of": "framework.AppBindData",
       "find": {
         "name": "appInfo",
         "type": "android.content.pm.ApplicationInfo"
       }
     },
     {
-      "id": "framework.app_bind_data.process_name",
+      "id": "framework.AppBindData.processName",
       "kind": "field",
-      "of": "framework.app_bind_data",
+      "of": "framework.AppBindData",
       "find": {
         "name": "processName",
         "type": "java.lang.String"
       }
     },
     {
-      "id": "framework.resources",
+      "id": "framework.Resources",
       "kind": "class",
       "find": {
         "name": "android.content.res.Resources"
       }
     },
     {
-      "id": "framework.resources.get_drawable",
+      "id": "framework.Resources.getDrawable",
       "kind": "method",
-      "of": "framework.resources",
+      "of": "framework.Resources",
       "find": {
         "name": "getDrawable",
         "params": [
@@ -109,9 +109,9 @@
       "about": "HMG-API answers its own resource ids (launcher tile icons)"
     },
     {
-      "id": "framework.resources.get_text",
+      "id": "framework.Resources.getText",
       "kind": "method",
-      "of": "framework.resources",
+      "of": "framework.Resources",
       "find": {
         "name": "getText",
         "params": [
@@ -121,16 +121,16 @@
       }
     },
     {
-      "id": "framework.context_impl",
+      "id": "framework.ContextImpl",
       "kind": "class",
       "find": {
         "name": "android.app.ContextImpl"
       }
     },
     {
-      "id": "framework.context_impl.start_service",
+      "id": "framework.ContextImpl.startService",
       "kind": "method",
-      "of": "framework.context_impl",
+      "of": "framework.ContextImpl",
       "find": {
         "name": "startService",
         "params": [
@@ -141,16 +141,31 @@
       "about": "an app starts a service (the Wireless mod: no wired Android Auto for USB drives)"
     },
     {
-      "id": "framework.io_bridge",
+      "id": "framework.ContextImpl.startActivity",
+      "kind": "method",
+      "of": "framework.ContextImpl",
+      "find": {
+        "name": "startActivity",
+        "params": [
+          "android.content.Intent",
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      },
+      "about": "every startActivity from a service or application context ends here (the one-argument form passes a null Bundle)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.IoBridge",
       "kind": "class",
       "find": {
         "name": "libcore.io.IoBridge"
       }
     },
     {
-      "id": "framework.io_bridge.connect",
+      "id": "framework.IoBridge.connect",
       "kind": "method",
-      "of": "framework.io_bridge",
+      "of": "framework.IoBridge",
       "find": {
         "name": "connect",
         "params": [
@@ -164,9 +179,9 @@
       "about": "a socket connects (HMG-API's over-the-air update block)"
     },
     {
-      "id": "framework.io_bridge.connect_timeout",
+      "id": "framework.IoBridge.connectTimeout",
       "kind": "method",
-      "of": "framework.io_bridge",
+      "of": "framework.IoBridge",
       "find": {
         "name": "connect",
         "params": [
@@ -180,7 +195,7 @@
       }
     },
     {
-      "id": "framework.network_management_service",
+      "id": "framework.NetworkManagementService",
       "kind": "class",
       "find": {
         "name": "com.android.server.NetworkManagementService"
@@ -188,9 +203,9 @@
       "about": "Android's network management service (services.jar, in system_server): it tells netd how to run the hotspot"
     },
     {
-      "id": "framework.network_management_service.start_access_point",
+      "id": "framework.NetworkManagementService.startAccessPoint",
       "kind": "method",
-      "of": "framework.network_management_service",
+      "of": "framework.NetworkManagementService",
       "find": {
         "name": "startAccessPoint",
         "params": [
@@ -202,16 +217,16 @@
       "about": "the head unit's access point starts (config, interface). Some builds start the projection AP (apMode 2) with the hotspot's name and key instead of the connectivity ones the phone is given; HMG-API puts those in"
     },
     {
-      "id": "framework.wifi_configuration",
+      "id": "framework.WifiConfiguration",
       "kind": "class",
       "find": {
         "name": "android.net.wifi.WifiConfiguration"
       }
     },
     {
-      "id": "framework.wifi_configuration.ap_mode",
+      "id": "framework.WifiConfiguration.apMode",
       "kind": "field",
-      "of": "framework.wifi_configuration",
+      "of": "framework.WifiConfiguration",
       "find": {
         "name": "apMode",
         "type": "int"
@@ -219,9 +234,9 @@
       "about": "HKMC's access point mode: 2 is the AP for wireless CarPlay and Android Auto (setWifiApEnabledForConnectivity)"
     },
     {
-      "id": "framework.wifi_configuration.connectivity_ssid",
+      "id": "framework.WifiConfiguration.connectivitySsid",
       "kind": "field",
-      "of": "framework.wifi_configuration",
+      "of": "framework.WifiConfiguration",
       "find": {
         "name": "ConnectivitySSID",
         "type": "java.lang.String"
@@ -229,9 +244,9 @@
       "about": "the projection AP's network name, the one the phone is given"
     },
     {
-      "id": "framework.wifi_configuration.connectivity_psk",
+      "id": "framework.WifiConfiguration.connectivityPsk",
       "kind": "field",
-      "of": "framework.wifi_configuration",
+      "of": "framework.WifiConfiguration",
       "find": {
         "name": "ConnectivityPSK",
         "type": "java.lang.String"
@@ -239,9 +254,9 @@
       "about": "the projection AP's key, the one the phone is given"
     },
     {
-      "id": "framework.wifi_configuration.is_24ghz_band",
+      "id": "framework.WifiConfiguration.is24GhzBand",
       "kind": "field",
-      "of": "framework.wifi_configuration",
+      "of": "framework.WifiConfiguration",
       "find": {
         "name": "is24GHzBand",
         "type": "boolean"
@@ -249,7 +264,7 @@
       "about": "the hotspot runs on 2.4 GHz (channel24GHzBand) instead of channel; newer builds ignore it for the projection AP"
     },
     {
-      "id": "framework.navigation_cluster",
+      "id": "framework.NavigationCluster",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.NavigationCluster"
@@ -257,7 +272,7 @@
       "about": "Hyundai/Kia's API to the instrument cluster and HUD (navigation data)"
     },
     {
-      "id": "framework.gpm_manager",
+      "id": "framework.GpmManager",
       "kind": "class",
       "find": {
         "name": "com.hkmc.gpm.GpmManager"
@@ -265,9 +280,9 @@
       "about": "the Android Auto (GPM) service's API"
     },
     {
-      "id": "framework.gpm_manager.new",
+      "id": "framework.GpmManager.new",
       "kind": "ctor",
-      "of": "framework.gpm_manager",
+      "of": "framework.GpmManager",
       "find": {
         "params": [
           "android.content.Context"
@@ -275,9 +290,9 @@
       }
     },
     {
-      "id": "framework.gpm_manager.is_navi_guidance",
+      "id": "framework.GpmManager.isGuiding",
       "kind": "method",
-      "of": "framework.gpm_manager",
+      "of": "framework.GpmManager",
       "find": {
         "name": "isGpmNaviGuidance",
         "params": [],
@@ -286,9 +301,9 @@
       "about": "Android Auto is guiding"
     },
     {
-      "id": "framework.gpm_manager.is_activated",
+      "id": "framework.GpmManager.isActivated",
       "kind": "method",
-      "of": "framework.gpm_manager",
+      "of": "framework.GpmManager",
       "find": {
         "name": "isGpmActivated",
         "params": [],
@@ -297,20 +312,24 @@
       "about": "Android Auto is connected"
     },
     {
-      "id": "framework.gpm_manager.is_call",
+      "id": "framework.GpmManager.isInCall",
       "kind": "method",
-      "of": "framework.gpm_manager",
+      "of": "framework.GpmManager",
       "find": {
         "name": "isGpmCall",
         "params": [],
         "ret": "boolean"
       },
-      "about": "an Android Auto call"
+      "about": "an Android Auto call",
+      "allow": "observe",
+      "safety": [
+        "call_audio"
+      ]
     },
     {
-      "id": "framework.gpm_manager.is_vr",
+      "id": "framework.GpmManager.isAssistantOpen",
       "kind": "method",
-      "of": "framework.gpm_manager",
+      "of": "framework.GpmManager",
       "find": {
         "name": "isGpmVR",
         "params": [],
@@ -319,7 +338,7 @@
       "about": "Android Auto's assistant is open (the voice button then goes to Android Auto only)"
     },
     {
-      "id": "framework.dipo_manager",
+      "id": "framework.DipoManager",
       "kind": "class",
       "find": {
         "name": "android.dipo.DiPOManager"
@@ -327,9 +346,9 @@
       "about": "CarPlay's (DiPO) API; Context.getSystemService(\"dipo\")"
     },
     {
-      "id": "framework.dipo_manager.is_turn_by_turn",
+      "id": "framework.DipoManager.isTurnByTurn",
       "kind": "method",
-      "of": "framework.dipo_manager",
+      "of": "framework.DipoManager",
       "find": {
         "name": "isDiPOTurnByTurnMode",
         "params": [],
@@ -338,9 +357,9 @@
       "about": "CarPlay is guiding"
     },
     {
-      "id": "framework.dipo_manager.current_stat",
+      "id": "framework.DipoManager.connectionState",
       "kind": "method",
-      "of": "framework.dipo_manager",
+      "of": "framework.DipoManager",
       "find": {
         "name": "getCurrentDiPOStat",
         "params": [],
@@ -349,17 +368,21 @@
       "about": "1: CarPlay is connected"
     },
     {
-      "id": "framework.dipo_manager.current_mode",
+      "id": "framework.DipoManager.currentMode",
       "kind": "method",
-      "of": "framework.dipo_manager",
+      "of": "framework.DipoManager",
       "find": {
         "name": "getCurrentDiPOMode",
         "params": [],
-        "ret": "@framework.dipo_mode"
-      }
+        "ret": "@framework.DipoMode"
+      },
+      "allow": "observe",
+      "safety": [
+        "call_audio"
+      ]
     },
     {
-      "id": "framework.dipo_mode",
+      "id": "framework.DipoMode",
       "kind": "class",
       "find": {
         "name": "android.dipo.DiPOMode"
@@ -367,20 +390,24 @@
       "about": "CarPlay's current resources (speech, phone call)"
     },
     {
-      "id": "framework.dipo_mode.phone_call",
+      "id": "framework.DipoMode.phoneCall",
       "kind": "method",
-      "of": "framework.dipo_mode",
+      "of": "framework.DipoMode",
       "find": {
         "name": "getPhoneCall",
         "params": [],
         "ret": "int"
       },
-      "about": "not 0: a CarPlay call"
+      "about": "not 0: a CarPlay call",
+      "allow": "observe",
+      "safety": [
+        "call_audio"
+      ]
     },
     {
-      "id": "framework.dipo_mode.speech",
+      "id": "framework.DipoMode.speech",
       "kind": "method",
-      "of": "framework.dipo_mode",
+      "of": "framework.DipoMode",
       "find": {
         "name": "getSpeech",
         "params": [],
@@ -389,9 +416,9 @@
       "about": "1: Siri is open (the voice button then goes to CarPlay only)"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_info",
+      "id": "framework.NavigationCluster.updateNextTurn",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTInfo",
         "params": [
@@ -410,9 +437,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_sub_info",
+      "id": "framework.NavigationCluster.updateArrival",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTSubInfo",
         "params": [
@@ -431,9 +458,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_sub_info_b",
+      "id": "framework.NavigationCluster.updateArrivalWithPoint",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTSubInfo",
         "params": [
@@ -453,9 +480,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_sub_info2",
+      "id": "framework.NavigationCluster.updateTbtSubInfo2",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTSubInfo2",
         "params": [
@@ -472,9 +499,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_sub_info2_b",
+      "id": "framework.NavigationCluster.updateTbtSubInfo2B",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTSubInfo2",
         "params": [
@@ -493,9 +520,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tbt_sub_info_2c",
+      "id": "framework.NavigationCluster.updateHudDistance",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTBTSubInfo2C",
         "params": [
@@ -514,9 +541,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_remain_dis",
+      "id": "framework.NavigationCluster.updateRemainingDistance",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateRemainDis",
         "params": [
@@ -530,9 +557,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tp_crossroad_name",
+      "id": "framework.NavigationCluster.updateCrossroadName",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTPCrossroadName",
         "params": [
@@ -543,9 +570,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tp_destination_name",
+      "id": "framework.NavigationCluster.updateDestinationName",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTPFlexibleDestinationName",
         "params": [
@@ -556,9 +583,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tp_turn_list",
+      "id": "framework.NavigationCluster.updateTurnList",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTPTurnList",
         "params": [
@@ -569,9 +596,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tp_turn_list_new",
+      "id": "framework.NavigationCluster.updateHudTurnList",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTPTurnListNew",
         "params": [
@@ -582,9 +609,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.update_tp_lane_info",
+      "id": "framework.NavigationCluster.updateLanes",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateTPLaneInfo",
         "params": [
@@ -595,9 +622,9 @@
       "about": "turn-by-turn to the cluster/HUD"
     },
     {
-      "id": "framework.navigation_cluster.new",
+      "id": "framework.NavigationCluster.new",
       "kind": "ctor",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "params": [
           "android.content.Context"
@@ -605,9 +632,9 @@
       }
     },
     {
-      "id": "framework.navigation_cluster.update_lane_info",
+      "id": "framework.NavigationCluster.updateLaneFrame",
       "kind": "method",
-      "of": "framework.navigation_cluster",
+      "of": "framework.NavigationCluster",
       "find": {
         "name": "updateLaneInfo",
         "params": [
@@ -618,7 +645,7 @@
       "about": "lanes to the cluster/HUD as raw bytes (Android Auto's lane format)"
     },
     {
-      "id": "framework.turn_list",
+      "id": "framework.TurnList",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.NavigationCluster$TurnList"
@@ -626,144 +653,144 @@
       "about": "one upcoming turn in the cluster's turn list"
     },
     {
-      "id": "framework.turn_list.new",
+      "id": "framework.TurnList.new",
       "kind": "ctor",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "params": []
       }
     },
     {
-      "id": "framework.turn_list.type",
+      "id": "framework.TurnList.type",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "type",
         "type": "int"
       }
     },
     {
-      "id": "framework.turn_list.direction",
+      "id": "framework.TurnList.direction",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "direction",
         "type": "int"
       }
     },
     {
-      "id": "framework.turn_list.traffic",
+      "id": "framework.TurnList.traffic",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "traffic",
         "type": "int"
       }
     },
     {
-      "id": "framework.turn_list.no",
+      "id": "framework.TurnList.number",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "no",
         "type": "int"
       }
     },
     {
-      "id": "framework.turn_list.name",
+      "id": "framework.TurnList.name",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "name",
         "type": "java.lang.String"
       }
     },
     {
-      "id": "framework.turn_list.exit_number",
+      "id": "framework.TurnList.exitNumber",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "exitNumber",
         "type": "java.lang.String"
       }
     },
     {
-      "id": "framework.turn_list.distance",
+      "id": "framework.TurnList.distance",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "distance",
         "type": "float"
       }
     },
     {
-      "id": "framework.turn_list.unit",
+      "id": "framework.TurnList.unit",
       "kind": "field",
-      "of": "framework.turn_list",
+      "of": "framework.TurnList",
       "find": {
         "name": "unit",
         "type": "int"
       }
     },
     {
-      "id": "framework.destination_name",
+      "id": "framework.DestinationName",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.NavigationCluster$DestinationName"
       }
     },
     {
-      "id": "framework.destination_name.new",
+      "id": "framework.DestinationName.new",
       "kind": "ctor",
-      "of": "framework.destination_name",
+      "of": "framework.DestinationName",
       "find": {
         "params": []
       }
     },
     {
-      "id": "framework.destination_name.type",
+      "id": "framework.DestinationName.type",
       "kind": "field",
-      "of": "framework.destination_name",
+      "of": "framework.DestinationName",
       "find": {
         "name": "type",
         "type": "int"
       }
     },
     {
-      "id": "framework.destination_name.name",
+      "id": "framework.DestinationName.name",
       "kind": "field",
-      "of": "framework.destination_name",
+      "of": "framework.DestinationName",
       "find": {
         "name": "name",
         "type": "java.lang.String"
       }
     },
     {
-      "id": "framework.crossroad_name",
+      "id": "framework.CrossroadName",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.NavigationCluster$CrossroadName"
       }
     },
     {
-      "id": "framework.crossroad_name.new",
+      "id": "framework.CrossroadName.new",
       "kind": "ctor",
-      "of": "framework.crossroad_name",
+      "of": "framework.CrossroadName",
       "find": {
         "params": []
       }
     },
     {
-      "id": "framework.crossroad_name.name",
+      "id": "framework.CrossroadName.name",
       "kind": "field",
-      "of": "framework.crossroad_name",
+      "of": "framework.CrossroadName",
       "find": {
         "name": "name",
         "type": "java.lang.String"
       }
     },
     {
-      "id": "framework.usm_manager",
+      "id": "framework.UsmManager",
       "kind": "class",
       "find": {
         "name": "com.hkmc.usm.USMManager"
@@ -771,9 +798,9 @@
       "about": "the owner's settings (USM): units and the like"
     },
     {
-      "id": "framework.usm_manager.new",
+      "id": "framework.UsmManager.new",
       "kind": "ctor",
-      "of": "framework.usm_manager",
+      "of": "framework.UsmManager",
       "find": {
         "params": [
           "android.content.Context"
@@ -781,9 +808,9 @@
       }
     },
     {
-      "id": "framework.usm_manager.distance_speed_unit",
+      "id": "framework.UsmManager.distanceSpeedUnit",
       "kind": "method",
-      "of": "framework.usm_manager",
+      "of": "framework.UsmManager",
       "find": {
         "name": "getDistanceSpeedUnit",
         "params": [],
@@ -792,7 +819,7 @@
       "about": "the owner's distance unit: 0 km, 1 miles"
     },
     {
-      "id": "framework.build_info",
+      "id": "framework.BuildInfo",
       "kind": "class",
       "find": {
         "name": "com.hkmc.BuildInfo"
@@ -800,9 +827,9 @@
       "about": "Hyundai/Kia's build info"
     },
     {
-      "id": "framework.build_info.region",
+      "id": "framework.BuildInfo.region",
       "kind": "field",
-      "of": "framework.build_info",
+      "of": "framework.BuildInfo",
       "find": {
         "name": "REGION",
         "type": "int",
@@ -811,16 +838,16 @@
       "about": "the head unit's region code (1 US, 4 Canada; see Car.region)"
     },
     {
-      "id": "framework.system_properties",
+      "id": "framework.SystemProperties",
       "kind": "class",
       "find": {
         "name": "android.os.SystemProperties"
       }
     },
     {
-      "id": "framework.system_properties.get_int",
+      "id": "framework.SystemProperties.getInt",
       "kind": "method",
-      "of": "framework.system_properties",
+      "of": "framework.SystemProperties",
       "find": {
         "name": "getInt",
         "params": [
@@ -833,7 +860,7 @@
       "about": "reads a system property (HMG-API never sets ro.* ones)"
     },
     {
-      "id": "framework.runtime",
+      "id": "framework.Runtime",
       "kind": "class",
       "find": {
         "name": "java.lang.Runtime"
@@ -841,9 +868,9 @@
       "about": "the VM's runtime: native library loading"
     },
     {
-      "id": "framework.runtime.load_library",
+      "id": "framework.Runtime.loadLibrary",
       "kind": "method",
-      "of": "framework.runtime",
+      "of": "framework.Runtime",
       "find": {
         "name": "loadLibrary",
         "params": [
@@ -855,9 +882,9 @@
       "about": "System.loadLibrary(name) lands here, with the caller's class loader (its dependencies load too)"
     },
     {
-      "id": "framework.runtime.load",
+      "id": "framework.Runtime.load",
       "kind": "method",
-      "of": "framework.runtime",
+      "of": "framework.Runtime",
       "find": {
         "name": "load",
         "params": [
@@ -869,16 +896,16 @@
       "about": "System.load(path) lands here"
     },
     {
-      "id": "framework.service_manager",
+      "id": "framework.ServiceManager",
       "kind": "class",
       "find": {
         "name": "android.os.ServiceManager"
       }
     },
     {
-      "id": "framework.service_manager.get_service",
+      "id": "framework.ServiceManager.getService",
       "kind": "method",
-      "of": "framework.service_manager",
+      "of": "framework.ServiceManager",
       "find": {
         "name": "getService",
         "params": [
@@ -890,7 +917,7 @@
       "about": "a system service by its registered name"
     },
     {
-      "id": "framework.system_service",
+      "id": "framework.SystemService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.ISystemService"
@@ -898,49 +925,61 @@
       "about": "the car system service (com.hkmc.micom.system)"
     },
     {
-      "id": "framework.system_service_stub",
+      "id": "framework.SystemServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.ISystemService$Stub"
       }
     },
     {
-      "id": "framework.system_service_stub.as_interface",
+      "id": "framework.SystemServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.system_service_stub",
+      "of": "framework.SystemServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.system_service",
+        "ret": "@framework.SystemService",
         "static": true
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.system_service.gear_p_status",
+      "id": "framework.SystemService.gearParkStatus",
       "kind": "method",
-      "of": "framework.system_service",
+      "of": "framework.SystemService",
       "find": {
         "name": "getGearPStatus",
         "params": [],
         "ret": "int"
       },
-      "about": "1 when the gear is in P"
+      "about": "1 when the gear is in P",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.system_service.parking_brake_status",
+      "id": "framework.SystemService.parkingBrakeStatus",
       "kind": "method",
-      "of": "framework.system_service",
+      "of": "framework.SystemService",
       "find": {
         "name": "getEPBStatus",
         "params": [],
         "ret": "int"
       },
-      "about": "electronic parking brake status (2 with it on, EV6 2026-10-31; getParkingBrakeStatus stays 0 on the EV6)"
+      "about": "electronic parking brake status (2 with it on, EV6 2026-10-31; getParkingBrakeStatus stays 0 on the EV6)",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hev_service",
+      "id": "framework.HevService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.hev.IHEVService"
@@ -948,29 +987,29 @@
       "about": "the EV/hybrid service (com.hkmc.micom.hev)"
     },
     {
-      "id": "framework.hev_service_stub",
+      "id": "framework.HevServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.hev.IHEVService$Stub"
       }
     },
     {
-      "id": "framework.hev_service_stub.as_interface",
+      "id": "framework.HevServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.hev_service_stub",
+      "of": "framework.HevServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.hev_service",
+        "ret": "@framework.HevService",
         "static": true
       }
     },
     {
-      "id": "framework.hev_service.hev_status",
+      "id": "framework.HevService.hevStatus",
       "kind": "method",
-      "of": "framework.hev_service",
+      "of": "framework.HevService",
       "find": {
         "name": "getHEVStatus",
         "params": [
@@ -981,7 +1020,7 @@
       "about": "one HEV value by its HEVFlag"
     },
     {
-      "id": "framework.hev_flag",
+      "id": "framework.HevFlag",
       "kind": "class",
       "find": {
         "name": "com.hkmc.hev.HEVManager$HEVFlag"
@@ -989,9 +1028,9 @@
       "about": "names of the HEV values"
     },
     {
-      "id": "framework.hev_flag.display_soc",
+      "id": "framework.HevFlag.displayStateOfCharge",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "DISPLAY_SOC",
         "type": "int",
@@ -1000,9 +1039,9 @@
       "about": "state of charge as shown, 0.5% steps"
     },
     {
-      "id": "framework.hev_flag.ev_ready",
+      "id": "framework.HevFlag.evReady",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "EV_RDY",
         "type": "int",
@@ -1010,9 +1049,9 @@
       }
     },
     {
-      "id": "framework.hev_flag.battery_conditioning",
+      "id": "framework.HevFlag.batteryConditioning",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "EV_BATTERYCONDITIONING",
         "type": "int",
@@ -1020,9 +1059,9 @@
       }
     },
     {
-      "id": "framework.hev_flag.odometer",
+      "id": "framework.HevFlag.odometer",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "ODOMETER",
         "type": "int",
@@ -1031,9 +1070,9 @@
       "about": "0.1 km"
     },
     {
-      "id": "framework.hev_flag.energy_map",
+      "id": "framework.HevFlag.energyMap",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "ENERGYMAP_1000MS",
         "type": "int",
@@ -1042,9 +1081,9 @@
       "about": "usable energy left in the battery, 2 Wh steps (0xffff: not known); the same value as the cluster battery info's EV_AVLBL_ENRG"
     },
     {
-      "id": "framework.hev_flag.energy_capacity",
+      "id": "framework.HevFlag.energyCapacity",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "BMS_EVENERGYCAPA",
         "type": "int",
@@ -1053,9 +1092,9 @@
       "about": "the battery's nominal energy, 2 Wh steps (38700 on a 77.4 kWh Ioniq 5); doesn't follow wear"
     },
     {
-      "id": "framework.hev_flag.target_soc_ac",
+      "id": "framework.HevFlag.acChargeTarget",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "TARGET_SOC_SLOW",
         "type": "int",
@@ -1064,9 +1103,9 @@
       "about": "AC charging target (the EV settings' charge limit), 0.5% steps"
     },
     {
-      "id": "framework.hev_flag.target_soc_dc",
+      "id": "framework.HevFlag.dcChargeTarget",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "TARGET_SOC_QUICK",
         "type": "int",
@@ -1075,9 +1114,9 @@
       "about": "DC fast charging target (the EV settings' charge limit), 0.5% steps"
     },
     {
-      "id": "framework.hev_flag.dc_minutes",
+      "id": "framework.HevFlag.dcChargeMinutes",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "NOT_CHAR_QUICK_REM_TIME_EV",
         "type": "int",
@@ -1086,9 +1125,9 @@
       "about": "the car's estimate of a DC fast charge to the DC target, minutes (the EV screen's estimate)"
     },
     {
-      "id": "framework.hev_flag.climate_power",
+      "id": "framework.HevFlag.climatePower",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "DATC_CLMTPWRCNSMPTN_W",
         "type": "int",
@@ -1097,9 +1136,9 @@
       "about": "climate control's power draw now, 20 W steps"
     },
     {
-      "id": "framework.hev_flag.other_ecu_power",
+      "id": "framework.HevFlag.otherElectronicsPower",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "PWR_OTHER_ECU",
         "type": "int",
@@ -1108,9 +1147,9 @@
       "about": "the electronics' and accessories' power draw now, 10 W steps"
     },
     {
-      "id": "framework.hev_flag.battery_comp_power",
+      "id": "framework.HevFlag.batteryCompressorPower",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "DATC_BATTERYCOMPPWRCON_W",
         "type": "int",
@@ -1119,7 +1158,7 @@
       "about": "the compressor's power draw for the battery now (conditioning or cooling), 20 W steps"
     },
     {
-      "id": "framework.regulation_manager",
+      "id": "framework.RegulationActivityManager",
       "kind": "class",
       "find": {
         "name": "com.hkmc.regulation.RegulationActivityManager"
@@ -1127,33 +1166,41 @@
       "about": "the car's driving restriction (video and the like while moving)"
     },
     {
-      "id": "framework.regulation_manager.get_instance",
+      "id": "framework.RegulationActivityManager.getInstance",
       "kind": "method",
-      "of": "framework.regulation_manager",
+      "of": "framework.RegulationActivityManager",
       "find": {
         "name": "getInstance",
         "params": [
           "android.content.Context"
         ],
-        "ret": "@framework.regulation_manager",
+        "ret": "@framework.RegulationActivityManager",
         "static": true
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.regulation_manager.status",
+      "id": "framework.RegulationActivityManager.status",
       "kind": "method",
-      "of": "framework.regulation_manager",
+      "of": "framework.RegulationActivityManager",
       "find": {
         "name": "getStatus",
         "params": [],
         "ret": "int"
       },
-      "about": "1 while the driving restriction is on"
+      "about": "1 while the driving restriction is on",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.regulation_manager.show_popup",
+      "id": "framework.RegulationActivityManager.showPopup",
       "kind": "method",
-      "of": "framework.regulation_manager",
+      "of": "framework.RegulationActivityManager",
       "find": {
         "name": "showRegulationPopup",
         "params": [
@@ -1161,10 +1208,14 @@
         ],
         "ret": "void"
       },
-      "about": "the car's own \"not while driving\" popup"
+      "about": "the car's own \"not while driving\" popup",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service",
+      "id": "framework.HscanService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService"
@@ -1172,29 +1223,33 @@
       "about": "the telematics CAN readings (tm_hscan_service, com.hkmc.ext.hcan library)"
     },
     {
-      "id": "framework.hscan_service_stub",
+      "id": "framework.HscanServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService$Stub"
       }
     },
     {
-      "id": "framework.hscan_service_stub.as_interface",
+      "id": "framework.HscanServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.hscan_service_stub",
+      "of": "framework.HscanServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.hscan_service",
+        "ret": "@framework.HscanService",
         "static": true
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.car_speed",
+      "id": "framework.HscanService.carSpeed",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getCarSpeed",
         "params": [
@@ -1202,53 +1257,73 @@
         ],
         "ret": "float"
       },
-      "about": "speed; argument 0 = km/h"
+      "about": "speed; argument 0 = km/h",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.moving",
+      "id": "framework.HscanService.isMoving",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "IsCarMoving",
         "params": [],
         "ret": "boolean"
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.steering_angle",
+      "id": "framework.HscanService.steeringAngle",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "navi_getSasAngleVal",
         "params": [],
         "ret": "float"
       },
-      "about": "raw steering angle: signed 16-bit, 0.1 degree (Steering Arcade's, checked on a car; getSasAngleVal gives degrees but its left-turn form is unseen)"
+      "about": "raw steering angle: signed 16-bit, 0.1 degree (Steering Arcade's, checked on a car; getSasAngleVal gives degrees but its left-turn form is unseen)",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.accel_pedal",
+      "id": "framework.HscanService.acceleratorPedal",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getAccelPdlVal",
         "params": [],
         "ret": "float"
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.brake_pressure",
+      "id": "framework.HscanService.brakePressure",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getCylPrsrVal",
         "params": [],
         "ret": "float"
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hscan_service.battery_12v_soc",
+      "id": "framework.HscanService.battery12vStateOfCharge",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getBatSoc",
         "params": [],
@@ -1257,9 +1332,9 @@
       "about": "12V battery state of charge, %"
     },
     {
-      "id": "framework.hscan_service.hv_health",
+      "id": "framework.HscanService.highVoltageBatteryHealth",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getXEV_Bms_GDS_SOH",
         "params": [],
@@ -1267,9 +1342,9 @@
       }
     },
     {
-      "id": "framework.hscan_service.charging_status",
+      "id": "framework.HscanService.chargingStatus",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getChargingStatus",
         "params": [],
@@ -1277,9 +1352,9 @@
       }
     },
     {
-      "id": "framework.hscan_service.battery_12v_sensor_state",
+      "id": "framework.HscanService.battery12vSensorState",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getBATSNSRState",
         "params": [],
@@ -1288,9 +1363,9 @@
       "about": "12V battery sensor's state (raw)"
     },
     {
-      "id": "framework.hscan_service.battery_12v_sensor_invalid",
+      "id": "framework.HscanService.battery12vSensorInvalid",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getBATSNSRInvalid",
         "params": [],
@@ -1299,9 +1374,9 @@
       "about": "12V battery sensor's invalid flag (raw)"
     },
     {
-      "id": "framework.hscan_service.battery_12v_sensor_error",
+      "id": "framework.HscanService.battery12vSensorError",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "getBATSNSRError",
         "params": [],
@@ -1310,9 +1385,9 @@
       "about": "12V battery sensor's error flag (raw)"
     },
     {
-      "id": "framework.hscan_service.battery_12v_saver",
+      "id": "framework.HscanService.battery12vSaver",
       "kind": "method",
-      "of": "framework.hscan_service",
+      "of": "framework.HscanService",
       "find": {
         "name": "get_BAT_AuxBattOpt",
         "params": [],
@@ -1321,7 +1396,7 @@
       "about": "the Auxiliary Battery Saver option (raw)"
     },
     {
-      "id": "framework.car_services",
+      "id": "framework.CarServices",
       "kind": "class",
       "find": {
         "name": "com.hkmc.Service"
@@ -1329,9 +1404,9 @@
       "about": "the car services' registered names"
     },
     {
-      "id": "framework.car_services.system",
+      "id": "framework.CarServices.system",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "SYSTEM_SERVICE",
         "type": "java.lang.String",
@@ -1339,9 +1414,9 @@
       }
     },
     {
-      "id": "framework.car_services.hev",
+      "id": "framework.CarServices.hev",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "HEV_SERVICE",
         "type": "java.lang.String",
@@ -1349,9 +1424,9 @@
       }
     },
     {
-      "id": "framework.car_services.regulation",
+      "id": "framework.CarServices.regulation",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "REGULATION_SERVICE",
         "type": "java.lang.String",
@@ -1359,16 +1434,16 @@
       }
     },
     {
-      "id": "framework.hscan_adapter",
+      "id": "framework.HscanAdapter",
       "kind": "class",
       "find": {
         "name": "com.hkmc.telematics.hscan.tm_interface.TM_HSCANAdapter"
       }
     },
     {
-      "id": "framework.hscan_adapter.service_name",
+      "id": "framework.HscanAdapter.serviceName",
       "kind": "field",
-      "of": "framework.hscan_adapter",
+      "of": "framework.HscanAdapter",
       "find": {
         "name": "TM_HSCAN_SERVICE",
         "type": "java.lang.String",
@@ -1377,45 +1452,53 @@
       "about": "tm_hscan_service"
     },
     {
-      "id": "framework.regulation_service",
+      "id": "framework.RegulationService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.regulation.IRegulationManager"
       }
     },
     {
-      "id": "framework.regulation_service_stub",
+      "id": "framework.RegulationServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.regulation.IRegulationManager$Stub"
       }
     },
     {
-      "id": "framework.regulation_service_stub.as_interface",
+      "id": "framework.RegulationServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.regulation_service_stub",
+      "of": "framework.RegulationServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.regulation_service",
+        "ret": "@framework.RegulationService",
         "static": true
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.regulation_service.status",
+      "id": "framework.RegulationService.status",
       "kind": "method",
-      "of": "framework.regulation_service",
+      "of": "framework.RegulationService",
       "find": {
         "name": "getStatus",
         "params": [],
         "ret": "int"
       },
-      "about": "1 while the driving restriction is on"
+      "about": "1 while the driving restriction is on",
+      "allow": "observe",
+      "safety": [
+        "driving"
+      ]
     },
     {
-      "id": "framework.hkmc_loader",
+      "id": "framework.HkmcLoader",
       "kind": "class",
       "find": {
         "name": "com.hkmc.internal.Loader"
@@ -1423,30 +1506,30 @@
       "about": "loads the car's own framework jars in system_server"
     },
     {
-      "id": "framework.hkmc_loader.automotive_service",
+      "id": "framework.HkmcLoader.automotiveService",
       "kind": "method",
-      "of": "framework.hkmc_loader",
+      "of": "framework.HkmcLoader",
       "find": {
         "name": "getAutomotiveServiceJar",
         "params": [
           "android.content.Context"
         ],
-        "ret": "@framework.hkmc_loader",
+        "ret": "@framework.HkmcLoader",
         "static": true
       },
       "about": "system_server's loader for automotive-service.jar (the car services, key dispatch)"
     },
     {
-      "id": "framework.hkmc_loader.class_loader",
+      "id": "framework.HkmcLoader.classLoader",
       "kind": "field",
-      "of": "framework.hkmc_loader",
+      "of": "framework.HkmcLoader",
       "find": {
         "name": "mClassLoader",
         "type": "java.lang.ClassLoader"
       }
     },
     {
-      "id": "framework.mode_manager_service",
+      "id": "framework.ModeManagerService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.ModeManagerService"
@@ -1454,9 +1537,9 @@
       "about": "the car's mode and key service (automotive-service.jar, in system_server)"
     },
     {
-      "id": "framework.mode_manager_service.intercept_key_queueing",
+      "id": "framework.ModeManagerService.interceptKeyQueueing",
       "kind": "method",
-      "of": "framework.mode_manager_service",
+      "of": "framework.ModeManagerService",
       "find": {
         "name": "interceptKeyBeforeQueueing",
         "params": [
@@ -1475,7 +1558,7 @@
       "about": "every key, first: (focus, action, flags, deviceId, keyCode, scanCode, metaState, repeatCount, policyFlags); -1 drops it"
     },
     {
-      "id": "framework.window_manager_service",
+      "id": "framework.WindowManagerService",
       "kind": "class",
       "find": {
         "name": "com.android.server.wm.WindowManagerService"
@@ -1483,9 +1566,9 @@
       "about": "Android's window manager (services.jar, in system_server)"
     },
     {
-      "id": "framework.window_manager_service.intercept_key",
+      "id": "framework.WindowManagerService.interceptKey",
       "kind": "method",
-      "of": "framework.window_manager_service",
+      "of": "framework.WindowManagerService",
       "find": {
         "name": "interceptKey",
         "params": [
@@ -1496,7 +1579,417 @@
       "about": "HKMC's key entry: the key policy's dispatch step hands it every key once Android is up and it passes the key to the car's key dispatcher; negative: the key is used up. A key put back with InputManager.injectInputEvent comes through here again"
     },
     {
-      "id": "framework.mode_key_dispatcher",
+      "id": "framework.ActivityManagerService",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.am.ActivityManagerService"
+      },
+      "about": "the activity manager (system_server): activities, broadcasts, processes"
+    },
+    {
+      "id": "framework.ActivityManagerService.startActivity",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "startActivity",
+        "params": [
+          "android.app.IApplicationThread",
+          "java.lang.String",
+          "android.content.Intent",
+          "java.lang.String",
+          "android.os.IBinder",
+          "java.lang.String",
+          "int",
+          "int",
+          "java.lang.String",
+          "android.os.ParcelFileDescriptor",
+          "android.os.Bundle"
+        ],
+        "ret": "int"
+      },
+      "about": "every app's startActivity (caller, calling package, intent, ...); the rear camera starts this way too",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.ActivityManagerService.broadcastIntent",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "broadcastIntent",
+        "params": [
+          "android.app.IApplicationThread",
+          "android.content.Intent",
+          "java.lang.String",
+          "android.content.IIntentReceiver",
+          "int",
+          "java.lang.String",
+          "android.os.Bundle",
+          "java.lang.String",
+          "int",
+          "boolean",
+          "boolean",
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "every app's sendBroadcast (intent at index 1); the car's camera and mode broadcasts go through it",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.ActivityManagerService.updateUsageStats",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "updateUsageStats",
+        "params": [
+          "@framework.ActivityRecord",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(activity, resumed): called each time an activity comes to the front or leaves it: the app on screen",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ActivityManagerService.startProcess",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "startProcessLocked",
+        "params": [
+          "@framework.ProcessRecord",
+          "java.lang.String",
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "(process, host type, host name): a new app process starts",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ActivityManagerService.appDied",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "appDiedLocked",
+        "params": [
+          "@framework.ProcessRecord",
+          "int",
+          "android.app.IApplicationThread"
+        ],
+        "ret": "void"
+      },
+      "about": "(process, pid, thread): an app process died",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ActivityManagerService.forceStopPackage",
+      "kind": "method",
+      "of": "framework.ActivityManagerService",
+      "find": {
+        "name": "forceStopPackage",
+        "params": [
+          "java.lang.String",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(package, user)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ActivityRecord",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.am.ActivityRecord"
+      },
+      "about": "one activity in the activity manager"
+    },
+    {
+      "id": "framework.ActivityRecord.packageName",
+      "kind": "field",
+      "of": "framework.ActivityRecord",
+      "find": {
+        "name": "packageName",
+        "type": "java.lang.String"
+      }
+    },
+    {
+      "id": "framework.ActivityRecord.realActivity",
+      "kind": "field",
+      "of": "framework.ActivityRecord",
+      "find": {
+        "name": "realActivity",
+        "type": "android.content.ComponentName"
+      }
+    },
+    {
+      "id": "framework.ProcessRecord",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.am.ProcessRecord"
+      },
+      "about": "one app process in the activity manager"
+    },
+    {
+      "id": "framework.ProcessRecord.processName",
+      "kind": "field",
+      "of": "framework.ProcessRecord",
+      "find": {
+        "name": "processName",
+        "type": "java.lang.String"
+      }
+    },
+    {
+      "id": "framework.ProcessRecord.pid",
+      "kind": "field",
+      "of": "framework.ProcessRecord",
+      "find": {
+        "name": "pid",
+        "type": "int"
+      }
+    },
+    {
+      "id": "framework.ActivityStack",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.am.ActivityStack"
+      }
+    },
+    {
+      "id": "framework.ActivityStack.resumeTopActivity",
+      "kind": "method",
+      "of": "framework.ActivityStack",
+      "find": {
+        "name": "resumeTopActivityLocked",
+        "params": [
+          "@framework.ActivityRecord",
+          "android.os.Bundle"
+        ],
+        "ret": "boolean"
+      },
+      "about": "(previous, options): brings the top activity of the stack to the front; HKMC special-cases its telematics apps here",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.PackageManagerService",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.pm.PackageManagerService"
+      },
+      "about": "the package manager (system_server)"
+    },
+    {
+      "id": "framework.PackageManagerService.installNewPackage",
+      "kind": "method",
+      "of": "framework.PackageManagerService",
+      "find": {
+        "name": "installNewPackageLI",
+        "params": [
+          "android.content.pm.PackageParser$Package",
+          "int",
+          "int",
+          "android.os.UserHandle",
+          "java.lang.String",
+          "com.android.server.pm.PackageManagerService$PackageInstalledInfo"
+        ],
+        "ret": "void"
+      },
+      "about": "a new app is installed; while sys.boot_completed is 1 it refuses signers other than the platform's and Mobis'",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.PackageManagerService.deletePackage",
+      "kind": "method",
+      "of": "framework.PackageManagerService",
+      "find": {
+        "name": "deletePackageLI",
+        "params": [
+          "java.lang.String",
+          "android.os.UserHandle",
+          "boolean",
+          "int[]",
+          "boolean[]",
+          "int",
+          "com.android.server.pm.PackageManagerService$PackageRemovedInfo",
+          "boolean"
+        ],
+        "ret": "boolean"
+      },
+      "about": "an app is removed",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UsbHostManager",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.usb.UsbHostManager"
+      },
+      "about": "USB host devices (system_server)"
+    },
+    {
+      "id": "framework.UsbHostManager.usbDeviceAdded",
+      "kind": "method",
+      "of": "framework.UsbHostManager",
+      "find": {
+        "name": "usbDeviceAdded",
+        "params": [
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int[]",
+          "int[]",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "(device name, vendor id, product id, class, subclass, protocol, interface values, endpoint values, manufacturer, product, serial); builds without the serial argument have usbDeviceAddedWithoutSerial instead",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UsbHostManager.usbDeviceAddedWithoutSerial",
+      "kind": "method",
+      "of": "framework.UsbHostManager",
+      "find": {
+        "name": "usbDeviceAdded",
+        "params": [
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int[]",
+          "int[]",
+          "java.lang.String",
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "the same on builds whose usbDeviceAdded takes no serial (most non-EV Hyundai and Kia builds)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UsbHostManager.usbDeviceRemoved",
+      "kind": "method",
+      "of": "framework.UsbHostManager",
+      "find": {
+        "name": "usbDeviceRemoved",
+        "params": [
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ShutdownThread",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.power.ShutdownThread"
+      }
+    },
+    {
+      "id": "framework.ShutdownThread.shutdown",
+      "kind": "method",
+      "of": "framework.ShutdownThread",
+      "find": {
+        "name": "shutdown",
+        "params": [
+          "android.content.Context",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": true
+      },
+      "about": "(context, confirm)",
+      "allow": "observe",
+      "safety": [
+        "power"
+      ]
+    },
+    {
+      "id": "framework.ShutdownThread.reboot",
+      "kind": "method",
+      "of": "framework.ShutdownThread",
+      "find": {
+        "name": "reboot",
+        "params": [
+          "android.content.Context",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void",
+        "static": true
+      },
+      "about": "(context, reason, confirm)",
+      "allow": "observe",
+      "safety": [
+        "power"
+      ]
+    },
+    {
+      "id": "framework.PowerManagerService",
+      "kind": "class",
+      "find": {
+        "name": "com.android.server.power.PowerManagerService"
+      }
+    },
+    {
+      "id": "framework.PowerManagerService.notifyScreenOn",
+      "kind": "method",
+      "of": "framework.PowerManagerService",
+      "find": {
+        "name": "notifyScreenOn",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "sends mobis.intent.action.SCREEN_ON",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.PowerManagerService.notifyScreenOff",
+      "kind": "method",
+      "of": "framework.PowerManagerService",
+      "find": {
+        "name": "notifyScreenOff",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "sends mobis.intent.action.SCREEN_OFF",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.WindowManagerService.notifyWindowVisibility",
+      "kind": "method",
+      "of": "framework.WindowManagerService",
+      "find": {
+        "name": "sendWindowVisibilityBroadcast",
+        "params": [
+          "android.content.ComponentName",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(activity, now visible): Mobis' window visibility notice (mobis.intent.action.NOTIFY_WINDOW_VISIBILITY)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeKeyDispatcher",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.ModeKeyDispatcher"
@@ -1504,9 +1997,9 @@
       "about": "the car's key dispatcher (automotive-service.jar, in system_server): WindowManagerService.interceptKey hands it every key"
     },
     {
-      "id": "framework.mode_key_dispatcher.intercept_key",
+      "id": "framework.ModeKeyDispatcher.interceptKey",
       "kind": "method",
-      "of": "framework.mode_key_dispatcher",
+      "of": "framework.ModeKeyDispatcher",
       "find": {
         "name": "interceptKeyFromAndroid",
         "params": [
@@ -1525,9 +2018,9 @@
       "about": "every key once Android is up, from the key policy's dispatch step (the queueing step calls it only before boot): (focus, action, flags, deviceId, keyCode, scanCode, metaState, repeatCount, 0); negative: the key is used up. ModeManagerService.interceptKeyBefore* aren't called on 260507"
     },
     {
-      "id": "framework.mode_manager_service.intercept_key_dispatching",
+      "id": "framework.ModeManagerService.interceptKeyDispatching",
       "kind": "method",
-      "of": "framework.mode_manager_service",
+      "of": "framework.ModeManagerService",
       "find": {
         "name": "interceptKeyBeforeDispatching",
         "params": [
@@ -1545,9 +2038,37 @@
       }
     },
     {
-      "id": "framework.car_services.bcm",
+      "id": "framework.ModeManagerService.handleAvOff",
+      "kind": "method",
+      "of": "framework.ModeManagerService",
+      "find": {
+        "name": "handleAvOff",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "turns AV off (power key, boot); one branch shows the system's AV off OSD (showNotification(1000), log \"show AV off OSD\") when the right screen won't show its own; two more show it while CarPlay or Android Auto navigation is up",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.ModeManagerService.showNotification",
+      "kind": "method",
+      "of": "framework.ModeManagerService",
+      "find": {
+        "name": "showNotification",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the car's mode OSDs by id (1000: AV off)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.CarServices.bcm",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "BCM_SERVICE",
         "type": "java.lang.String",
@@ -1555,9 +2076,9 @@
       }
     },
     {
-      "id": "framework.car_services.usm",
+      "id": "framework.CarServices.usm",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "USM_SERVICE",
         "type": "java.lang.String",
@@ -1565,9 +2086,9 @@
       }
     },
     {
-      "id": "framework.car_services.vr",
+      "id": "framework.CarServices.vr",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "VR_SERVICE",
         "type": "java.lang.String",
@@ -1575,9 +2096,9 @@
       }
     },
     {
-      "id": "framework.car_services.pgs",
+      "id": "framework.CarServices.pgs",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "PGS_SERVICE",
         "type": "java.lang.String",
@@ -1585,9 +2106,9 @@
       }
     },
     {
-      "id": "framework.car_services.factory",
+      "id": "framework.CarServices.factory",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "FACTORY_SERVICE",
         "type": "java.lang.String",
@@ -1595,7 +2116,7 @@
       }
     },
     {
-      "id": "framework.bcm_service",
+      "id": "framework.BcmService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.bcm.IBCMService"
@@ -1603,29 +2124,29 @@
       "about": "body control (doors, lights)"
     },
     {
-      "id": "framework.bcm_service_stub",
+      "id": "framework.BcmServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.bcm.IBCMService$Stub"
       }
     },
     {
-      "id": "framework.bcm_service_stub.as_interface",
+      "id": "framework.BcmServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.bcm_service_stub",
+      "of": "framework.BcmServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.bcm_service",
+        "ret": "@framework.BcmService",
         "static": true
       }
     },
     {
-      "id": "framework.bcm_service.charge_door",
+      "id": "framework.BcmService.chargeDoor",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "requestChargeLockDoor",
         "params": [
@@ -1636,7 +2157,7 @@
       "about": "the charge door, as Kia Connect's remote command (false opens, per Charge Port Button)"
     },
     {
-      "id": "framework.usm_service",
+      "id": "framework.UsmService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.usm.IUSMService"
@@ -1644,29 +2165,29 @@
       "about": "the owner's vehicle settings (USM)"
     },
     {
-      "id": "framework.usm_service_stub",
+      "id": "framework.UsmServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.usm.IUSMService$Stub"
       }
     },
     {
-      "id": "framework.usm_service_stub.as_interface",
+      "id": "framework.UsmServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.usm_service_stub",
+      "of": "framework.UsmServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.usm_service",
+        "ret": "@framework.UsmService",
         "static": true
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_driver",
+      "id": "framework.UsmService.driverSeatHeat",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "setFrontSeatHeatDrvStep",
         "params": [
@@ -1677,9 +2198,9 @@
       "about": "driver seat heat step: 2 off, 6 low, 7 medium, 8 high (Cold-start Heat, on a car)"
     },
     {
-      "id": "framework.usm_service.seat_heat_passenger",
+      "id": "framework.UsmService.passengerSeatHeat",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "setFrontSeatHeatAstStep",
         "params": [
@@ -1689,9 +2210,9 @@
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_driver_state",
+      "id": "framework.UsmService.driverSeatHeatState",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "getFrontSeatHeat_DrvState",
         "params": [],
@@ -1699,9 +2220,9 @@
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_passenger_state",
+      "id": "framework.UsmService.passengerSeatHeatState",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "getFrontSeatHeat_AstState",
         "params": [],
@@ -1709,9 +2230,9 @@
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_driver_option",
+      "id": "framework.UsmService.driverSeatHeatOption",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "getFrontSeatHeat_DrvOption",
         "params": [],
@@ -1719,9 +2240,9 @@
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_passenger_option",
+      "id": "framework.UsmService.passengerSeatHeatOption",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "getFrontSeatHeat_AstOption",
         "params": [],
@@ -1729,7 +2250,7 @@
       }
     },
     {
-      "id": "framework.vr_service",
+      "id": "framework.VrService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.vr.IVRService"
@@ -1737,29 +2258,29 @@
       "about": "voice commands' vehicle path"
     },
     {
-      "id": "framework.vr_service_stub",
+      "id": "framework.VrServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.vr.IVRService$Stub"
       }
     },
     {
-      "id": "framework.vr_service_stub.as_interface",
+      "id": "framework.VrServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.vr_service_stub",
+      "of": "framework.VrServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.vr_service",
+        "ret": "@framework.VrService",
         "static": true
       }
     },
     {
-      "id": "framework.vr_service.wheel_heat",
+      "id": "framework.VrService.wheelHeat",
       "kind": "method",
-      "of": "framework.vr_service",
+      "of": "framework.VrService",
       "find": {
         "name": "set_StrgWhlHeated_Cmd_AVN",
         "params": [
@@ -1770,9 +2291,9 @@
       "about": "steering wheel heat, 1 on 0 off: what \"turn on the heated steering wheel\" sends"
     },
     {
-      "id": "framework.system_service.sml_configuration",
+      "id": "framework.SystemService.ambientLightSetting",
       "kind": "method",
-      "of": "framework.system_service",
+      "of": "framework.SystemService",
       "find": {
         "name": "setSMLConfiguration",
         "params": [
@@ -1784,9 +2305,9 @@
       "about": "ambient light setting (5: brightness)"
     },
     {
-      "id": "framework.system_service.sml_rgb",
+      "id": "framework.SystemService.ambientLightColor",
       "kind": "method",
-      "of": "framework.system_service",
+      "of": "framework.SystemService",
       "find": {
         "name": "setSMLRGB",
         "params": [
@@ -1799,9 +2320,9 @@
       "about": "ambient light colour: {0,r},{0,g},{0,b}"
     },
     {
-      "id": "framework.system_service.sml_status",
+      "id": "framework.SystemService.ambientLightStatus",
       "kind": "method",
-      "of": "framework.system_service",
+      "of": "framework.SystemService",
       "find": {
         "name": "requestSMLStatus",
         "params": [],
@@ -1809,9 +2330,9 @@
       }
     },
     {
-      "id": "framework.hev_service.batt_cond_station",
+      "id": "framework.HevService.batteryConditioningStation",
       "kind": "method",
-      "of": "framework.hev_service",
+      "of": "framework.HevService",
       "find": {
         "name": "setBattCondEvStation",
         "params": [
@@ -1823,9 +2344,9 @@
       "about": "battery conditioning: \"routed to a charging station\" (2,3 start; 0,0 stop), as the navigation sends"
     },
     {
-      "id": "framework.hev_service.batt_cond_route_distance",
+      "id": "framework.HevService.batteryConditioningRouteDistance",
       "kind": "method",
-      "of": "framework.hev_service",
+      "of": "framework.HevService",
       "find": {
         "name": "setBattCondRouteDis",
         "params": [
@@ -1835,9 +2356,9 @@
       }
     },
     {
-      "id": "framework.hev_service.batt_cond_remain_time",
+      "id": "framework.HevService.batteryConditioningRemainingTime",
       "kind": "method",
-      "of": "framework.hev_service",
+      "of": "framework.HevService",
       "find": {
         "name": "setBattCondRemainTime",
         "params": [
@@ -1847,7 +2368,7 @@
       }
     },
     {
-      "id": "framework.pgs_service",
+      "id": "framework.PgsService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.pgs.IPgsService"
@@ -1855,29 +2376,33 @@
       "about": "parking guidance (cameras)"
     },
     {
-      "id": "framework.pgs_service_stub",
+      "id": "framework.PgsServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.pgs.IPgsService$Stub"
       }
     },
     {
-      "id": "framework.pgs_service_stub.as_interface",
+      "id": "framework.PgsServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.pgs_service_stub",
+      "of": "framework.PgsServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.pgs_service",
+        "ret": "@framework.PgsService",
         "static": true
-      }
+      },
+      "safety": [
+        "camera"
+      ],
+      "allow": "observe"
     },
     {
-      "id": "framework.pgs_service.request_guide_lines",
+      "id": "framework.PgsService.requestGuideLines",
       "kind": "method",
-      "of": "framework.pgs_service",
+      "of": "framework.PgsService",
       "find": {
         "name": "requestGuideLineState",
         "params": [
@@ -1885,53 +2410,28 @@
         ],
         "ret": "void"
       },
-      "about": "rear camera guide lines: 1 off, 2 on"
+      "about": "rear camera guide lines: 1 off, 2 on (mods turn them on and off with the guide_lines command, which keeps the owner's setting)",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
     },
     {
-      "id": "framework.pgs_service.guide_lines",
+      "id": "framework.PgsService.guideLines",
       "kind": "method",
-      "of": "framework.pgs_service",
+      "of": "framework.PgsService",
       "find": {
         "name": "getRvmGuideLineState",
         "params": [],
         "ret": "int"
-      }
-    },
-    {
-      "id": "framework.pgs_service.reverse_status",
-      "kind": "method",
-      "of": "framework.pgs_service",
-      "find": {
-        "name": "isReverseStatus",
-        "params": [],
-        "ret": "boolean"
       },
-      "about": "true while reverse camera / reverse gear view is active"
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
     },
     {
-      "id": "framework.pgs_service.driving_rear_view_on",
-      "kind": "method",
-      "of": "framework.pgs_service",
-      "find": {
-        "name": "isDrivingRearViewOn",
-        "params": [],
-        "ret": "boolean"
-      },
-      "about": "true while Driving Rear View Monitor (DRVM) is on screen"
-    },
-    {
-      "id": "framework.pgs_service.front_view_on",
-      "kind": "method",
-      "of": "framework.pgs_service",
-      "find": {
-        "name": "isFrontViewOn",
-        "params": [],
-        "ret": "boolean"
-      },
-      "about": "true while front / surround camera view is on screen"
-    },
-    {
-      "id": "framework.factory_service",
+      "id": "framework.FactoryService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.factory.IMicomFactoryService"
@@ -1939,29 +2439,29 @@
       "about": "factory functions (Engineering Mode)"
     },
     {
-      "id": "framework.factory_service_stub",
+      "id": "framework.FactoryServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.factory.IMicomFactoryService$Stub"
       }
     },
     {
-      "id": "framework.factory_service_stub.as_interface",
+      "id": "framework.FactoryServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.factory_service_stub",
+      "of": "framework.FactoryServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.factory_service",
+        "ret": "@framework.FactoryService",
         "static": true
       }
     },
     {
-      "id": "framework.factory_service.hide_consent_screen",
+      "id": "framework.FactoryService.hideConsentScreen",
       "kind": "method",
-      "of": "framework.factory_service",
+      "of": "framework.FactoryService",
       "find": {
         "name": "hideConsentScreen",
         "params": [],
@@ -1970,9 +2470,9 @@
       "about": "hides the startup notice; no known inverse"
     },
     {
-      "id": "framework.car_services.micom_data",
+      "id": "framework.CarServices.micomData",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "MICOMDATA_SERVICE",
         "type": "java.lang.String",
@@ -1980,7 +2480,7 @@
       }
     },
     {
-      "id": "framework.micomdata_service",
+      "id": "framework.MicomDataService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.IMicomDataService"
@@ -1988,29 +2488,29 @@
       "about": "the car's raw MICOM data service: per-category frame callbacks (HMG-API only listens; its send method isn't mapped)"
     },
     {
-      "id": "framework.micomdata_service_stub",
+      "id": "framework.MicomDataServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.IMicomDataService$Stub"
       }
     },
     {
-      "id": "framework.micomdata_service_stub.as_interface",
+      "id": "framework.MicomDataServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.micomdata_service_stub",
+      "of": "framework.MicomDataServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.micomdata_service",
+        "ret": "@framework.MicomDataService",
         "static": true
       }
     },
     {
-      "id": "framework.micomdata_service.register",
+      "id": "framework.MicomDataService.register",
       "kind": "method",
-      "of": "framework.micomdata_service",
+      "of": "framework.MicomDataService",
       "find": {
         "name": "registerCallback",
         "params": [
@@ -2023,9 +2523,9 @@
       "about": "frames of one category (CID) to a callback: onEvent(cid, funcH, funcL, data)"
     },
     {
-      "id": "framework.micomdata_service.unregister",
+      "id": "framework.MicomDataService.unregister",
       "kind": "method",
-      "of": "framework.micomdata_service",
+      "of": "framework.MicomDataService",
       "find": {
         "name": "unregisterCallback",
         "params": [
@@ -2037,7 +2537,7 @@
       }
     },
     {
-      "id": "framework.micomdata_callback_stub",
+      "id": "framework.MicomDataCallbackStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.micom.IMicomDataCallback$Stub"
@@ -2045,9 +2545,9 @@
       "about": "HMG-API's MICOM watch extends it (compiled against core/runtime/stubs)"
     },
     {
-      "id": "framework.bcm_service.drv_seat_heat_state",
+      "id": "framework.BcmService.driverSeatHeatState",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getDrvSeatHeatState",
         "params": [],
@@ -2056,9 +2556,9 @@
       "about": "driver seat climate step: 2 off, 3-5 ventilation low-high, 6-8 heater low-high (BCMConstants DrvSeatHeatState; the settings service answers -1 on the EV6)"
     },
     {
-      "id": "framework.bcm_service.ast_seat_heat_state",
+      "id": "framework.BcmService.passengerSeatHeatState",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getAstSeatHeatState",
         "params": [],
@@ -2066,9 +2566,9 @@
       }
     },
     {
-      "id": "framework.bcm_service.rl_seat_heat_state",
+      "id": "framework.BcmService.rearLeftSeatHeatState",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getRLSeatHeatState",
         "params": [],
@@ -2076,9 +2576,9 @@
       }
     },
     {
-      "id": "framework.bcm_service.rr_seat_heat_state",
+      "id": "framework.BcmService.rearRightSeatHeatState",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getRRSeatHeatState",
         "params": [],
@@ -2086,9 +2586,9 @@
       }
     },
     {
-      "id": "framework.usm_service.seat_heat_rear_left",
+      "id": "framework.UsmService.rearLeftSeatHeat",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "setRearSeatHeatLeftStep",
         "params": [
@@ -2099,9 +2599,9 @@
       "about": "rear left seat climate step (as the front ones)"
     },
     {
-      "id": "framework.usm_service.seat_heat_rear_right",
+      "id": "framework.UsmService.rearRightSeatHeat",
       "kind": "method",
-      "of": "framework.usm_service",
+      "of": "framework.UsmService",
       "find": {
         "name": "setRearSeatHeatRightStep",
         "params": [
@@ -2111,14 +2611,14 @@
       }
     },
     {
-      "id": "framework.bcm_listener",
+      "id": "framework.BcmListener",
       "kind": "class",
       "find": {
         "name": "com.hkmc.bcm.IBCMListener"
       }
     },
     {
-      "id": "framework.bcm_listener_stub",
+      "id": "framework.BcmListenerStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.bcm.IBCMListener$Stub"
@@ -2126,22 +2626,22 @@
       "about": "HMG-API answers its callbacks with a plain binder (only the ones it reads)"
     },
     {
-      "id": "framework.bcm_listener_stub.as_interface",
+      "id": "framework.BcmListenerStub.asInterface",
       "kind": "method",
-      "of": "framework.bcm_listener_stub",
+      "of": "framework.BcmListenerStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.bcm_listener",
+        "ret": "@framework.BcmListener",
         "static": true
       }
     },
     {
-      "id": "framework.bcm_listener_stub.heating",
+      "id": "framework.BcmListenerStub.heating",
       "kind": "field",
-      "of": "framework.bcm_listener_stub",
+      "of": "framework.BcmListenerStub",
       "find": {
         "name": "TRANSACTION_onRemoteTeleHeatingStatusChanged",
         "type": "int",
@@ -2150,9 +2650,9 @@
       "about": "onRemoteTeleHeatingStatusChanged(steering wheel heat state, rear defogger state): sent on registration and on change; no getter has it"
     },
     {
-      "id": "framework.bcm_listener_stub.drive_mode",
+      "id": "framework.BcmListenerStub.driveMode",
       "kind": "field",
-      "of": "framework.bcm_listener_stub",
+      "of": "framework.BcmListenerStub",
       "find": {
         "name": "TRANSACTION_onDriveModeChanged",
         "type": "int",
@@ -2161,22 +2661,22 @@
       "about": "onDriveModeChanged(drive mode): sent on registration and on change; never call getDriveMode, which asks the car and can show the drive mode pop-up"
     },
     {
-      "id": "framework.bcm_service.register_listener",
+      "id": "framework.BcmService.registerListener",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "registerBCMListener",
         "params": [
-          "@framework.bcm_listener",
+          "@framework.BcmListener",
           "android.os.IBinder"
         ],
         "ret": "void"
       }
     },
     {
-      "id": "framework.car_services.datc",
+      "id": "framework.CarServices.datc",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "DATC_SERVICE",
         "type": "java.lang.String",
@@ -2184,7 +2684,7 @@
       }
     },
     {
-      "id": "framework.datc_service",
+      "id": "framework.DatcService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.datc.IDATCService"
@@ -2192,56 +2692,56 @@
       "about": "climate control"
     },
     {
-      "id": "framework.datc_service_stub",
+      "id": "framework.DatcServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.datc.IDATCService$Stub"
       }
     },
     {
-      "id": "framework.datc_service_stub.as_interface",
+      "id": "framework.DatcServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.datc_service_stub",
+      "of": "framework.DatcServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.datc_service",
+        "ret": "@framework.DatcService",
         "static": true
       }
     },
     {
-      "id": "framework.datc_listener",
+      "id": "framework.DatcListener",
       "kind": "class",
       "find": {
         "name": "com.hkmc.datc.IDATCListener"
       }
     },
     {
-      "id": "framework.datc_listener_stub",
+      "id": "framework.DatcListenerStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.datc.IDATCListener$Stub"
       }
     },
     {
-      "id": "framework.datc_listener_stub.as_interface",
+      "id": "framework.DatcListenerStub.asInterface",
       "kind": "method",
-      "of": "framework.datc_listener_stub",
+      "of": "framework.DatcListenerStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.datc_listener",
+        "ret": "@framework.DatcListener",
         "static": true
       }
     },
     {
-      "id": "framework.datc_listener_stub.status",
+      "id": "framework.DatcListenerStub.status",
       "kind": "field",
-      "of": "framework.datc_listener_stub",
+      "of": "framework.DatcListenerStub",
       "find": {
         "name": "TRANSACTION_onDatcStatus",
         "type": "int",
@@ -2250,22 +2750,22 @@
       "about": "onDatcStatus(DatcStatus): the climate status, sent on registration and on change"
     },
     {
-      "id": "framework.datc_service.register_listener",
+      "id": "framework.DatcService.registerListener",
       "kind": "method",
-      "of": "framework.datc_service",
+      "of": "framework.DatcService",
       "find": {
         "name": "registerDATCListener",
         "params": [
-          "@framework.datc_listener",
+          "@framework.DatcListener",
           "android.os.IBinder"
         ],
         "ret": "void"
       }
     },
     {
-      "id": "framework.datc_service.vr_climate_status",
+      "id": "framework.DatcService.voiceClimateValue",
       "kind": "method",
-      "of": "framework.datc_service",
+      "of": "framework.DatcService",
       "find": {
         "name": "getVRClimateStatus",
         "params": [
@@ -2276,9 +2776,9 @@
       "about": "(DATCFlag) one climate value from the service's cache: 2 driver set temperature, 5 blower, 6 mode, 8 auto, 9 A/C, 12 on/off, 13 unit; -1 an unsupported flag"
     },
     {
-      "id": "framework.datc_service.is_unit_celsius",
+      "id": "framework.DatcService.isUnitCelsius",
       "kind": "method",
-      "of": "framework.datc_service",
+      "of": "framework.DatcService",
       "find": {
         "name": "isUnitCelsius",
         "params": [
@@ -2289,16 +2789,16 @@
       "about": "(unit) whether climate control's temperature unit is Celsius"
     },
     {
-      "id": "framework.datc_status",
+      "id": "framework.DatcStatus",
       "kind": "class",
       "find": {
         "name": "com.hkmc.datc.DatcStatus"
       }
     },
     {
-      "id": "framework.datc_status.creator",
+      "id": "framework.DatcStatus.creator",
       "kind": "field",
-      "of": "framework.datc_status",
+      "of": "framework.DatcStatus",
       "find": {
         "name": "CREATOR",
         "type": "android.os.Parcelable$Creator",
@@ -2306,9 +2806,9 @@
       }
     },
     {
-      "id": "framework.datc_status.ambient_f",
+      "id": "framework.DatcStatus.outsideTempFahrenheit",
       "kind": "method",
-      "of": "framework.datc_status",
+      "of": "framework.DatcStatus",
       "find": {
         "name": "getAmbientTempF",
         "params": [],
@@ -2317,9 +2817,9 @@
       "about": "outside temperature, Fahrenheit (what the cluster shows on a US car: 73.0 for 73 F)"
     },
     {
-      "id": "framework.datc_status.ambient_c",
+      "id": "framework.DatcStatus.outsideTempCelsius",
       "kind": "method",
-      "of": "framework.datc_status",
+      "of": "framework.DatcStatus",
       "find": {
         "name": "getAmbientTempC",
         "params": [],
@@ -2327,9 +2827,9 @@
       }
     },
     {
-      "id": "framework.datc_status.ambient_state_c",
+      "id": "framework.DatcStatus.outsideTempCelsiusState",
       "kind": "method",
-      "of": "framework.datc_status",
+      "of": "framework.DatcStatus",
       "find": {
         "name": "getAmbientTempStateC",
         "params": [],
@@ -2338,9 +2838,9 @@
       "about": "255: the Celsius value isn't valid (a US car fills Fahrenheit)"
     },
     {
-      "id": "framework.bcm_service.drv_seat_heat_option",
+      "id": "framework.BcmService.driverSeatHeatOption",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getDrvSeatHeatOption",
         "params": [],
@@ -2349,9 +2849,9 @@
       "about": "what the seat has: 1 heater with 2 levels (HEATER_ONLY_2STEP), 2 heater with 3, 6 heater and ventilation (EV6 front)"
     },
     {
-      "id": "framework.bcm_service.ast_seat_heat_option",
+      "id": "framework.BcmService.passengerSeatHeatOption",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getAstSeatHeatOption",
         "params": [],
@@ -2359,9 +2859,9 @@
       }
     },
     {
-      "id": "framework.bcm_service.rl_seat_heat_option",
+      "id": "framework.BcmService.rearLeftSeatHeatOption",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getRLSeatHeatOption",
         "params": [],
@@ -2370,9 +2870,9 @@
       "about": "1 on the EV6: 2 levels, no ventilation"
     },
     {
-      "id": "framework.bcm_service.rr_seat_heat_option",
+      "id": "framework.BcmService.rearRightSeatHeatOption",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getRRSeatHeatOption",
         "params": [],
@@ -2380,9 +2880,9 @@
       }
     },
     {
-      "id": "framework.bcm_service.batt_cond_indicator",
+      "id": "framework.BcmService.batteryConditioningIndicator",
       "kind": "method",
-      "of": "framework.bcm_service",
+      "of": "framework.BcmService",
       "find": {
         "name": "getBattCondIndSta",
         "params": [],
@@ -2391,9 +2891,9 @@
       "about": "battery conditioning indicator: 1 conditioning, 0 not (as Launchpad reads it)"
     },
     {
-      "id": "framework.hev_flag.batt_cond_failure",
+      "id": "framework.HevFlag.batteryConditioningFailure",
       "kind": "field",
-      "of": "framework.hev_flag",
+      "of": "framework.HevFlag",
       "find": {
         "name": "BMS_BATTCONDFAILPOPUP",
         "type": "int",
@@ -2402,9 +2902,9 @@
       "about": "battery conditioning failure popup (raw; -1 seen when nothing's wrong)"
     },
     {
-      "id": "framework.car_services.cluster",
+      "id": "framework.CarServices.cluster",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "CLUSTER_SERVICE",
         "type": "java.lang.String",
@@ -2412,41 +2912,41 @@
       }
     },
     {
-      "id": "framework.cluster_service",
+      "id": "framework.ClusterService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.IClusterService"
       }
     },
     {
-      "id": "framework.cluster_service_stub",
+      "id": "framework.ClusterServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.IClusterService$Stub"
       }
     },
     {
-      "id": "framework.cluster_service_stub.as_interface",
+      "id": "framework.ClusterServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.cluster_service_stub",
+      "of": "framework.ClusterServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.cluster_service",
+        "ret": "@framework.ClusterService",
         "static": true
       }
     },
     {
-      "id": "framework.cluster_listener",
+      "id": "framework.ClusterListener",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.INavigationClusterListener"
       }
     },
     {
-      "id": "framework.cluster_listener_stub",
+      "id": "framework.ClusterListenerStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.cluster.INavigationClusterListener$Stub"
@@ -2454,22 +2954,22 @@
       "about": "HMG-API answers its callbacks with a plain binder (only the ones it reads)"
     },
     {
-      "id": "framework.cluster_listener_stub.as_interface",
+      "id": "framework.ClusterListenerStub.asInterface",
       "kind": "method",
-      "of": "framework.cluster_listener_stub",
+      "of": "framework.ClusterListenerStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.cluster_listener",
+        "ret": "@framework.ClusterListener",
         "static": true
       }
     },
     {
-      "id": "framework.cluster_listener_stub.battery_info",
+      "id": "framework.ClusterListenerStub.batteryInfo",
       "kind": "field",
-      "of": "framework.cluster_listener_stub",
+      "of": "framework.ClusterListenerStub",
       "find": {
         "name": "TRANSACTION_onHandleBatteryInfoResp",
         "type": "int",
@@ -2478,22 +2978,22 @@
       "about": "onHandleBatteryInfoResp(int[8]): [1] minimum pack temperature (whole C), [5] conditioning indicator; the answer to requestBatteryInfoReq, sent to every listener"
     },
     {
-      "id": "framework.cluster_service.add_listener",
+      "id": "framework.ClusterService.addListener",
       "kind": "method",
-      "of": "framework.cluster_service",
+      "of": "framework.ClusterService",
       "find": {
         "name": "addNavigationClusterListener",
         "params": [
-          "@framework.cluster_listener"
+          "@framework.ClusterListener"
         ],
         "ret": "void"
       },
       "about": "the service keeps a list and calls every listener: the navigation's own stays registered"
     },
     {
-      "id": "framework.cluster_service.battery_info",
+      "id": "framework.ClusterService.batteryInfo",
       "kind": "method",
-      "of": "framework.cluster_service",
+      "of": "framework.ClusterService",
       "find": {
         "name": "requestBatteryInfoReq",
         "params": [],
@@ -2502,9 +3002,29 @@
       "about": "asks the cluster for the battery info; answered through onHandleBatteryInfoResp"
     },
     {
-      "id": "framework.car_services.power",
+      "id": "framework.ClusterService.updateCallStatus",
+      "kind": "method",
+      "of": "framework.ClusterService",
+      "find": {
+        "name": "updateCallStatus",
+        "params": [
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(status, number, name, mode): for HMG-API to call, so CarPlay and Android Auto calls show on the cluster like Bluetooth ones (only the phone app and the right screen send it today). Not hookable for mods' reading: caller details stay private",
+      "allow": "observe",
+      "safety": [
+        "call_audio"
+      ]
+    },
+    {
+      "id": "framework.CarServices.power",
       "kind": "field",
-      "of": "framework.car_services",
+      "of": "framework.CarServices",
       "find": {
         "name": "POWER_SERVICE",
         "type": "java.lang.String",
@@ -2512,7 +3032,7 @@
       }
     },
     {
-      "id": "framework.power_service",
+      "id": "framework.PowerService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.power.IMicomPowerService"
@@ -2520,86 +3040,103 @@
       "about": "the head unit's power service (com.hkmc.micom.power): power status, and the system-off responders it waits for before it shuts down"
     },
     {
-      "id": "framework.power_service_stub",
+      "id": "framework.PowerServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.power.IMicomPowerService$Stub"
       }
     },
     {
-      "id": "framework.power_service_stub.as_interface",
+      "id": "framework.PowerServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.power_service_stub",
+      "of": "framework.PowerServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.power_service",
+        "ret": "@framework.PowerService",
         "static": true
-      }
+      },
+      "allow": "observe",
+      "safety": [
+        "power"
+      ]
     },
     {
-      "id": "framework.power_service.power_status",
+      "id": "framework.PowerService.powerStatus",
       "kind": "method",
-      "of": "framework.power_service",
+      "of": "framework.PowerService",
       "find": {
         "name": "getPowerStatus",
         "params": [],
         "ret": "int"
       },
-      "about": "0 ACC on (the car is on), 1 logic on (off, the head unit still up), 2 ADM, 5 system ready, 6 delay mode, 7 preparing system off, 255 off (MicomPowerConstants.AccStatus)"
+      "about": "0 ACC on (the car is on), 1 logic on (off, the head unit still up), 2 ADM, 5 system ready, 6 delay mode, 7 preparing system off, 255 off (MicomPowerConstants.AccStatus)",
+      "allow": "observe",
+      "safety": [
+        "power"
+      ]
     },
     {
-      "id": "framework.power_service.register_system_off_responder",
+      "id": "framework.PowerService.registerSystemOffResponder",
       "kind": "method",
-      "of": "framework.power_service",
+      "of": "framework.PowerService",
       "find": {
         "name": "registerSystemOffResponder",
         "params": [
-          "@framework.power_listener",
+          "@framework.PowerListener",
           "java.lang.String"
         ],
         "ret": "void"
       },
-      "about": "the service then tells the listener onSystemOff and waits for its confirmSystemOff (10 s at most) before it shuts the system down; dropped when the listener's process dies"
+      "about": "the service then tells the listener onSystemOff and waits for its confirmSystemOff (10 s at most) before it shuts the system down; dropped when the listener's process dies",
+      "safety": [
+        "power"
+      ]
     },
     {
-      "id": "framework.power_service.unregister_system_off_responder",
+      "id": "framework.PowerService.unregisterSystemOffResponder",
       "kind": "method",
-      "of": "framework.power_service",
+      "of": "framework.PowerService",
       "find": {
         "name": "unregisterSystemOffResponder",
         "params": [
-          "@framework.power_listener",
-          "java.lang.String"
-        ],
-        "ret": "void"
-      }
-    },
-    {
-      "id": "framework.power_service.confirm_system_off",
-      "kind": "method",
-      "of": "framework.power_service",
-      "find": {
-        "name": "confirmSystemOff",
-        "params": [
-          "@framework.power_listener",
+          "@framework.PowerListener",
           "java.lang.String"
         ],
         "ret": "void"
       },
-      "about": "a responder is done: once every responder has confirmed, the shutdown starts"
+      "safety": [
+        "power"
+      ]
     },
     {
-      "id": "framework.power_listener",
+      "id": "framework.PowerService.confirmSystemOff",
+      "kind": "method",
+      "of": "framework.PowerService",
+      "find": {
+        "name": "confirmSystemOff",
+        "params": [
+          "@framework.PowerListener",
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "a responder is done: once every responder has confirmed, the shutdown starts",
+      "safety": [
+        "power"
+      ]
+    },
+    {
+      "id": "framework.PowerListener",
       "kind": "class",
       "find": {
         "name": "com.hkmc.power.IMicomPowerStatusListener"
       }
     },
     {
-      "id": "framework.power_listener_stub",
+      "id": "framework.PowerListenerStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.power.IMicomPowerStatusListener$Stub"
@@ -2607,22 +3144,22 @@
       "about": "HMG-API answers its callbacks with a plain binder (only the ones it reads); every callback is one-way"
     },
     {
-      "id": "framework.power_listener_stub.as_interface",
+      "id": "framework.PowerListenerStub.asInterface",
       "kind": "method",
-      "of": "framework.power_listener_stub",
+      "of": "framework.PowerListenerStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.power_listener",
+        "ret": "@framework.PowerListener",
         "static": true
       }
     },
     {
-      "id": "framework.power_listener_stub.power_status_changed",
+      "id": "framework.PowerListenerStub.powerStatusChanged",
       "kind": "field",
-      "of": "framework.power_listener_stub",
+      "of": "framework.PowerListenerStub",
       "find": {
         "name": "TRANSACTION_onPowerStatusChanged",
         "type": "int",
@@ -2631,9 +3168,9 @@
       "about": "onPowerStatusChanged(status): sent on registration and on every change"
     },
     {
-      "id": "framework.power_listener_stub.system_off",
+      "id": "framework.PowerListenerStub.systemOff",
       "kind": "field",
-      "of": "framework.power_listener_stub",
+      "of": "framework.PowerListenerStub",
       "find": {
         "name": "TRANSACTION_onSystemOff",
         "type": "int",
@@ -2642,9 +3179,9 @@
       "about": "onSystemOff(): the head unit is about to shut down; responders confirm with confirmSystemOff"
     },
     {
-      "id": "framework.bcm_listener_stub.doors",
+      "id": "framework.BcmListenerStub.doors",
       "kind": "field",
-      "of": "framework.bcm_listener_stub",
+      "of": "framework.BcmListenerStub",
       "find": {
         "name": "TRANSACTION_onDoorAllStateChanged",
         "type": "int",
@@ -2653,7 +3190,7 @@
       "about": "onDoorAllStateChanged(unlock: driver, passenger, rear left, rear right; open: driver, passenger, rear left, rear right, trunk; hood): open 1, closed 0, -1 unknown; sent on registration and on change"
     },
     {
-      "id": "framework.pp_service",
+      "id": "framework.PhoneProjectionService",
       "kind": "class",
       "find": {
         "name": "com.android.server.phoneprojection.PPService"
@@ -2661,9 +3198,9 @@
       "about": "Phone Projection's service (services.jar, in system_server, binder \"phoneprojection\"): every CarPlay / Android Auto connect, disconnect and session report goes through it"
     },
     {
-      "id": "framework.pp_service.connect_pp",
+      "id": "framework.PhoneProjectionService.connect",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "connectPP",
         "params": [
@@ -2677,9 +3214,9 @@
       "about": "a projection connect: (type 1 CarPlay / 2 Android Auto, Bluetooth address, name, connection 0 USB / 1 wireless), from any app (Device Connections, Phone Projection, auto connection)"
     },
     {
-      "id": "framework.pp_service.disconnect_pp",
+      "id": "framework.PhoneProjectionService.disconnect",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "disconnectPP",
         "params": [
@@ -2692,9 +3229,9 @@
       }
     },
     {
-      "id": "framework.pp_service.cancel_connection_pp",
+      "id": "framework.PhoneProjectionService.cancelConnection",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "cancelConnectionPP",
         "params": [
@@ -2707,9 +3244,9 @@
       }
     },
     {
-      "id": "framework.pp_service.send_connect_pp_from_bt",
+      "id": "framework.PhoneProjectionService.connectFromBluetooth",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "sendConnectPPFromBT",
         "params": [
@@ -2721,9 +3258,9 @@
       "about": "Bluetooth settings' Device Connections connects a phone for projection (address, type)"
     },
     {
-      "id": "framework.pp_service.on_wireless_connected",
+      "id": "framework.PhoneProjectionService.onWirelessConnected",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "onWirelessConnected",
         "params": [
@@ -2735,9 +3272,9 @@
       "about": "a wireless session is up (type, Bluetooth address)"
     },
     {
-      "id": "framework.pp_service.on_wireless_disconnected",
+      "id": "framework.PhoneProjectionService.onWirelessDisconnected",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "onWirelessDisconnected",
         "params": [
@@ -2749,9 +3286,9 @@
       "about": "a wireless session ended (type, Bluetooth address)"
     },
     {
-      "id": "framework.pp_service.aa_connected_address",
+      "id": "framework.PhoneProjectionService.androidAutoAddress",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "getAAConnectedBTAddress",
         "params": [],
@@ -2759,9 +3296,9 @@
       }
     },
     {
-      "id": "framework.pp_service.cp_connected_address",
+      "id": "framework.PhoneProjectionService.carPlayAddress",
       "kind": "method",
-      "of": "framework.pp_service",
+      "of": "framework.PhoneProjectionService",
       "find": {
         "name": "getCPConnectedBTAddress",
         "params": [],
@@ -2769,17 +3306,79 @@
       }
     },
     {
-      "id": "framework.mode_manager",
+      "id": "framework.MicomVolumePanel",
       "kind": "class",
       "find": {
-        "name": "com.hkmc.mode.ModeManager"
+        "name": "com.hkmc.micom.MicomVolumePanel"
       },
-      "about": "the car's foreground mode API (media, radio, projection)"
+      "about": "the system's volume strip (automotive-service.jar, in system_server)"
     },
     {
-      "id": "framework.mode_manager.new",
+      "id": "framework.MicomVolumePanel.onShowVolumeChanged",
+      "kind": "method",
+      "of": "framework.MicomVolumePanel",
+      "find": {
+        "name": "onShowVolumeChanged",
+        "params": [
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(stream type, flags): shows the strip"
+    },
+    {
+      "id": "framework.MicomVolumePanel.onShowVolumeChangedNew",
+      "kind": "method",
+      "of": "framework.MicomVolumePanel",
+      "find": {
+        "name": "onShowVolumeChangedNew",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the newer strip; onShowVolumeChanged calls it on builds that have it"
+    },
+    {
+      "id": "framework.VideoView",
+      "kind": "class",
+      "find": {
+        "name": "android.widget.VideoView"
+      }
+    },
+    {
+      "id": "framework.VideoView.setVideoUri",
+      "kind": "method",
+      "of": "framework.VideoView",
+      "find": {
+        "name": "setVideoURI",
+        "params": [
+          "android.net.Uri"
+        ],
+        "ret": "void"
+      },
+      "about": "the start-up and goodbye videos (com.mobis.welcome) play through it, as android.resource://com.mobis.welcome/<raw id>",
+      "allow": "change"
+    },
+    {
+      "id": "framework.UserProfileManager",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.userprofile.UserProfileManager"
+      },
+      "about": "the driver profiles (Driver 1, Driver 2, Guest); names and passwords are left out on purpose"
+    },
+    {
+      "id": "framework.UserProfileManager.new",
       "kind": "ctor",
-      "of": "framework.mode_manager",
+      "of": "framework.UserProfileManager",
       "find": {
         "params": [
           "android.content.Context"
@@ -2787,9 +3386,508 @@
       }
     },
     {
-      "id": "framework.mode_manager.current_mode",
+      "id": "framework.UserProfileManager.getUserType",
       "kind": "method",
-      "of": "framework.mode_manager",
+      "of": "framework.UserProfileManager",
+      "find": {
+        "name": "getUserType",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the active profile: 0 guest, 1 driver 1, 2 driver 2 (UserProfileConstants.UserID)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UserProfileManager.isDriver1",
+      "kind": "method",
+      "of": "framework.UserProfileManager",
+      "find": {
+        "name": "isDriver1",
+        "params": [],
+        "ret": "boolean"
+      },
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UserProfileManager.isDriver2",
+      "kind": "method",
+      "of": "framework.UserProfileManager",
+      "find": {
+        "name": "isDriver2",
+        "params": [],
+        "ret": "boolean"
+      },
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UserProfileManager.isGuest",
+      "kind": "method",
+      "of": "framework.UserProfileManager",
+      "find": {
+        "name": "isGuest",
+        "params": [],
+        "ret": "boolean"
+      },
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UserProfileListener",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.userprofile.UserProfileListener"
+      },
+      "about": "the callbacks apps register with the manager (SystemUI, settings, media apps ...)"
+    },
+    {
+      "id": "framework.UserProfileListener.onUserSwitched",
+      "kind": "method",
+      "of": "framework.UserProfileListener",
+      "find": {
+        "name": "onUserSwitched",
+        "params": [
+          "int",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(new profile, ?): the driver profile changed, in every process that listens",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.UserProfileListener.onUserTypeChanged",
+      "kind": "method",
+      "of": "framework.UserProfileListener",
+      "find": {
+        "name": "onUserTypeChanged",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(new profile)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.MicomClusterService",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.micom.ClusterService"
+      },
+      "about": "the cluster service in system_server: every media app sends its now-playing here for the cluster and HUD, so one hook sees all sources. Call status (caller name, number) is left out on purpose"
+    },
+    {
+      "id": "framework.MicomClusterService.updateClusterInfo",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateClusterInfo",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(mode, track, seconds, title, user input): mode is the source (framework.ModeType)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.MicomClusterService.updateClusterWithArtistInfo",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateClusterWithArtistInfo",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(mode, track, seconds, title, artist, user input)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.MicomClusterService.updateClusterWithFolderInfo",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateClusterWithFolderInfo",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(mode, track, seconds, title, folder, user input)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.MicomClusterService.updateClusterInfoWithArtistForMusicStreaming",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateClusterInfoWithArtistForMusicStreaming",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(mode, track, seconds, HUD title, cluster title, artist, user input): the streaming apps' form",
+      "allow": "change"
+    },
+    {
+      "id": "framework.MicomClusterService.updateClusterRadioInfo",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateClusterRadioInfo",
+        "params": [
+          "int",
+          "int",
+          "java.lang.String",
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "(mode, channel or frequency, station, user input)",
+      "allow": "change"
+    },
+    {
+      "id": "framework.ModeType",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.mode.ModeConstants$ModeType"
+      },
+      "about": "the car's mode (source) numbers: AM 0x4, DAB 0xe, IPOD 0x34, BLUETOOTH 0x36, DIPO (CarPlay) 0x73, GPM (Android Auto) 0x74 ..."
+    },
+    {
+      "id": "framework.ModeType.toString",
+      "kind": "method",
+      "of": "framework.ModeType",
+      "find": {
+        "name": "toString",
+        "params": [
+          "int"
+        ],
+        "ret": "java.lang.String",
+        "static": true
+      },
+      "about": "a mode's name"
+    },
+    {
+      "id": "framework.WindowManagerImpl",
+      "kind": "class",
+      "find": {
+        "name": "android.view.WindowManagerImpl"
+      }
+    },
+    {
+      "id": "framework.WindowManagerImpl.addView",
+      "kind": "method",
+      "of": "framework.WindowManagerImpl",
+      "find": {
+        "name": "addView",
+        "params": [
+          "android.view.View",
+          "android.view.ViewGroup$LayoutParams"
+        ],
+        "ret": "void"
+      },
+      "about": "every window an app adds (popups, OSDs, the panel's windows); the params carry its type and title",
+      "allow": "change"
+    },
+    {
+      "id": "framework.CarServices.vehicleOption",
+      "kind": "field",
+      "of": "framework.CarServices",
+      "find": {
+        "name": "VEHICLEOPTION_SERVICE",
+        "type": "java.lang.String",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.VehicleOptionService",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.vehicleoption.IVehicleOptionService"
+      },
+      "about": "the head unit's variant options: what this car was built with, as its variant code says (com.hkmc.vehicleoption)"
+    },
+    {
+      "id": "framework.VehicleOptionService.getVehicleOption",
+      "kind": "method",
+      "of": "framework.VehicleOptionService",
+      "find": {
+        "name": "getVehicleOption",
+        "params": [
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "(option id) the stored value, -1 for an id past the list; the ids are VehicleOptionManager's",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.VehicleOptionServiceStub",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.vehicleoption.IVehicleOptionService$Stub"
+      }
+    },
+    {
+      "id": "framework.VehicleOptionServiceStub.asInterface",
+      "kind": "method",
+      "of": "framework.VehicleOptionServiceStub",
+      "find": {
+        "name": "asInterface",
+        "params": [
+          "android.os.IBinder"
+        ],
+        "ret": "@framework.VehicleOptionService",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.VehicleOptionManager",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.vehicleoption.VehicleOptionManager"
+      },
+      "about": "the names of the variant option ids"
+    },
+    {
+      "id": "framework.VehicleOptionManager.doors",
+      "kind": "field",
+      "of": "framework.VehicleOptionManager",
+      "find": {
+        "name": "CPU_VAR_OPT2_DOOR",
+        "type": "int",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.VehicleOptionManager.rearCamera",
+      "kind": "field",
+      "of": "framework.VehicleOptionManager",
+      "find": {
+        "name": "CPU_VAR_OPT3_RRCAM",
+        "type": "int",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.VehicleOptionManager.rightHandDrive",
+      "kind": "field",
+      "of": "framework.VehicleOptionManager",
+      "find": {
+        "name": "CPU_VAR_OPT4_RHD",
+        "type": "int",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.SystemService.vehicleTrimInfo",
+      "kind": "method",
+      "of": "framework.SystemService",
+      "find": {
+        "name": "getVehicleTrimInfo",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the trim byte the MICOM reports for this car (meanings not worked out: Car Reports across trims will tell)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.CarServices.audioSetup",
+      "kind": "field",
+      "of": "framework.CarServices",
+      "find": {
+        "name": "AUDIOSETUP_SERVICE",
+        "type": "java.lang.String",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.MicomAudioService",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.media.IMicomAudioService"
+      },
+      "about": "the car's audio service (volumes, streams, mute), which sends each volume step to the amplifier; Android's own stream volumes stay fixed on these cars"
+    },
+    {
+      "id": "framework.MicomAudioService.volume",
+      "kind": "method",
+      "of": "framework.MicomAudioService",
+      "find": {
+        "name": "getVolume",
+        "params": [
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "(stream, flags) a stream's volume as the service keeps it, the number the volume strip shows (flags 0); -1 for no source",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.MicomAudioService.currentStream",
+      "kind": "method",
+      "of": "framework.MicomAudioService",
+      "find": {
+        "name": "getCurStreamType",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the stream playing now (MicomStreamType: AAMUSIC, DiPOMUSIC, AVOFF when no source plays ...)",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.MicomAudioService.knobStream",
+      "kind": "method",
+      "of": "framework.MicomAudioService",
+      "find": {
+        "name": "getVolumeControlEnabledStream",
+        "params": [],
+        "ret": "int"
+      },
+      "about": "the call, ring or Bluetooth stream the volume knob controls while one is active; -1 otherwise",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.MicomAudioService.userMuted",
+      "kind": "method",
+      "of": "framework.MicomAudioService",
+      "find": {
+        "name": "getUserMuteState",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "the owner muted the audio",
+      "allow": "observe"
+    },
+    {
+      "id": "framework.MicomAudioServiceStub",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.media.IMicomAudioService$Stub"
+      }
+    },
+    {
+      "id": "framework.MicomAudioServiceStub.asInterface",
+      "kind": "method",
+      "of": "framework.MicomAudioServiceStub",
+      "find": {
+        "name": "asInterface",
+        "params": [
+          "android.os.IBinder"
+        ],
+        "ret": "@framework.MicomAudioService",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.MicomStreamType",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.media.MicomAudioManagerConstant$StreamType"
+      },
+      "about": "the audio service's stream numbers, by name"
+    },
+    {
+      "id": "framework.MicomStreamType.avOff",
+      "kind": "field",
+      "of": "framework.MicomStreamType",
+      "find": {
+        "name": "AVOFF",
+        "type": "int",
+        "static": true
+      }
+    },
+    {
+      "id": "framework.PgsService.isReverseStatus",
+      "kind": "method",
+      "of": "framework.PgsService",
+      "find": {
+        "name": "isReverseStatus",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "true while reverse camera / reverse gear view is active",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.PgsService.isDrivingRearViewOn",
+      "kind": "method",
+      "of": "framework.PgsService",
+      "find": {
+        "name": "isDrivingRearViewOn",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "true while Driving Rear View Monitor (DRVM) is on screen",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.PgsService.isFrontViewOn",
+      "kind": "method",
+      "of": "framework.PgsService",
+      "find": {
+        "name": "isFrontViewOn",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "true while front / surround camera view is on screen",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "framework.ModeManager",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.mode.ModeManager"
+      },
+      "about": "the car's foreground mode API (media, radio, projection)"
+    },
+    {
+      "id": "framework.ModeManager.new",
+      "kind": "ctor",
+      "of": "framework.ModeManager",
+      "find": {
+        "params": [
+          "android.content.Context"
+        ]
+      }
+    },
+    {
+      "id": "framework.ModeManager.currentMode",
+      "kind": "method",
+      "of": "framework.ModeManager",
       "find": {
         "name": "getCurrentMode",
         "params": [],
@@ -2798,7 +3896,7 @@
       "about": "active foreground mode (54 Bluetooth Audio, 115 CarPlay, 116 Android Auto on US Ioniq 5 260507/260903); read-only query, do not hook as change/replace"
     },
     {
-      "id": "framework.mode_iface",
+      "id": "framework.ModeService",
       "kind": "class",
       "find": {
         "name": "com.hkmc.mode.IModeManager"
@@ -2806,29 +3904,29 @@
       "about": "mode binder interface"
     },
     {
-      "id": "framework.mode_iface_stub",
+      "id": "framework.ModeServiceStub",
       "kind": "class",
       "find": {
         "name": "com.hkmc.mode.IModeManager$Stub"
       }
     },
     {
-      "id": "framework.mode_iface_stub.as_interface",
+      "id": "framework.ModeServiceStub.asInterface",
       "kind": "method",
-      "of": "framework.mode_iface_stub",
+      "of": "framework.ModeServiceStub",
       "find": {
         "name": "asInterface",
         "params": [
           "android.os.IBinder"
         ],
-        "ret": "@framework.mode_iface",
+        "ret": "@framework.ModeService",
         "static": true
       }
     },
     {
-      "id": "framework.mode_iface.current_mode",
+      "id": "framework.ModeService.currentMode",
       "kind": "method",
-      "of": "framework.mode_iface",
+      "of": "framework.ModeService",
       "find": {
         "name": "getCurrentMode",
         "params": [],
@@ -2836,7 +3934,7 @@
       }
     },
     {
-      "id": "framework.micom_audio",
+      "id": "framework.MicomAudioManager",
       "kind": "class",
       "find": {
         "name": "com.hkmc.media.MicomAudioManager"
@@ -2844,9 +3942,9 @@
       "about": "the car's MICOM audio routing API"
     },
     {
-      "id": "framework.micom_audio.new",
+      "id": "framework.MicomAudioManager.new",
       "kind": "ctor",
-      "of": "framework.micom_audio",
+      "of": "framework.MicomAudioManager",
       "find": {
         "params": [
           "android.content.Context"
@@ -2854,9 +3952,9 @@
       }
     },
     {
-      "id": "framework.micom_audio.mode",
+      "id": "framework.MicomAudioManager.audioMode",
       "kind": "method",
-      "of": "framework.micom_audio",
+      "of": "framework.MicomAudioManager",
       "find": {
         "name": "getAudioMode",
         "params": [],

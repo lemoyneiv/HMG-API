@@ -136,6 +136,24 @@ eng remove demo; check "remove a mod with symlinks in its folder" 0 $rc
 check "... the mod's folder is gone" no "$([ -e $R/data/hmgapi/mods/demo ] && echo yes || echo no)"
 check "... what the links pointed at is all still there" "keep keep" "$(cat $T/victim/sub/file $T/victim/top 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
 
+# a new author key: the installed key hands the mod over (key-handover.json, Signing handover)
+mk 1.0.0; sig sign $T/m $T/author.key > /dev/null; pkg $T/m $T/k1.zip
+eng install $T/k1.zip; check "key move: installed by the old key" 0 $rc
+sig keygen $T/new.key > /dev/null; N=$(sig uuid $T/new.key)
+mk 1.1.0; sig sign $T/m $T/new.key > /dev/null; pkg $T/m $T/k2.zip
+eng install $T/k2.zip; check "a new key without a handover: refused" 3 $rc; has "... says why" "signed by a different author (uuid $N, installed mod has $U); no key-handover.json" "$out"
+mk 1.1.0; sig handover $T/m $T/other.key $T/new.key.pub > /dev/null; sig sign $T/m $T/new.key > /dev/null; pkg $T/m $T/k3.zip
+eng install $T/k3.zip; check "a handover from a key that isn't the installed one: refused" 3 $rc
+mk 1.1.0; sig handover $T/m $T/author.key $T/new.key.pub > /dev/null; sig sign $T/m $T/new.key > /dev/null; pkg $T/m $T/k4.zip
+eng install $T/k4.zip --uuid $U; check "handed over by the installed key (expected: the installed key, as release updates pass)" 0 $rc
+has "... says the key moves" "key      demo moves to author key $N, handed over by the installed key $U" "$out"
+check "... the new key is the installed one" "$N" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' $R/data/hmgapi/mods/demo/META-HMGAPI/manifest.json)"
+mk 1.2.0; sig sign $T/m $T/author.key > /dev/null; pkg $T/m $T/k5.zip
+eng install $T/k5.zip; check "after the move, the old key: refused" 3 $rc
+mk 1.2.0; sig handover $T/m $T/author.key $T/new.key.pub > /dev/null; sig sign $T/m $T/new.key > /dev/null; pkg $T/m $T/k6.zip
+eng install $T/k6.zip --uuid $N; check "the new key's next release (expected: the catalogue's new key)" 0 $rc
+hasnt "... no move this time" "moves to author key" "$out"
+eng remove demo > /dev/null
 # optional "requires": a note, not an "install it first"
 mk 1.0.0; printf '{"id": "demo", "version": "1.0.0", "hmgapi": ">=1.0.0", "requires": [{"id": "wire", "version": ">=2", "optional": true, "adds": "preconditioning"}, "base"]}\n' > $T/m/mod.json
 sig sign $T/m $T/author.key > /dev/null; pkg $T/m $T/opt.zip

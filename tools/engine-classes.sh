@@ -6,5 +6,6 @@
 if [ -n "$HMGAPI_TEST_ENGINE" ] && [ -d "$HMGAPI_TEST_ENGINE/hmgapi/engine" ]; then
     cp -R "$HMGAPI_TEST_ENGINE/." "$1/"
 else
+    . tools/env.sh   # its javac: JDK 17 where there is one (some tests give these classes to d8)
     javac --release 8 -Xlint:-options -nowarn -d "$1" core/runtime/java/hmgapi/engine/*.java
 fi

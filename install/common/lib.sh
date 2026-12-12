@@ -9,6 +9,90 @@ HOOK_END="# HMGAPI_HOOK end"
 log() { echo "$1"; echo "$1" >> "$LOG" 2>/dev/null; }
 sum() { set -- $(md5 "$1" 2>/dev/null); echo "$1"; }
 
+# One install or uninstall at a time. The USB stick can start one (Engineering Mode's DSP
+# OTA) while NEMESIS offers the same package from it, and the app, adb and NEMESIS packages
+# all call these scripts too. A folder on tmpfs (/dev): a run cut off by a power loss never
+# blocks the next boot. Its pid file names the holder; one that's gone (that pid is no
+# longer one of these scripts) is taken over. Given back when the script exits, however.
+INSTALL_LOCK=$ROOT/dev/.hmgapi-install
+LOCK_BUSY="FAIL: another HMG-API install or uninstall just started. Nothing was changed: wait for it to finish."
+# the lock's holder, written whole (beside, then renamed): a reader never sees half a pid
+lock_pid() {
+    echo $$ > "$INSTALL_LOCK/pid.$$" && mv "$INSTALL_LOCK/pid.$$" "$INSTALL_LOCK/pid"
+}
+# a pid that's one of these scripts (install.sh or uninstall.sh; the USB stick runs install.sh
+# as its own process). boot.sh has the same test for a progress file left running (keep the two alike)
+lock_live() {
+    [ -n "$1" ] && [ "$1" != $$ ] && grep -q install.sh "/proc/$1/cmdline" 2>/dev/null
+}
+# install.sh's and uninstall.sh's exit code when another run has the lock (or may have it: a stuck
+# one): the USB stick then stops without its restart, which would cut that run off (isaacwisdom on
+# #478), and the app says so. Not 75 or 76: those are gear_gate's (not in P, no reading), which the
+# stick and the app read too (AwsomeFox on #478)
+LOCK_HELD=77
+LOCK_STUCK="FAIL: another HMG-API install or uninstall has the lock, or one that was cut off left it. Nothing was changed: wait for it to finish, or restart the head unit."
+# a run that stops while taking a stale lock over: removes its own marker and, only then, take/
+# (never another run's take/: AwsomeFox on #478)
+lock_untake() {
+    rmdir "$INSTALL_LOCK/take/$$" 2>/dev/null && rmdir "$INSTALL_LOCK/take" 2>/dev/null
+}
+install_lock() {
+    local p q m try=0
+    [ -z "$ROOT" ] || mkdir -p "$ROOT/dev"
+    while :; do
+        try=$((try + 1))
+        if mkdir "$INSTALL_LOCK" 2>/dev/null; then
+            # its pid written, or this run doesn't go on (the folder went away under it)
+            lock_pid || { log "FAIL: couldn't take the install lock ($INSTALL_LOCK). Nothing was changed."; exit 1; }
+            break
+        fi
+        # gone again by now: its holder just finished, so one more try gets it. Still none
+        # after that: /dev can't be written, not another install
+        if [ ! -d "$INSTALL_LOCK" ]; then
+            [ $try -lt 2 ] && continue
+            log "FAIL: couldn't take the install lock ($INSTALL_LOCK). Nothing was changed."; exit 1
+        fi
+        p=$(cat "$INSTALL_LOCK/pid" 2>/dev/null)
+        # no pid yet: its holder may be between its mkdir and writing the pid; read it again
+        [ -n "$p" ] || { sleep 1; p=$(cat "$INSTALL_LOCK/pid" 2>/dev/null); }
+        if [ -z "$p" ]; then
+            # released in the meantime: try again
+            [ -d "$INSTALL_LOCK" ] || { [ $try -lt 2 ] && continue; }
+            # still none: a holder that's slow to write it, or one cut off right after its
+            # mkdir. They can't be told apart, so it's never taken over (a restart clears /dev)
+            log "$LOCK_STUCK"; exit $LOCK_HELD
+        fi
+        if lock_live "$p"; then
+            log "FAIL: another HMG-API install or uninstall is running (pid $p). Nothing was changed: wait for it to finish."
+            exit $LOCK_HELD
+        fi
+        # A stale lock is taken over where it is: the folder stays, so there's never a moment
+        # with no lock for a third run to take. Only one run may take it over: the one whose
+        # mkdir of its take/ folder succeeds; inside, its own marker (its pid) says whose take/
+        # it is. A holder that's alive never has a take/ (it got the lock by its own mkdir).
+        # Under take/, the pid is read again: if it isn't the stale one found above, someone
+        # took the lock in the meantime, and this run stops.
+        if ! mkdir "$INSTALL_LOCK/take" 2>/dev/null; then
+            [ -d "$INSTALL_LOCK" ] || { [ $try -lt 2 ] && continue; }   # released meanwhile: try again
+            # another run's takeover: going on (wait), or cut off midway (stays until a restart)
+            for m in "$INSTALL_LOCK"/take/*; do
+                lock_live "${m##*/}" && { log "$LOCK_BUSY"; exit $LOCK_HELD; }
+            done
+            log "$LOCK_STUCK"; exit $LOCK_HELD
+        fi
+        # no marker: its take/ went with the lock (a holder's trap). The take/ there now may be
+        # another run's, before its marker: left alone (AwsomeFox on #478)
+        mkdir "$INSTALL_LOCK/take/$$" 2>/dev/null || { log "$LOCK_BUSY"; exit $LOCK_HELD; }
+        q=$(cat "$INSTALL_LOCK/pid" 2>/dev/null)
+        if [ "$q" != "$p" ] || lock_live "$q"; then
+            lock_untake; log "$LOCK_BUSY"; exit $LOCK_HELD
+        fi
+        lock_pid || { lock_untake; log "$LOCK_BUSY"; exit $LOCK_HELD; }
+        lock_untake
+        break
+    done
+    trap 'rm -rf "$INSTALL_LOCK"' EXIT
+}
 # The gear from the car's own system service, with no map, hook or patched file (and no
 # HMG-API vehicle service): com.hkmc.micom.system's getGearPStatus, transaction 36. The number
 # comes from the build (ISystemService.Stub's TRANSACTION_getGearPStatus), so it's asked only on

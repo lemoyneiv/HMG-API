@@ -55,6 +55,16 @@ printf '{"enabled": {"watch": true, "change": true}}\n' > $D/settings/hmgapi.jso
 eng plan
 hasnt "a mod observing a point mapped on this car: loads" "watch: " "$(echo "$out" | grep -i 'not loaded\|refused' || true)"
 has "a mod changing one: not loaded, and why" "test.a.later is mapped on this car only, which is enough for observe hooks: a change hook needs it in HMG-API's map" "$out"
+# the points' limits (point-allow.txt, else the catalogue beside the maps): with neither, the plan says so
+has "no point-allow.txt and no catalogue: the plan says no point is limited" "hook point limits unknown (can't read point-allow.txt or the catalogue" "$out"
+printf 'test.a.later observe\n' > $D/maps/point-allow.txt
+eng plan; hasnt "... with point-allow.txt: nothing to say" "hook point limits unknown" "$out"
+has "... and its limit holds" "hooks    change: hook point test.a.later allows observe hooks only" "$out"
+rm $D/maps/point-allow.txt; mkdir -p $D/maps/catalogue
+printf '{"app": "test", "points": [{"id": "test.a.later", "kind": "field", "of": "test.a", "allow": "observe"}]}\n' > $D/maps/catalogue/test.json
+eng plan; hasnt "... without it, the catalogue's limits: nothing to say" "hook point limits unknown" "$out"
+has "... and its limit holds" "hooks    change: hook point test.a.later allows observe hooks only" "$out"
+rm -r $D/maps/catalogue
 mkdir -p $D/settings/allow; touch $D/settings/allow/testing_maps
 eng plan; hasnt "with \"Try unchecked maps\": loads" "mapped on this car only" "$out"
 eng map; has "... and the map says they're for everything" "2 point(s) mapped on this car, 1 point(s) not mapped" "$out"

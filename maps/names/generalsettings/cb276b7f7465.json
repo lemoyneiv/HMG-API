@@ -1,0 +1,34 @@
+{
+  "app": "generalsettings",
+  "name_set": "cb276b7f7465",
+  "files": [
+    "/system/app/GeneralSettings.odex"
+  ],
+  "points": {
+    "generalsettings.GeneralSettingService": {
+      "class": "com.android.generalsettings.GeneralSettingService"
+    },
+    "generalsettings.GeneralSettingService.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "generalsettings.GeneralSettingService.onDestroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "generalsettings.GeneralSettingService.onStartCommand": {
+      "method": "onStartCommand",
+      "params": [
+        "android.content.Intent",
+        "int",
+        "int"
+      ],
+      "ret": "int",
+      "static": false
+    }
+  }
+}

@@ -126,7 +126,7 @@ def main():
     reps = []
     for f in a.reports:
         try:
-            r = mapping(json.load(open(f)), f)
+            r = mapping(maplib.current_ids(json.load(open(f))), f)   # a report from an older HMG-API: today's ids
         except (OSError, ValueError) as e:
             sys.exit('%s: %s' % (f, e))
         if r.get('report') != 'hmgapi car report 1' or 'map_car' not in r:
@@ -137,7 +137,7 @@ def main():
         for key in ('points', 'files', 'app_files'):
             mapping(mc.get(key), '%s: map_car.%s' % (f, key))
         for pid in mc['points']:
-            if pid.split('.')[0] not in mc['app_files']:
+            if maplib.aliases()[1].get(pid.split('.')[0], pid.split('.')[0]) not in mc['app_files']:
                 sys.exit('%s: point %s has no app_files entry' % (f, pid))
         for path, md5 in mc['files'].items():
             if not isinstance(md5, str) or not re.fullmatch(r'[0-9a-fA-F]{32}', md5):
@@ -210,6 +210,25 @@ def main():
         car['missing'] = dict(sorted(missing.items()))
     if by_ref:
         car['by_reference'] = sorted(by_ref)
+    # the unit's name sets (Car Reports from HMG-API 2.0 on): known ones mean the names are already
+    # mapped; `maplib.py namesets` moves the build to the name set form with them
+    # Each app's name set from the reports whose files for that app are the winning md5s, never
+    # from an outvoted one (isaacwisdom on #524): its names may be another build's. Reports that
+    # agree on the files but not on the name set: that app's is left out (the stock files settle it).
+    ns = {}
+    for app in sorted(by_app):
+        paths = (mc['app_files'].get(app) or {}).get('files') or []
+        sets = {r['map_car'].get('namesets', {}).get(app) for _, r in reps
+                if all(r['map_car']['files'].get(p) == files.get(p) for p in paths)} - {None}
+        if len(sets) == 1:
+            ns[app] = sets.pop()
+        elif len(sets) > 1:
+            print('name sets: %s left out: the reports with its winning files disagree (%s)' % (app, ', '.join(sorted(sets))))
+    if ns:
+        car['reported_namesets'] = dict(sorted(ns.items()))
+        known = [app for app, n in sorted(ns.items()) if os.path.isfile(maplib.names_file(a.maps, app, n))]
+        new = sorted(set(ns) - set(known))
+        print('name sets: %d of %d apps already mapped%s' % (len(known), len(ns), ('; new: ' + ', '.join(new)) if new else ''))
     base = maplib.base(a.maps)
     if base:   # the repo: base + this build's differences (tools/maplib.py)
         maplib.write_compact(d, car, {app: dict(sorted(e.items())) for app, e in by_app.items()}, base)

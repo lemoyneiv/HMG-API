@@ -1,5 +1,5 @@
 /* libhmgapi_fetch.so: one HTTPS request, or one DNS query, for HMG-API's engine (hmgapi.engine.NativeFetch):
- * the catalogue, mod packages and HMG-API releases, over home Wi-Fi only (Catalog).
+ * the catalogue, mod zips and HMG-API releases, over home Wi-Fi only (Catalog).
  *
  * Android 4.4's Java TLS shares no cipher suite with GitHub, but the unit's own libssl.so
  * (OpenSSL 1.0.1) has TLS 1.2 with ECDHE and AES-GCM. This opens a TCP connection, does the
@@ -9,7 +9,7 @@
  *
  * The server's certificate is NOT checked here: the unit's 2013 root store doesn't know GitHub's
  * roots and its clock isn't reliable. Nothing fetched is trusted because of where it came from:
- * a package must have the SHA-256 its catalogue entry names, and the engine checks its signature
+ * a mod zip must have the SHA-256 its catalogue entry names, and the engine checks its signature
  * (the installed mod's author key; HMG-API's release key for HMG-API itself) and refuses a
  * downgrade. A hostile network can make a check find nothing, not get code installed.
  *

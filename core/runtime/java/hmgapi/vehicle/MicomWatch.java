@@ -70,12 +70,12 @@ final class MicomWatch extends com.hkmc.micom.IMicomDataCallback.Stub {
         }
         for (Integer c : new HashSet<Integer>(on)) {
             if (next.contains(c)) continue;
-            call(svc, "framework.micomdata_service.unregister", c);
+            call(svc, "framework.MicomDataService.unregister", c);
             on.remove(c);
         }
         for (Integer c : next) {
             if (on.contains(c)) continue;
-            if (Boolean.TRUE.equals(call(svc, "framework.micomdata_service.register", c))) on.add(c);
+            if (Boolean.TRUE.equals(call(svc, "framework.MicomDataService.register", c))) on.add(c);
         }
         line("# watching " + (on.isEmpty() ? "nothing" : on.size() + " categor" + (on.size() == 1 ? "y" : "ies")) + " (" + (want.isEmpty() ? "off" : want) + ")");
         if (on.isEmpty()) close();
@@ -84,9 +84,9 @@ final class MicomWatch extends com.hkmc.micom.IMicomDataCallback.Stub {
 
     Object service() {
         try {
-            String name = (String) Points.get(null, "framework.car_services.micom_data", null);
-            IBinder b = (IBinder) Points.call(null, "framework.service_manager.get_service", null, name);
-            return b == null ? null : Points.call(null, "framework.micomdata_service_stub.as_interface", null, b);
+            String name = (String) Points.get(null, "framework.CarServices.micomData", null);
+            IBinder b = (IBinder) Points.call(null, "framework.ServiceManager.getService", null, name);
+            return b == null ? null : Points.call(null, "framework.MicomDataServiceStub.asInterface", null, b);
         } catch (Throwable t) {
             System.out.println("vehicle: MICOM data service: " + t);
             return null;

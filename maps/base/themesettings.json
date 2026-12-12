@@ -1,25 +1,25 @@
 {
-  "themesettings.split_item": {
+  "themesettings.SplitItem": {
     "class": "com.android.themesettings.splitscreensettings.SplitScreenItem"
   },
-  "themesettings.split_item.new": {
+  "themesettings.SplitItem.new": {
     "ctor": [
       "int",
       "java.lang.String",
       "boolean"
     ]
   },
-  "themesettings.split_item.type": {
+  "themesettings.SplitItem.type": {
     "method": "gl",
     "params": [],
     "ret": "int",
     "static": false,
     "sig": "4425414b67eb43ee"
   },
-  "themesettings.split_items": {
+  "themesettings.SplitItems": {
     "class": "com.android.themesettings.splitscreensettings.e"
   },
-  "themesettings.split_items.available": {
+  "themesettings.SplitItems.available": {
     "method": "a",
     "params": [
       "int",
@@ -28,7 +28,7 @@
     "ret": "boolean",
     "static": true
   },
-  "themesettings.split_items.make": {
+  "themesettings.SplitItems.make": {
     "method": "a",
     "params": [
       "android.content.Context",
@@ -37,7 +37,7 @@
     "ret": "java.util.ArrayList",
     "static": true
   },
-  "themesettings.split_items.string_id": {
+  "themesettings.SplitItems.stringId": {
     "method": "s",
     "params": [
       "int"
@@ -45,7 +45,7 @@
     "ret": "int",
     "static": true
   },
-  "themesettings.split_items.view_name": {
+  "themesettings.SplitItems.viewName": {
     "method": "d",
     "params": [
       "android.content.Context",

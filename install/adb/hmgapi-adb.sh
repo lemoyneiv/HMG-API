@@ -3,9 +3,8 @@
 #   ./hmgapi-adb.sh install            install or update (HMG-API's payload/ next to this script)
 #   ./hmgapi-adb.sh uninstall [--purge] everything back to stock (--purge: also /data/hmgapi)
 #   ./hmgapi-adb.sh status             what's installed
-# Root comes from hmgapid once HMG-API is installed; the first install needs
-# NEMESIS (its daemon, through a non-SUID copy: the SUID nemesis is a weak root
-# from adb). HMGAPI_FORCE=1 is passed on (see install.sh; maintainers only). Restart the head unit afterwards.
+# Root comes from hmgapid, so HMG-API has to be installed already (the USB stick does
+# the first install); then this updates, uninstalls and reports. HMGAPI_FORCE=1 is passed on (see install.sh; maintainers only). Restart the head unit afterwards.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 P=${HMGAPI_PAYLOAD:-$HERE/payload}
@@ -21,12 +20,8 @@ adb get-state >/dev/null 2>&1 || { echo "no head unit on adb (adb devices shows 
 if adb shell "/system/bin/hmgapid ping >/dev/null 2>&1 && echo yes" | grep -q yes; then
     root() { adb shell "/system/bin/hmgapid sh '$1'"; }
     how=hmgapid
-elif adb shell "[ -x /system/xbin/nemesis ] && echo yes" | grep -q yes; then
-    adb shell "cp /system/xbin/nemesis /data/local/tmp/nemesis-d && chmod 755 /data/local/tmp/nemesis-d"
-    root() { adb shell "/data/local/tmp/nemesis-d root -c '$1'"; }
-    how=NEMESIS
 else
-    echo "no root on this unit: the first install needs NEMESIS (or HMG-API's USB stick)"
+    echo "HMG-API isn't running on this unit, so there's no root over adb: install it with the USB stick (hmgapi-<version>-usb.zip) first, then adb works for updates and the rest"
     exit 1
 fi
 F=${HMGAPI_FORCE:+HMGAPI_FORCE=1 }

@@ -10,45 +10,72 @@
     "NEEV23SE.USA."
   ],
   "status": "mapped",
-  "verified": null,
   "files": {
+    "/system/app/HKMC_GPM.odex": "6e67470f8ccd5afcd6c1408ac3fd9459",
+    "/system/framework/com.broadcom.bt.jar": "dbf374aa8bde80fad95746a67719ce51",
     "/system/app/HKMC_BtSettings.odex": "661dd038eec9b9f7568bcfa2183e5036",
     "/system/app/ButtonSettings.odex": "21c7ae0f9590796f865f531740fb5796",
     "/system/app/HKMC_DiPO.odex": "460433b8ec27354f5b787d2382e7efaf",
     "/system/framework/com.tcc.iap2.odex": "b866884af0aa36badb52dc903d53bf8c",
-    "/system/framework/com.broadcom.bt.jar": "dbf374aa8bde80fad95746a67719ce51",
     "/system/framework/framework.odex": "ef3de2b3b992c98d6f1a6794ea9d5884",
     "/system/framework/core.odex": "750a2e232d710327e45f332d79b2de12",
     "/system/framework/framework2.odex": "5c1561053c0d72fdac24b169819e75dd",
     "/system/framework/automotive.odex": "85f94dc6b9f7b331b8edcb0ec2183261",
     "/system/framework/com.hkmc.ext.hcan.odex": "c4638b2befbabce418d2664f4e7ec304",
     "/system/framework/automotive-service.odex": "23e123f1cc296943b32391a70b2f20f5",
-    "/system/app/HKMC_GPM.odex": "6e67470f8ccd5afcd6c1408ac3fd9459",
     "/system/app/HKMC_HomeSetting_WP.odex": "b0d6dd8e5fdf96f8df184ca0d1b07e13",
     "/system/app/Iap2ServerApp.odex": "43c40662352937dd2c25a154dfa60b9d",
     "/system/app/Launcher_WP3.odex": "9658455d18d97b27da0813ab40c84f15",
+    "/system/app/HKMC_Navi_ExSL.odex": "0617cbf37079ec5c2e6408f1fb7862b9",
+    "/system/app/PhoneProjection.odex": "784343fea8c86d7b0bf3d7e3bb66d682",
     "/system/app/RightScreenHome.odex": "a46717495f957dab68b96cf6c9a01d4a",
     "/system/app/Settings_W.odex": "7200707ab2f925db116279558a02d687",
     "/system/app/ThemeSettings.odex": "6fee83e6e51d9cc4ea14e54cf637eb70"
   },
   "apps": [
-    "btsettings",
+    "androidauto",
+    "bluetoothsettings",
+    "btaudio",
     "buttonsettings",
-    "dipo",
+    "carplay",
+    "climate",
+    "displaysettings",
+    "ev",
     "framework",
-    "gpm",
-    "homesetting",
+    "generalsettings",
+    "homesettings",
     "iap2",
     "launcher",
-    "panel",
-    "settings",
-    "themesettings"
+    "mediagate",
+    "navigation",
+    "phoneprojection",
+    "rightscreen",
+    "soundsettings",
+    "systemsettings",
+    "systemui",
+    "themesettings",
+    "usbmusic",
+    "vehiclesettings",
+    "voice"
   ],
   "app_files": {
-    "btsettings": {
+    "androidauto": {
+      "package": "com.google.android.projection.sink",
+      "files": [
+        "/system/app/HKMC_GPM.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "bluetoothsettings": {
       "package": "com.android.btsettings",
       "files": [
         "/system/app/HKMC_BtSettings.odex"
+      ]
+    },
+    "btaudio": {
+      "package": "com.daudio.av.app.btaudio.ui",
+      "files": [
+        "/system/app/BTAudio.odex"
       ]
     },
     "buttonsettings": {
@@ -57,12 +84,30 @@
         "/system/app/ButtonSettings.odex"
       ]
     },
-    "dipo": {
+    "carplay": {
       "package": "com.daudio.app.dipo",
       "files": [
         "/system/app/HKMC_DiPO.odex",
         "/system/framework/com.tcc.iap2.odex",
         "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "climate": {
+      "package": "com.hkmc.telematics.service.apps.climate",
+      "files": [
+        "/system/app/HKMC_Climate.odex"
+      ]
+    },
+    "displaysettings": {
+      "package": "com.android.displaysettings",
+      "files": [
+        "/system/app/DisplaySettings.odex"
+      ]
+    },
+    "ev": {
+      "package": "com.hkmc.daudio.app.ev3",
+      "files": [
+        "/system/app/HKMC_TAppEV3.odex"
       ]
     },
     "framework": {
@@ -76,14 +121,13 @@
         "/system/framework/automotive-service.odex"
       ]
     },
-    "gpm": {
-      "package": "com.google.android.projection.sink",
+    "generalsettings": {
+      "package": "com.android.generalsettings",
       "files": [
-        "/system/app/HKMC_GPM.odex",
-        "/system/framework/com.broadcom.bt.jar"
+        "/system/app/GeneralSettings.odex"
       ]
     },
-    "homesetting": {
+    "homesettings": {
       "package": "com.hkmc.system.app.homesetting",
       "files": [
         "/system/app/HKMC_HomeSetting_WP.odex"
@@ -101,16 +145,46 @@
         "/system/app/Launcher_WP3.odex"
       ]
     },
-    "panel": {
+    "mediagate": {
+      "package": "com.hkmc.av.app.mediagate",
+      "files": [
+        "/system/app/HKMC_MediaGate.odex"
+      ]
+    },
+    "navigation": {
+      "package": "com.mnsoft.navi",
+      "files": [
+        "/system/app/HKMC_Navi_ExSL.odex"
+      ]
+    },
+    "phoneprojection": {
+      "package": "com.daudio.app.phoneprojection",
+      "files": [
+        "/system/app/PhoneProjection.odex"
+      ]
+    },
+    "rightscreen": {
       "package": "com.mobis.splitscreen.right",
       "files": [
         "/system/app/RightScreenHome.odex"
       ]
     },
-    "settings": {
+    "soundsettings": {
+      "package": "com.android.soundsettings",
+      "files": [
+        "/system/app/SoundSettings.odex"
+      ]
+    },
+    "systemsettings": {
       "package": "com.android.settings",
       "files": [
         "/system/app/Settings_W.odex"
+      ]
+    },
+    "systemui": {
+      "package": "com.android.systemui",
+      "files": [
+        "/system/priv-app/SystemUI.odex"
       ]
     },
     "themesettings": {
@@ -118,6 +192,186 @@
       "files": [
         "/system/app/ThemeSettings.odex"
       ]
+    },
+    "usbmusic": {
+      "package": "com.daudio.av.app.usbmusic",
+      "files": [
+        "/system/app/HKMC_USBMusic.odex"
+      ]
+    },
+    "vehiclesettings": {
+      "package": "com.android.vehiclesettings",
+      "files": [
+        "/system/app/HKMC_VehicleSetting.odex"
+      ]
+    },
+    "voice": {
+      "package": "com.mobis.voicehandler",
+      "files": [
+        "/system/app/HKMC_VoiceHandler.odex"
+      ]
     }
+  },
+  "missing": {
+    "btaudio.BtMusicMainActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.context": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.openClimate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.openSeats": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.checkBox": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.setVisibility": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvSettingActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvSettingActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page.context": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page.view": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.UsbHostManager.usbDeviceAddedWithoutSerial": "0 methods match in com.android.server.usb.UsbHostManager",
+    "generalsettings.GeneralSettingService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.available": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.className": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.modeType": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.packageName": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.title": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.buildIcons": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.icons": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.canClose": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.confirm": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.container": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.init": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.windowParams": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.dismissListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.show": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.type": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupDismissListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupDismissListener.onDismiss": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupType": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingTabActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.menuItems": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.PttPushReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.PttPushReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it"
+  },
+  "namesets": {
+    "androidauto": "049a821bef36",
+    "bluetoothsettings": "e8174f9186fb",
+    "btaudio": "443fa0fcba01",
+    "buttonsettings": "ac57c539f75e",
+    "carplay": "a3e53ea391ed",
+    "climate": "939b4c20ee22",
+    "displaysettings": "5a719824d1f7",
+    "ev": "76eaf6545380",
+    "framework": "f89051d32fd2",
+    "generalsettings": "5cdae56932c0",
+    "homesettings": "e4f6369d4182",
+    "iap2": "c39ea47feaf0",
+    "launcher": "d1813b65f356",
+    "mediagate": "ba0bd8a27062",
+    "navigation": "ccceb63fb67a",
+    "phoneprojection": "c0c48d4caae7",
+    "rightscreen": "7e6dfe0863bb",
+    "soundsettings": "2bde9ebe3fac",
+    "systemsettings": "b880f70049e8",
+    "systemui": "9287f72faf81",
+    "themesettings": "136fb3afc90c",
+    "usbmusic": "df890b1d3ae3",
+    "vehiclesettings": "c5bacede0b35",
+    "voice": "1806e2380ada"
+  },
+  "sig": {
+    "bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable": "78dd9126b1e70d24",
+    "bluetoothsettings.ProjectionHelper.openDeviceConnections": "3992e4b2185762b2",
+    "bluetoothsettings.ProjectionHelper.openOtherPage": "188748786200352d",
+    "bluetoothsettings.ProjectionHelper.openWirelessPage": "4c117e3a11d56395",
+    "buttonsettings.Adapter.setBooleanList": "3a44d97a15ed5e2c",
+    "buttonsettings.Adapter.setListItems": "d7c9ebf06f7af4f2",
+    "buttonsettings.Row.isCheck": "fed9594b40ab3366",
+    "buttonsettings.Row.setCheck": "9efebe10e53335ea",
+    "buttonsettings.WheelScreen.setSelected": "defc58006c98c44c",
+    "carplay.Iap2Manager.bluetoothAddress": "2edc49e8aa876db7",
+    "carplay.Iap2Manager.setNotifications": "094ff907b5dded7c",
+    "iap2.Iap2Service.getComponent": "089f3907b547bb90",
+    "iap2.Iap2Service.receiveConnect": "952871bb0d50b32c",
+    "iap2.Iap2Service.receiveDisconnect": "cf5064196f995665",
+    "rightscreen.AvOffView.refresh": "b77aebf243ce29ff",
+    "rightscreen.AvOffView.show": "41558a0b4e1e660e",
+    "rightscreen.Home.buildViews": "1d313de826db318d",
+    "rightscreen.TestGate.on": "c65792efa099ac9e",
+    "themesettings.SplitItem.type": "4425414b67eb43ee"
+  },
+  "access": {
+    "buttonsettings.HeadScreen.keycode": [
+      "24043931b09ec301@0",
+      "aa70752cf0ba7445@0",
+      "b2caaf06decb7069@0",
+      "d7eccc4823a09663@4"
+    ],
+    "buttonsettings.WheelScreen.keycode": [
+      "2679b124aeb6a055@5",
+      "75f55cfa127a04ec@0",
+      "9257d5d1a13d9d46@0"
+    ],
+    "iap2.InitInfo.routeGuidance": [
+      "089f3907b547bb90@0",
+      "201ec18625941484@44",
+      "226aaf6de6a012a7@0",
+      "254cb8a64e06a746@1",
+      "2b8c6b5242f7f348@17",
+      "62a026752e39075e@18"
+    ],
+    "iap2.InitInfo.useVehicleInformation": [
+      "201ec18625941484@18",
+      "2b8c6b5242f7f348@13",
+      "62a026752e39075e@13",
+      "a72726db258dc77e@0"
+    ],
+    "iap2.InitInfo.useVehicleStatus": [
+      "201ec18625941484@16",
+      "25ad68f1f85fcadd@0",
+      "2b8c6b5242f7f348@12",
+      "2bcb456e80d77f80@1",
+      "62a026752e39075e@12",
+      "92268713974096ce@18",
+      "dfa1f68dcc0aba4b@0",
+      "eb3c4e55c54d0c0a@0"
+    ],
+    "rightscreen.Home.testPage": [
+      "1d313de826db318d@86",
+      "9c159e089ae577b9@45"
+    ]
   }
 }

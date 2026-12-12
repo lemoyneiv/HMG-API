@@ -67,8 +67,8 @@ final class HmgApi {
         Points.map = hmgapi.engine.CarMap.load("", new hmgapi.engine.SystemCheck.Facts("",
                 lj == null ? null : (java.util.Map<String, Object>) lj.get("car")), lj);
         i(Points.map.describe());
-        if (!Points.ready() || !Points.needAll("hooks", "framework.activity_thread.handle_bind_application",
-                "framework.app_bind_data.app_info", "framework.app_bind_data.process_name", "framework.activity_thread.initial_application")) {
+        if (!Points.ready() || !Points.needAll("hooks", "framework.ActivityThread.handleBindApplication",
+                "framework.AppBindData.appInfo", "framework.AppBindData.processName", "framework.ActivityThread.initialApplication")) {
             statusOnly();
             return;
         }
@@ -89,8 +89,8 @@ final class HmgApi {
                         // before the app's own code runs (Application.onCreate comes inside this method)
                         try {
                             Object data = param.args[0];
-                            String pkg = ((android.content.pm.ApplicationInfo) Points.get(null, "framework.app_bind_data.app_info", data)).packageName;
-                            String proc = (String) Points.get(null, "framework.app_bind_data.process_name", data);
+                            String pkg = ((android.content.pm.ApplicationInfo) Points.get(null, "framework.AppBindData.appInfo", data)).packageName;
+                            String proc = (String) Points.get(null, "framework.AppBindData.processName", data);
                             // a safety function's process: mods' hooks pass through from here on, nothing more is added
                             String why = hmgapi.engine.Protected.process(pkg, proc);
                             if (why != null) {
@@ -112,9 +112,9 @@ final class HmgApi {
                     protected void afterHookedMethod(Param param) {
                         try {
                             Object data = param.args[0];
-                            String pkg = ((android.content.pm.ApplicationInfo) Points.get(null, "framework.app_bind_data.app_info", data)).packageName;
-                            String proc = (String) Points.get(null, "framework.app_bind_data.process_name", data);
-                            Object app = Points.get(null, "framework.activity_thread.initial_application", param.thisObject);
+                            String pkg = ((android.content.pm.ApplicationInfo) Points.get(null, "framework.AppBindData.appInfo", data)).packageName;
+                            String proc = (String) Points.get(null, "framework.AppBindData.processName", data);
+                            Object app = Points.get(null, "framework.ActivityThread.initialApplication", param.thisObject);
                             ClassLoader cl = app == null ? null : (ClassLoader) Hooks.callMethod(app, "getClassLoader");
                             appLoaded(new LoadedApp(pkg, proc, cl, (Context) app));
                         } catch (Throwable t) {
@@ -123,7 +123,7 @@ final class HmgApi {
                     }
                 };
         bind.priority = Integer.MIN_VALUE;   // before every mod's hook on it: the protected check comes first
-        Points.hook(null, "framework.activity_thread.handle_bind_application", bind);
+        Points.hook(null, "framework.ActivityThread.handleBindApplication", bind);
         i("zygote: hooked ActivityThread.handleBindApplication");
     }
 
@@ -157,25 +157,25 @@ final class HmgApi {
             // always, even with no entries: the launcher's sync also clears items of removed mods
             // each feature hooks one app's points: all of them mapped on this car, or the feature is off
             if ("com.android.launcher3".equals(app.packageName)) {
-                if (Points.needAll("launcher entries", "launcher.menu_list", "launcher.menu_list.load",
-                        "launcher.menu_list.get_context", "launcher.menu_list.items", "launcher.menu_list.lock",
-                        "launcher.menu_entry", "launcher.menu_entry.new")) launcher(app.classLoader);
+                if (Points.needAll("launcher entries", "launcher.MenuList", "launcher.MenuList.load",
+                        "launcher.MenuList.getContext", "launcher.MenuList.items", "launcher.MenuList.lock",
+                        "launcher.MenuEntry", "launcher.MenuEntry.new")) launcher(app.classLoader);
             } else if ("com.hkmc.system.app.homesetting".equals(app.packageName)) {
-                if (Points.needAll("menu editor entries", "homesetting.edit_list", "homesetting.edit_list.load",
-                        "homesetting.edit_list.get_context", "homesetting.edit_list.items", "homesetting.edit_entry",
-                        "homesetting.edit_entry.new", "homesetting.edit_entry.get_class_name")) editor(app.classLoader);
+                if (Points.needAll("menu editor entries", "homesettings.EditList", "homesettings.EditList.load",
+                        "homesettings.EditList.getContext", "homesettings.EditList.items", "homesettings.EditEntry",
+                        "homesettings.EditEntry.new", "homesettings.EditEntry.getClassName")) editor(app.classLoader);
             } else if ("com.android.buttonsettings".equals(app.packageName)) {
                 if (Points.need("star key choices", "buttonsettings")) StarKey.settingsScreens(app.classLoader);
             } else if (Panel.PACKAGE.equals(app.packageName)) {
-                if (Points.need("side panel pages", "panel")) Panel.panel(app);
+                if (Points.need("side panel pages", "rightscreen")) Panel.panel(app);
             } else if ("com.android.themesettings".equals(app.packageName)) {
                 if (Points.need("split-screen editor", "themesettings")) Panel.editor(app.classLoader);
             } else if ("com.android.settings".equals(app.packageName)) {
-                if (Points.need("split-screen settings", "settings")) Panel.settings(app.classLoader);
+                if (Points.need("split-screen settings", "systemsettings")) Panel.settings(app.classLoader);
             } else if ("com.google.android.projection.sink".equals(app.packageName)) {
                 ProjectionHooks.gpm(app);   // needs only the points it hooks (ProjectionHooks.GPM_POINTS)
             } else if ("com.daudio.app.dipo".equals(app.packageName)) {
-                if (Points.need("CarPlay projection", "dipo")) ProjectionHooks.dipo(app);
+                if (Points.need("CarPlay projection", "carplay")) ProjectionHooks.dipo(app);
             }
             else if (Mods.APP_PACKAGE.equals(app.packageName)) {
                 Hooks.findClass("hmgapi.app.HmgApiStatus", app.classLoader).getField("json")
@@ -219,19 +219,19 @@ final class HmgApi {
 
     static void launcher(ClassLoader cl) throws Exception {
         final ClassLoader loader = cl;
-        final Constructor<?> newEntry = Points.ctor(cl, "launcher.menu_entry.new");
+        final Constructor<?> newEntry = Points.ctor(cl, "launcher.MenuEntry.new");
         hookEntryResources();
 
         MethodHook loadHook = new MethodHook() {
             @Override
             protected void afterHookedMethod(Param param) throws Throwable {
-                Context ctx = (Context) Points.call(loader, "launcher.menu_list.get_context", param.thisObject);
+                Context ctx = (Context) Points.call(loader, "launcher.MenuList.getContext", param.thisObject);
                 appContext = ctx;
                 @SuppressWarnings("unchecked")
-                List<Object> list = (List<Object>) Points.get(loader, "launcher.menu_list.items", param.thisObject);
+                List<Object> list = (List<Object>) Points.get(loader, "launcher.MenuList.items", param.thisObject);
                 if (list == null) return;
                 int added = 0;
-                synchronized (Points.get(loader, "launcher.menu_list.lock", param.thisObject)) {
+                synchronized (Points.get(loader, "launcher.MenuList.lock", param.thisObject)) {
                     for (Mods.LauncherEntry m : Mods.launcherEntries()) {
                         if (!activeEntry(ctx, m)) continue;
                         list.add(newEntry.newInstance(param.thisObject, ctx, m.packageName, m.className, m.icon,
@@ -249,7 +249,7 @@ final class HmgApi {
             }
         };
         loadHook.priority = MethodHook.PRIORITY_CORE_AFTER;
-        Points.hook(cl, "launcher.menu_list.load", loadHook);
+        Points.hook(cl, "launcher.MenuList.load", loadHook);
         i("launcher: hooked menu list and entry resources");
     }
 
@@ -260,14 +260,14 @@ final class HmgApi {
 
     static void editor(ClassLoader cl) throws Exception {
         final ClassLoader loader = cl;
-        final Constructor<?> newEntry = Points.ctor(cl, "homesetting.edit_entry.new");
-        final Field cs = Points.field(cl, "homesetting.edit_list.items");
+        final Constructor<?> newEntry = Points.ctor(cl, "homesettings.EditEntry.new");
+        final Field cs = Points.field(cl, "homesettings.EditList.items");
         hookEntryResources();
 
         MethodHook loadHook = new MethodHook() {
             @Override
             protected void afterHookedMethod(Param param) throws Throwable {
-                Context ctx = (Context) Points.call(loader, "homesetting.edit_list.get_context", param.thisObject);
+                Context ctx = (Context) Points.call(loader, "homesettings.EditList.getContext", param.thisObject);
                 appContext = ctx;
                 @SuppressWarnings("unchecked")
                 List<Object> list = (List<Object>) cs.get(null);
@@ -277,7 +277,7 @@ final class HmgApi {
                     for (java.util.Iterator<Object> it = list.iterator(); it.hasNext();) {
                         Object o = it.next();
                         Mods.LauncherEntry em = entryForClass(
-                                String.valueOf(Points.call(loader, "homesetting.edit_entry.get_class_name", o)));
+                                String.valueOf(Points.call(loader, "homesettings.EditEntry.getClassName", o)));
                         if (em != null && !activeEntry(ctx, em)) it.remove();
                     }
                     for (Mods.LauncherEntry m : Mods.launcherEntries()) {
@@ -292,13 +292,13 @@ final class HmgApi {
             }
         };
         loadHook.priority = MethodHook.PRIORITY_CORE_AFTER;
-        Points.hook(cl, "homesetting.edit_list.load", loadHook);
+        Points.hook(cl, "homesettings.EditList.load", loadHook);
         i("editor: hooked menu list and entry resources");
     }
 
     static boolean listed(ClassLoader cl, List<Object> list, Mods.LauncherEntry m) {
         for (Object o : list) {
-            if (m.className.equals(Points.call(cl, "homesetting.edit_entry.get_class_name", o))) return true;
+            if (m.className.equals(Points.call(cl, "homesettings.EditEntry.getClassName", o))) return true;
         }
         return false;
     }
@@ -382,8 +382,8 @@ final class HmgApi {
     static synchronized void hookEntryResources() {
         if (resourcesHooked) return;
         resourcesHooked = true;
-        if (!Points.needAll("HMG-API's pictures and labels", "framework.resources.get_drawable", "framework.resources.get_text")) return;
-        Points.hook(null, "framework.resources.get_drawable", new MethodHook() {
+        if (!Points.needAll("HMG-API's pictures and labels", "framework.Resources.getDrawable", "framework.Resources.getText")) return;
+        Points.hook(null, "framework.Resources.getDrawable", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param param) {
                 int id = (Integer) param.args[0];
@@ -400,7 +400,7 @@ final class HmgApi {
                         : Resources.getSystem().getDrawable(android.R.drawable.sym_def_app_icon));
             }
         });
-        Points.hook(null, "framework.resources.get_text", new MethodHook() {
+        Points.hook(null, "framework.Resources.getText", new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param param) {
                 int id = (Integer) param.args[0];

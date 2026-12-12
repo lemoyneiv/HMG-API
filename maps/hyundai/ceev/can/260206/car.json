@@ -37,23 +37,36 @@
     "/system/framework/framework2.odex": "f2f050d2fa2c68a263c9dd39e5565a42"
   },
   "apps": [
-    "btsettings",
+    "androidauto",
+    "bluetoothsettings",
     "buttonsettings",
-    "dipo",
+    "carplay",
     "framework",
-    "gpm",
-    "homesetting",
+    "homesettings",
     "iap2",
     "launcher",
-    "panel",
-    "settings",
+    "rightscreen",
+    "systemsettings",
     "themesettings"
   ],
   "app_files": {
-    "btsettings": {
+    "androidauto": {
+      "package": "com.google.android.projection.sink",
+      "files": [
+        "/system/app/HKMC_GPM.odex",
+        "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "bluetoothsettings": {
       "package": "com.android.btsettings",
       "files": [
         "/system/app/HKMC_BtSettings.odex"
+      ]
+    },
+    "btaudio": {
+      "package": "com.daudio.av.app.btaudio.ui",
+      "files": [
+        "/system/app/BTAudio.odex"
       ]
     },
     "buttonsettings": {
@@ -62,12 +75,30 @@
         "/system/app/ButtonSettings.odex"
       ]
     },
-    "dipo": {
+    "carplay": {
       "package": "com.daudio.app.dipo",
       "files": [
         "/system/app/HKMC_DiPO.odex",
         "/system/framework/com.tcc.iap2.odex",
         "/system/framework/com.broadcom.bt.jar"
+      ]
+    },
+    "climate": {
+      "package": "com.hkmc.telematics.service.apps.climate",
+      "files": [
+        "/system/app/HKMC_Climate.odex"
+      ]
+    },
+    "displaysettings": {
+      "package": "com.android.displaysettings",
+      "files": [
+        "/system/app/DisplaySettings.odex"
+      ]
+    },
+    "ev": {
+      "package": "com.hkmc.daudio.app.ev3",
+      "files": [
+        "/system/app/HKMC_TAppEV3.odex"
       ]
     },
     "framework": {
@@ -81,14 +112,13 @@
         "/system/framework/automotive-service.odex"
       ]
     },
-    "gpm": {
-      "package": "com.google.android.projection.sink",
+    "generalsettings": {
+      "package": "com.android.generalsettings",
       "files": [
-        "/system/app/HKMC_GPM.odex",
-        "/system/framework/com.broadcom.bt.jar"
+        "/system/app/GeneralSettings.odex"
       ]
     },
-    "homesetting": {
+    "homesettings": {
       "package": "com.hkmc.system.app.homesetting",
       "files": [
         "/system/app/HKMC_HomeSetting_WP.odex"
@@ -106,16 +136,46 @@
         "/system/app/Launcher_WP3.odex"
       ]
     },
-    "panel": {
+    "mediagate": {
+      "package": "com.hkmc.av.app.mediagate",
+      "files": [
+        "/system/app/HKMC_MediaGate.odex"
+      ]
+    },
+    "navigation": {
+      "package": "com.mnsoft.navi",
+      "files": [
+        "/system/app/HKMC_Navi_ExSL.odex"
+      ]
+    },
+    "phoneprojection": {
+      "package": "com.daudio.app.phoneprojection",
+      "files": [
+        "/system/app/PhoneProjection.odex"
+      ]
+    },
+    "rightscreen": {
       "package": "com.mobis.splitscreen.right",
       "files": [
         "/system/app/RightScreenHome.odex"
       ]
     },
-    "settings": {
+    "soundsettings": {
+      "package": "com.android.soundsettings",
+      "files": [
+        "/system/app/SoundSettings.odex"
+      ]
+    },
+    "systemsettings": {
       "package": "com.android.settings",
       "files": [
         "/system/app/Settings_W.odex"
+      ]
+    },
+    "systemui": {
+      "package": "com.android.systemui",
+      "files": [
+        "/system/priv-app/SystemUI.odex"
       ]
     },
     "themesettings": {
@@ -123,60 +183,201 @@
       "files": [
         "/system/app/ThemeSettings.odex"
       ]
+    },
+    "usbmusic": {
+      "package": "com.daudio.av.app.usbmusic",
+      "files": [
+        "/system/app/HKMC_USBMusic.odex"
+      ]
+    },
+    "vehiclesettings": {
+      "package": "com.android.vehiclesettings",
+      "files": [
+        "/system/app/HKMC_VehicleSetting.odex"
+      ]
+    },
+    "voice": {
+      "package": "com.mobis.voicehandler",
+      "files": [
+        "/system/app/HKMC_VoiceHandler.odex"
+      ]
     }
   },
-  "missing": {
-    "framework.bcm_listener_stub.drive_mode": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.datc_service.is_unit_celsius": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.datc_service.vr_climate_status": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.battery_comp_power": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.climate_power": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.dc_minutes": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.energy_capacity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.energy_map": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.other_ecu_power": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.target_soc_ac": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.hev_flag.target_soc_dc": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "framework.micom_audio": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.micom_audio.mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.micom_audio.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface.current_mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface_stub": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_iface_stub.as_interface": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager.current_mode": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.mode_manager.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.pgs_service.driving_rear_view_on": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.pgs_service.front_view_on": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "framework.pgs_service.reverse_status": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it",
-    "gpm.sensor_source.report_diagnostics": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "gpm.sensor_source.shutdown": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
-    "launcher.menu_list.new": "not checked against this build's stock files yet (verified on US Ioniq 5 260507 and 260903); tools/test-hooks.py confirms it"
-  },
   "by_reference": [
-    "dipo.iap2.bt_address",
-    "dipo.iap2.set_notify_on",
-    "panel.home.build_views",
-    "panel.home.test_page",
-    "panel.test_gate",
-    "panel.test_gate.on",
-    "panel.test_page",
-    "themesettings.split_item.type"
+    "carplay.Iap2Manager.bluetoothAddress",
+    "carplay.Iap2Manager.setNotifications",
+    "rightscreen.Home.buildViews",
+    "rightscreen.Home.testPage",
+    "rightscreen.TestGate",
+    "rightscreen.TestGate.on",
+    "rightscreen.TestPage",
+    "themesettings.SplitItem.type"
   ],
   "names": {
-    "btsettings.projection_helper": {
+    "bluetoothsettings.ProjectionHelper": {
       "class": "com.android.settings2.bluetooth.iO"
     },
-    "dipo.iap2_client.manager": {
+    "carplay.Iap2Client.manager": {
       "field": "L",
       "type": "com.daudio.app.dipo.e.b",
       "static": false
     },
-    "homesetting.edit_list.items": {
+    "homesettings.EditList.items": {
       "field": "cu",
       "type": "java.util.List",
       "static": true
+    },
+    "rightscreen.TestGate.on": {
+      "method": "py",
+      "params": [],
+      "ret": "boolean",
+      "static": true,
+      "sig": "c65792efa099ac9e"
     }
-  }
+  },
+  "missing": {
+    "androidauto.SensorSource.reportDiagnostics": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "androidauto.SensorSource.shutdown": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.BcmListenerStub.driveMode": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.DatcService.isUnitCelsius": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.DatcService.voiceClimateValue": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.acChargeTarget": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.batteryCompressorPower": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.climatePower": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.dcChargeMinutes": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.dcChargeTarget": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.energyCapacity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.energyMap": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.HevFlag.otherElectronicsPower": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.MicomAudioManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.MicomAudioManager.audioMode": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.MicomAudioManager.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeManager.currentMode": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeManager.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeService.currentMode": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeServiceStub": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.ModeServiceStub.asInterface": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.PgsService.isDrivingRearViewOn": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.PgsService.isFrontViewOn": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "framework.PgsService.isReverseStatus": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API, maps it",
+    "btaudio.BtMusicMainActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "btaudio.MusicService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.context": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.openClimate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "climate.ClimateManager.openSeats": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "displaysettings.DisplaySettingDefault.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.checkBox": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.ConditioningPage.setVisibility": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvSettingActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.EvSettingActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page.context": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "ev.Page.view": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.CarServices.audioSetup": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.CarServices.vehicleOption": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioService.currentStream": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioService.knobStream": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioService.userMuted": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioService.volume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioServiceStub": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomAudioServiceStub.asInterface": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomStreamType": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.MicomStreamType.avOff": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.SystemService.vehicleTrimInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionManager": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionManager.doors": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionManager.rearCamera": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionManager.rightHandDrive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionService.getVehicleOption": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionServiceStub": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "framework.VehicleOptionServiceStub.asInterface": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "generalsettings.GeneralSettingService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.available": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.className": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.modeType": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.new": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.packageName": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.IconInfo.title": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.buildIcons": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.icons": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "mediagate.MediaGateActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.EvReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.EvReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.InterfaceService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.InterfaceService.onBind": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.NaviService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.NaviService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.NaviService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.NaviService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.OpenApiReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "navigation.OpenApiReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.DeviceStatusReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.DeviceStatusReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.PhoneProjectionService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.PhoneProjectionService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.PhoneProjectionService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "phoneprojection.PhoneProjectionService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SettingTabActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "soundsettings.SoundSetting.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.canClose": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.confirm": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.container": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.init": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "systemui.ConsentScreen.windowParams": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.dismissListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.show": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.AlertPopupView.type": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupDismissListener": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupDismissListener.onDismiss": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "usbmusic.PopupType": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingTabActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.menuItems": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "vehiclesettings.VehicleSettingsMainActivity.onResume": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.PttPushReceiver": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.PttPushReceiver.onReceive": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onCreate": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onDestroy": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it",
+    "voice.VoiceHandlerService.onStartCommand": "newer than this map: map-car.py on the car's stock tree, or a Car Report from a newer HMG-API maps it"
+  },
+  "unconfirmed": [
+    "buttonsettings.Adapter.setBooleanList",
+    "buttonsettings.Adapter.setListItems",
+    "buttonsettings.Row.isCheck",
+    "buttonsettings.Row.setCheck",
+    "buttonsettings.WheelScreen.setSelected",
+    "iap2.Iap2Service.getComponent",
+    "iap2.Iap2Service.receiveConnect",
+    "iap2.Iap2Service.receiveDisconnect"
+  ]
 }

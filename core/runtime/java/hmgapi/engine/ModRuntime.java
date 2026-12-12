@@ -416,6 +416,12 @@ final class ModRuntime {
 
     /** HMG-API's own vehicle service (hmgapi.vehicle.Hub), always run by hmgapid (the gear check, mods' readings) */
     static final String VEHICLE_SERVICE = "hmgapi vehicle root android yes jar /system/framework/hmgapi-hook.jar hmgapi.vehicle.Hub";
+    /**
+     * HMG-API's audio effects guard (hmgapi.engine.AudioEffects), while an enabled mod has audio
+     * effects on. At boot, not "android": a crash loop of the audio server can keep Android from
+     * starting, and the guard has to be there to take the effects out.
+     */
+    static final String AUDIO_GUARD = "hmgapi audioguard root boot yes jar /system/framework/hmgapi-hook.jar hmgapi.engine.AudioEffects";
     /** HMG-API's log keeper (hmgapi.engine.LogKeeper): always on, logs/hmgapi/log.log for the app's Logs and the Car Report */
     static final String LOG_SERVICE = "hmgapi log root boot yes jar /system/framework/hmgapi-hook.jar hmgapi.engine.LogKeeper";
 
@@ -456,6 +462,10 @@ final class ModRuntime {
         // guide lines a mod changed going back to stock even after that mod is gone (Vehicle.LINES_STOCK)
         svcs.append(VEHICLE_SERVICE).append('\n');
         svcs.append(LOG_SERVICE).append('\n');
+        // the audio effects guard, while an enabled mod's effects are on (AudioEffects)
+        List<String> fx = AudioEffects.withEffects(e.data);
+        fx.removeAll(AudioEffects.off(e).keySet());
+        if (!fx.isEmpty()) svcs.append(AUDIO_GUARD).append('\n');
         e.stateDir.mkdirs();
         Map<String, Map<String, Object>> netJson = json;
         Set<String> netOn = on;

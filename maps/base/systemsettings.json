@@ -1,0 +1,14 @@
+{
+  "systemsettings.SplitScreenUtils": {
+    "class": "com.android.settings.util.SplitScreenUtils"
+  },
+  "systemsettings.SplitScreenUtils.supported": {
+    "method": "isSupportViewId",
+    "params": [
+      "android.content.Context",
+      "int"
+    ],
+    "ret": "boolean",
+    "static": true
+  }
+}

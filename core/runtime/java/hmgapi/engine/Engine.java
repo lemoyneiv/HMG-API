@@ -82,6 +82,7 @@ public final class Engine {
         "map-car [--local [--if-needed] | --write | --forget]",
         "verify-map",
         "report [--usb]",
+        "rescue-stick",
         "install-check [--usb]",
         "boot-guard [reset]",
         "usb-scan",
@@ -89,6 +90,7 @@ public final class Engine {
         "publish-state",
         "apps",
         "sites",
+        "audio-effects [on|off]",
     };
 
     static String usage() {
@@ -106,15 +108,21 @@ public final class Engine {
     public static final String HMGAPI_API = HMGAPI_VERSION.replaceFirst("-.*$", "");
     final String root = env("HMGAPI_ROOT", "");
     final boolean host = "1".equals(env("HMGAPI_HOST", ""));
+    boolean planOnly;   // engine plan: says what an apply would do, writes nothing (AudioEffects.tryLoad)
+    boolean effectsInPlaceOnly;   // AudioEffects.takeOut: a mod's effects only with its libraries on the unit
     boolean gearUnknownOk;   // --gear-unknown-ok: the owner's go-ahead when the car gives no gear reading (ParkGate)
     final String lpatch = env("HMGAPI_LPATCH", "/system/bin/lpatch");
     /** How the enabled mods' hooks fit together (the same rules the zygote's loader uses). */
     HookPlan hookPlan() {
         Map<String, Map<String, Object>> enabled = HookPlan.enabled(new File(data, "mods"));   // as the mod loader reads them
-        CarMap map = CarMap.load(root, facts, hmgapi);
+        return hookPlan(enabled, CarMap.load(root, facts, hmgapi));
+    }
+
+    /** the plan for these mods on this car's map (HookCheck: with a mod that isn't installed yet) */
+    HookPlan hookPlan(Map<String, Map<String, Object>> enabled, CarMap map) {
         if (host && "1".equals(env("HMGAPI_TEST_ANY_CAR", ""))) return HookPlan.of(enabled, null);   // desktop tests: no map
         if (!map.runnable) return HookPlan.of(enabled, java.util.Collections.<String>emptySet(), offMissing(map));
-        return HookPlan.of(enabled, map.points.keySet(), map.missing, map.localOnly());
+        return HookPlan.of(enabled, map.points.keySet(), map.missing, map.localOnly(), map.allow);
     }
 
     /** hooks off on this car: every catalogue point counts as missing, with the map's reason */
@@ -186,6 +194,8 @@ public final class Engine {
 
     boolean lock(String cmd) throws IOException, InterruptedException {
         if ("status".equals(cmd) || "map".equals(cmd) || "problem".equals(cmd) || "boot-guard".equals(cmd) || "1".equals(env(LOCKED_ENV, null))) return true;
+        // the catalogue's reads (and refreshes: written whole, each in its own temporary folder) don't wait for an apply
+        if ("catalog".equals(cmd) || "updates".equals(cmd) || "catalog-plan".equals(cmd)) return true;
         return lock(cmd, Long.parseLong(env("HMGAPI_LOCK_WAIT", "900")));
     }
 
@@ -420,10 +430,15 @@ public final class Engine {
         if ("verify-map".equals(cmd)) return MapCheck.run(this);
         if ("install-check".equals(cmd)) return MapCheck.afterInstall(this, args.length > 1 && "--usb".equals(args[1]));
         if ("map-car".equals(cmd)) return MapProbe.run(this, args);
+        if ("audio-effects".equals(cmd)) return AudioEffects.command(this, args);
         if ("report".equals(cmd)) return Report.run(this, args.length > 1 && "--usb".equals(args[1]));
+        if ("rescue-stick".equals(cmd)) return RescueStick.run(this);
+        if ("report-options".equals(cmd) && args.length > 1) return Report.fillOptions(this, args[1]);
         if ("problem".equals(cmd)) return ProblemLog.run(this, args);
         if ("boot-guard".equals(cmd)) return BootGuard.run(this, args);
         if ("usb-scan".equals(cmd)) return UsbUpdates.scan(this);
+        if ("catalog".equals(cmd) || "catalog-plan".equals(cmd) || "catalog-install".equals(cmd) || "updates".equals(cmd)
+                || "update".equals(cmd) || "update-check".equals(cmd) || "update-source".equals(cmd)) return Catalog.run(this, args);
         if ("publish-state".equals(cmd)) return LiveState.publish(this);
         if ("sites".equals(cmd)) return SiteRecipes.run(this);
         if ("apps".equals(cmd)) return ModApps.sync(this);
@@ -445,7 +460,7 @@ public final class Engine {
             return 0;
         }
         if ("install".equals(cmd) || "remove".equals(cmd)) {
-            if (journalFile.exists()) {
+            if (journalFile.exists() || Catalog.swapFile(this).exists()) {
                 out.add("an earlier apply isn't finished or is a trial: run `engine keep` (trial) or `engine recover` first");
                 return 1;
             }
@@ -458,7 +473,17 @@ public final class Engine {
             boolean fromNemesis = java.util.Arrays.asList(args).contains("--from-nemesis");
             int rc;
             if ("remove".equals(cmd)) {
+                for (String d : Catalog.dependents(this, args[1])) {
+                    out.add("note     " + d + " requires " + args[1] + ": it won't load until " + args[1] + " is installed again");
+                }
                 rc = Packages.remove(this, args[1]);
+            } else if (fromNemesis) {
+                // a mod's NEMESIS package (made for HMG-API 1.x) installing it: 2.0 doesn't install through
+                // NEMESIS. Its postinstall fails, so NEMESIS doesn't list it; the mod's own zip is inside.
+                out.add("HMG-API " + HMGAPI_VERSION + " doesn't install mods through NEMESIS, so nothing was installed. "
+                        + "This package carries the mod's own zip (mod/package.zip): put it in HMGAPI/updates on a USB stick "
+                        + "and install it from the HMG-API app.");
+                return 1;
             } else {
                 String uuid = null;
                 boolean anyCar = false;
@@ -476,7 +501,7 @@ public final class Engine {
         if ("release-held".equals(cmd)) return releaseHeld();
         if ("keep".equals(cmd)) return keep();
         if ("firmware-reset".equals(cmd)) return firmwareReset();
-        if (journalFile.exists() && !"keep".equals(cmd)) {
+        if ((journalFile.exists() || Catalog.swapFile(this).exists()) && !"keep".equals(cmd)) {
             out.add("an earlier apply isn't finished or is a trial: run `engine keep` (trial) or `engine recover` first");
             return 1;
         }
@@ -486,13 +511,25 @@ public final class Engine {
         if (!restoreAll) {
             CarMap map = CarMap.load(root, facts, hmgapi);
             if (!map.runnable) out.add("hooks are off on this car (" + map.reason + "): mods apply without their hooks");
+            else if (map.allowWhy != null) out.add("hook point limits unknown (" + map.allowWhy + "): no point is limited to observe or change; reinstall HMG-API to restore them");
             if (Safe.on(data)) out.add("safe mode is on (" + Safe.describe(data) + "): the mods' files change as planned, but none of them runs until it's off");
         }
         if (!restoreAll && !"plan".equals(cmd) && !"apply".equals(cmd)) {
             out.add(usage());
             return 2;
         }
-        Plan p = plan(restoreAll, force);
+        planOnly = "plan".equals(cmd);
+        // updates the automatic check staged (pending/): in place right before an apply plans, never earlier
+        List<String> staged = "apply".equals(cmd) ? Catalog.stagedIn(this) : new ArrayList<String>();
+        stagedNow = staged;
+        if (planOnly) Catalog.stagedReport(this);
+        Plan p;
+        try {
+            p = plan(restoreAll, force);
+        } catch (Exception x) {
+            Catalog.stagedBack(this, staged);
+            throw x;
+        }
         p.report(this);
         if (!restoreAll) {
             out.addAll(hookPlan().report());
@@ -506,22 +543,40 @@ public final class Engine {
         if (!problems.isEmpty()) {
             out.add("nothing changed: " + problems.size() + " problem(s)");
             for (String s : problems) out.add("  " + s);
+            Catalog.stagedBack(this, staged);
             return 3;
         }
         if ("plan".equals(cmd)) return 0;
         int rc = 0;
         if (p.isEmpty()) {
             out.add("nothing to do");
+            if ("apply".equals(cmd)) Catalog.stagedDone(this, stagedNow);   // the staged updates changed no /system file: they're in for good
             if ("apply".equals(cmd)) LiveState.publish(this);   // a switch with no file change still reaches running apps
         } else {
             // files on /system change (and apps may be held): only in P (ParkGate). The restore (back
-            // to stock, uninstall's first half) warns out of P and goes on
+            // to stock, uninstall's first half) warns out of P and goes on. Refused: nothing changed,
+            // and the staged updates go back to staged
             if (p.filesChange()) {
                 int g = restoreAll ? ParkGate.check(this, "the restore", gearUnknownOk, true) : ParkGate.check(this, "the apply", gearUnknownOk);
-                if (g != 0) return g;
+                if (g != 0) {
+                    Catalog.stagedBack(this, stagedNow);
+                    return g;
+                }
             }
-            rc = apply(p, trial);
-            if (rc == 0) LiveState.publish(this);
+            // a staged update stays in mods/ only if the apply that takes it goes through: its code loads
+            // from there at boot, and must never run on the /system files of the version before it
+            try {
+                rc = apply(p, trial);
+            } catch (Throwable x) {
+                Catalog.stagedBack(this, stagedNow);   // what apply didn't already put back (it does, before the held apps start)
+                throw x;
+            }
+            if (rc != 0) Catalog.stagedBack(this, stagedNow);   // refused before any change (room): staged again
+            else {
+                // a trial's staged updates stay on the record with it: `engine keep` keeps them, undoing the trial puts them back
+                if (!trial) Catalog.stagedDone(this, stagedNow);
+                LiveState.publish(this);
+            }
         }
         // a file left as it is: everything else is back to stock, but not it, so the uninstall
         // (which runs restore first) stops with HMG-API, its record and backups still in place
@@ -1010,6 +1065,24 @@ public final class Engine {
         Map<String, String> held = new TreeMap<String, String>();   // path -> why: owned, left as it is (Target.held)
         Map<String, String> fix = new TreeMap<String, String>();    // path -> what the owner can do (Target.fix)
         boolean force;           // --force: owned files that aren't what HMG-API wrote are written again
+        boolean keepBinds;       // only(): the binds stay as they are
+
+        /**
+         * This plan cut down to one file (AudioEffects.takeOut): its target only, no settings and the
+         * binds as they are, so nothing else the mods' plan would change (a mod installed but not
+         * applied yet) is applied with it. The problems of other files aren't this file's.
+         */
+        void only(String path, List<String> problems) {
+            Target t = targets.get(path);
+            targets.clear();
+            if (t != null) targets.put(path, t);
+            settings.clear();
+            settingsRestore.clear();
+            keepBinds = true;
+            rebased.keySet().retainAll(java.util.Collections.singleton(path));
+            rebasedFrom.keySet().retainAll(java.util.Collections.singleton(path));
+            for (java.util.Iterator<String> it = problems.iterator(); it.hasNext(); ) if (!it.next().contains(path)) it.remove();
+        }
 
         /** what apply() writes on /system: a file that changes or goes back to stock */
         boolean filesChange() throws IOException {
@@ -1030,7 +1103,7 @@ public final class Engine {
             for (Target t : targets.values()) if (t.restore || t.result == null || !t.result.equals(owned(t.path))) return false;
             if (force) for (Target t : targets.values()) if (!t.result.equals(md5(sys(t.path)))) return false;
             for (String k : settings.keySet()) if (!String.valueOf(settings.get(k)[0]).equals(ownedSetting(k))) return false;
-            return settingsRestore.isEmpty() && bindsText(binds).equals(currentBinds());
+            return settingsRestore.isEmpty() && (keepBinds || bindsText(binds).equals(currentBinds()));
         }
 
         @SuppressWarnings("unchecked")
@@ -1363,7 +1436,7 @@ public final class Engine {
     Map<String, String> rebaseAccept = new TreeMap<String, String>();
 
     /** change types that edit whatever file is there (merged, keeping every other line) */
-    static final Set<String> MERGES = new LinkedHashSet<String>(java.util.Arrays.asList("lines", "props", "codecs"));
+    static final Set<String> MERGES = new LinkedHashSet<String>(java.util.Arrays.asList("lines", "props", "codecs", "effects"));
 
     /**
      * A file HMG-API changed was changed since by something else (a NEMESIS package
@@ -1432,8 +1505,15 @@ public final class Engine {
 
     /** Files the unit can't boot (or HMG-API can't run) without. */
     static final String[] CRITICAL = {
-        // the shell, the linker, the daemons init starts at boot that Android waits for (system_server
-        // hangs without netd or mediaserver's audio), and what init's mount_all runs on /data
+        // the shell and the linker; the daemons init starts that Android can't come up without, most of
+        // them before the zygote, where the boot guard can't see them: servicemanager (no binder service
+        // resolves without it), surfaceflinger (no display, the boot never completes), vold, installd and
+        // dexopt (apps), netd and mediaserver (system_server hangs without them, or without its audio);
+        // e2fsck, which init's mount_all runs on every partition the fstab marks `check`, /data included
+        // (on the US EV6 260507 also /cache, /storage/upgrade and the navi ones). logwrapper: that build's
+        // fs_mgr runs e2fsck through the liblogwrap library, not this binary, and no .rc there names it;
+        // kept for builds whose init.rc runs a command through it (harmless where none does). Not here:
+        // keystore, drmserver, debuggerd, which Android 4.4 boots without.
         "/system/bin/linker", "/system/bin/sh", "/system/bin/mksh", "/system/bin/toolbox", "/system/bin/servicemanager",
         "/system/bin/vold", "/system/bin/surfaceflinger", "/system/bin/dexopt", "/system/bin/installd",
         "/system/bin/netd", "/system/bin/mediaserver", "/system/bin/logwrapper", "/system/bin/e2fsck",
@@ -1679,6 +1759,8 @@ public final class Engine {
         Map<String, String[]> props = new LinkedHashMap<String, String[]>();   // key -> {value or null, mod}
         Map<String, String[]> lines = new LinkedHashMap<String, String[]>();   // line -> {op, mod}
         Map<String, Object[]> codecs = new LinkedHashMap<String, Object[]>();   // codec name -> {{kind, mime} or null (remove), mod}
+        Map<String, String[]> effects = new LinkedHashMap<String, String[]>();   // "library <name>" / "effect <name>" -> {value, mod}
+        Map<String, String> effectsOff = AudioEffects.off(this);
         for (Ch ch : t.changes) {
             String type = ch.type;
             if ("add".equals(type)) {
@@ -1704,6 +1786,31 @@ public final class Engine {
                         mergeCodec(codecs, t.path, name, new String[] { kind, mime }, ch.mod.id);
                     }
                 }
+            } else if ("effects".equals(type)) {
+                if (effectsOff.containsKey(ch.mod.id)) {
+                    out.add("note     " + t.path + ": " + ch.mod.id + "'s audio effects are off (" + effectsOff.get(ch.mod.id)
+                            + "); `hmgapid engine audio-effects on` turns them back on");
+                    continue;
+                }
+                Set<String> own = AudioEffects.adds(ch.mod.patches, ch.mod.activeParts);
+                String bad = AudioEffects.declare(new LinkedHashMap<String, String[]>(), t.path, ch.c, ch.mod.id, own, problems);   // well-formed?
+                if (bad != null) {
+                    problems.add(t.path + ": " + ch.mod.id + ": " + bad);
+                    return;
+                }
+                String missing = effectsInPlaceOnly ? AudioEffects.notInPlace(this, ch.mod, ch.c) : null;
+                if (missing != null) {
+                    out.add("note     " + t.path + ": " + ch.mod.id + "'s audio effects left out: " + missing + " isn't on the unit as the mod has it (not applied)");
+                    continue;
+                }
+                // its libraries test-loaded first: one that crashes never reaches the audio server
+                String crashed = AudioEffects.tryLoad(this, ch.mod, ch.c);
+                if (crashed != null) {
+                    out.add("warning  " + t.path + ": " + ch.mod.id + "'s audio effects left out and turned off" + (planOnly ? " at the apply: " : ": ") + crashed
+                            + " (installing the mod again tries them again)");
+                    continue;
+                }
+                AudioEffects.declare(effects, t.path, ch.c, ch.mod.id, own, problems);
             } else if ("lines".equals(type)) {
                 for (String op : new String[] { "comment", "uncomment", "add", "remove" }) {
                     List<Object> l = (List<Object>) ch.c.get(op);
@@ -1801,6 +1908,18 @@ public final class Engine {
                 return;
             }
             write(work, editCodecs(read(work), codecs));
+        }
+        if (!effects.isEmpty()) {
+            if (!work.isFile()) {
+                problems.add(t.path + ": audio effects need the file");
+                return;
+            }
+            String[] r = AudioEffects.edit(read(work), effects);
+            if (r[1] != null) {
+                problems.add(t.path + ": " + r[1]);
+                return;
+            }
+            write(work, r[0]);
         }
         if (!work.isFile()) {
             t.exists = false;
@@ -2088,6 +2207,9 @@ public final class Engine {
 
     // ------------------------------------------------------------------ apply
 
+    /** the staged updates this apply put in place (Catalog.stagedIn): its journal carries them */
+    List<String> stagedNow = new ArrayList<String>();
+
     /**
      * One transaction. The journal (what each file was, its bytes in prev/, its mode, owner and
      * label) goes down before anything changes, the apps holding changed files are written into
@@ -2157,7 +2279,12 @@ public final class Engine {
         j.put("binds_failed", bindsFailed.isFile() ? read(bindsFailed) : null);
         j.put("held", new ArrayList<Object>());
         j.put("state", Json.parse(Json.write(p.state)));   // a copy: p.state changes below
+        // the staged updates go on the journal: from here, deleting it makes them final with the /system
+        // files in one step, and a recover puts them back with those files; their own record only covered
+        // the moments before this
+        j.put("staged", new ArrayList<Object>(stagedNow));
         write(journalFile, Json.write(j));
+        Catalog.swapFile(this).delete();
 
         Set<String> held = new LinkedHashSet<String>();
         List<String[]> settingsUndo = new ArrayList<String[]>();   // {key, live value before}, in the order set
@@ -2232,7 +2359,7 @@ public final class Engine {
 
             // binds: hmgapid does them after the output is printed (restarting a service like adbd
             // may cut the link that asked); a new list clears earlier failures
-            String bt = bindsText(p.binds);
+            String bt = p.keepBinds ? bindsBefore : bindsText(p.binds);
             if (!bt.equals(bindsBefore)) {
                 write(bindsFile, bt);
                 bindsFailed.delete();
@@ -2300,13 +2427,25 @@ public final class Engine {
             }
             List<String> lost = new ArrayList<String>();
             List<String> left = rollback(j, lost);
-            if (left.isEmpty() && !lost.isEmpty()) {
-                setAside(lost.size() + " file(s) couldn't be put back");
-                out.add("rolled back, but " + lost + " are left as they are; `engine status` shows them (CHANGED)");
-            } else if (left.isEmpty()) {
-                journalFile.delete();
-                rm(prevDir);
-                out.add("rolled back: every file is as it was before this apply");
+            if (left.isEmpty()) {
+                out.add(lost.isEmpty() ? "rolled back: every file is as it was before this apply"
+                        : "rolled back, but " + lost + " are left as they are; `engine status` shows them (CHANGED)");
+                // the staged updates' code back too, before the finally starts the held apps again (a
+                // restarted app must never load a staged mod's code on the /system files before it), and
+                // before the journal goes: it's their only record now, so a power cut in between leaves
+                // the next start a recover that puts them back (review #423)
+                List<String> notBack = Catalog.stagedBack(this, stagedNow);
+                stagedNow = new ArrayList<String>();
+                if (!notBack.isEmpty()) {
+                    keepHeld = true;   // their files are back, but not all the mod code: no app starts on that mix
+                    out.add((held.isEmpty() ? "" : held + " stay off until ") + "`engine recover` puts the staged updates back");
+                    // the journal stays (with their own record): recover puts them back, then lets it go
+                } else if (!lost.isEmpty()) {
+                    setAside(lost.size() + " file(s) couldn't be put back");
+                } else {
+                    journalFile.delete();
+                    rm(prevDir);
+                }
             } else {
                 keepHeld = true;
                 out.add("NOT rolled back: " + left);
@@ -2643,7 +2782,7 @@ public final class Engine {
     void testFail(String step, String path) throws IOException {
         if (!host) return;
         for (String s : env("HMGAPI_TEST_FAIL", "").split(" ")) {
-            if ("swap".equals(step) && s.equals("halt:" + path)) {
+            if (("swap".equals(step) && s.equals("halt:" + path)) || s.equals("halt-" + step + ":" + path)) {   // a power cut there
                 System.out.flush();
                 Runtime.getRuntime().halt(9);
             }
@@ -2771,6 +2910,10 @@ public final class Engine {
         Map<String, Object> pending = journalFile.exists() ? journal() : null;
         if (journalFile.exists() && (pending == null || !Boolean.TRUE.equals(pending.get("committed")))) {
             out.add("held     " + held + " stay off: an apply didn't finish, and their files are as it left them; `engine recover` puts them back and starts them");
+            return 1;
+        }
+        if (Catalog.swapFile(this).exists()) {
+            out.add("held     " + held + " stay off: staged mod updates aren't back in place yet; `engine recover` puts them back and starts them");
             return 1;
         }
         if (!"1".equals(getprop("sys.boot_completed"))) {
@@ -2932,8 +3075,11 @@ public final class Engine {
             out.add("the last apply didn't finish; it can only be rolled back (`engine recover`)");
             return 1;
         }
+        List<String> staged = new ArrayList<String>();
+        if (j.get("staged") instanceof List) for (Object o : (List<?>) j.get("staged")) staged.add(String.valueOf(o));
         journalFile.delete();
         rm(prevDir);
+        Catalog.stagedDone(this, staged);
         out.add("kept");
         return 0;
     }
@@ -2947,6 +3093,13 @@ public final class Engine {
     @SuppressWarnings("unchecked")
     int recover() throws Exception {
         if (!journalFile.exists()) {
+            if (Catalog.swapFile(this).exists()) {   // cut off after staged updates went in, before its journal: those go back
+                if (!Catalog.stagedRecover(this, new ArrayList<String>()).isEmpty()) {
+                    out.add("recover didn't finish: the staged updates above aren't back yet; the next start tries again");
+                    return 1;
+                }
+                return startHeld(readHeld());
+            }
             out.add("nothing to recover");
             return startHeld(readHeld());
         }
@@ -2982,6 +3135,19 @@ public final class Engine {
             String wasFailed = (String) j.get("binds_failed");
             if (wasFailed == null) ff.delete();
             else write(ff, wasFailed);
+        }
+        // the mod code that went in with it goes too; if some can't, the journal and its record stay and
+        // the held apps wait: the next recover runs again
+        List<String> staged = new ArrayList<String>();
+        if (j.get("staged") instanceof List) for (Object o : (List<Object>) j.get("staged")) staged.add(String.valueOf(o));
+        List<String> notBack = Catalog.stagedRecover(this, staged);
+        if (!notBack.isEmpty()) {
+            Set<String> held = readHeld();
+            if (j.get("held") instanceof List) for (Object o : (List<Object>) j.get("held")) held.add(String.valueOf(o));
+            writeHeld(held);
+            out.add("recover didn't finish: the staged updates of " + notBack + " aren't back yet; the next start tries again"
+                    + (held.isEmpty() ? "" : "; " + held + " stay off until then"));
+            return 1;
         }
         boolean any = false;   // boot.sh restarts the unit on "rolled back" / "trial undone": only when something changed
         for (String l : out.subList(before, out.size())) any |= l.startsWith("rolled back");

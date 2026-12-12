@@ -42,6 +42,14 @@ public final class MapProbe {
     public final Map<String, Map<String, Object>> points = new TreeMap<String, Map<String, Object>>();
     public final Map<String, String> missing = new TreeMap<String, String>();
     public final Set<String> byReference = new java.util.TreeSet<String>();
+    /** points whose names came from a build with the same name set (NameSet): exact, not probed */
+    public final Set<String> byNameSet = new java.util.TreeSet<String>();
+    /** point id -> the code signatures the builds with this car's name set have for it */
+    final Map<String, Set<String>> nameSetSigs = new java.util.HashMap<String, Set<String>>();
+    /** catalogue app -> this car's name set for it (the Car Report carries them) */
+    public final Map<String, String> namesets = new TreeMap<String, String>();
+    /** app -> name set -> the map folders that have it (maps/namesets.json, maplib expand) */
+    Map<String, Object> namesetIndex = new java.util.HashMap<String, Object>();
     /** stock files read, path -> md5 (car.json "files") */
     public final Map<String, String> files = new TreeMap<String, String>();
     /** catalogue app -> {"package", "files"} (car.json "app_files") */
@@ -117,6 +125,14 @@ public final class MapProbe {
     @SuppressWarnings("unchecked")
     void loadReferences() {
         if (mapsDir == null || !mapsDir.isDirectory()) return;
+        File idx = new File(mapsDir, "namesets.json");
+        if (idx.isFile()) {
+            try {
+                namesetIndex = Json.object(Engine.read(idx));
+            } catch (Exception ignored) {
+                // no index: every app is probed
+            }
+        }
         for (File make : CarMap.list(mapsDir)) for (File model : CarMap.list(make)) for (File region : CarMap.list(model)) for (File fw : CarMap.list(region)) {
             File[] js = fw.listFiles();
             if (js == null) continue;
@@ -181,13 +197,17 @@ public final class MapProbe {
             for (Map<String, Object> p : pts) missing.put(String.valueOf(p.get("id")), noFiles);
             return;
         }
+        Map<String, Object> same = sameNameSet(app, catFiles);
         List<Map<String, Object>> pending = new ArrayList<Map<String, Object>>(pts);
         while (!pending.isEmpty()) {
             boolean progress = false;
             for (Map<String, Object> pt : new ArrayList<Map<String, Object>>(pending)) {
                 String id = String.valueOf(pt.get("id"));
                 try {
-                    Object r = point(classes, pt);
+                    Object r = null;
+                    if (same != null && same.get(id) instanceof Map) r = fromNameSet(classes, pt, (Map<String, Object>) same.get(id));
+                    if (r == null) r = point(classes, pt);
+                    else byNameSet.add(id);
                     found.put(id, r);
                     points.put(id, r instanceof String ? entry("class", r) : (Map<String, Object>) r);
                 } catch (Miss m) {
@@ -204,6 +224,192 @@ public final class MapProbe {
                 break;
             }
         }
+    }
+
+    /**
+     * The entries of the builds whose name set for this app is this car's (NameSet), or null: then
+     * this car has exactly those names. Each point's entry is the first build's that has it, and
+     * every build's code signature for it is kept (nameSetSigs). The car's own name set is kept
+     * for the report either way.
+     */
+    @SuppressWarnings("unchecked")
+    Map<String, Object> sameNameSet(String app, List<Object> catFiles) {
+        String ns;
+        try {
+            ns = NameSet.of(catFiles, this);
+        } catch (Exception x) {
+            return null;
+        }
+        namesets.put(app, ns);
+        Object byNs = namesetIndex.get(app);
+        if (!(byNs instanceof Map) || !(((Map<String, Object>) byNs).get(ns) instanceof List)) return null;
+        Map<String, Object> out = null;
+        for (Object folder : (List<Object>) ((Map<String, Object>) byNs).get(ns)) {
+            File f = new File(new File(mapsDir, String.valueOf(folder)), app + ".json");
+            if (!f.isFile()) continue;   // that build's map isn't here (a test leaves a car's own map out)
+            Map<String, Object> es;
+            try {
+                es = Json.object(Engine.read(f));
+            } catch (Exception ignored) {
+                continue;   // a broken file: the other builds
+            }
+            if (out == null) out = new LinkedHashMap<String, Object>();
+            for (Map.Entry<String, Object> x : es.entrySet()) {
+                if (!out.containsKey(x.getKey())) out.put(x.getKey(), x.getValue());
+                Object sig = x.getValue() instanceof Map ? ((Map<String, Object>) x.getValue()).get("sig") : null;
+                if (sig == null) continue;
+                Set<String> s = nameSetSigs.get(x.getKey());
+                if (s == null) nameSetSigs.put(x.getKey(), s = new java.util.HashSet<String>());
+                s.add(String.valueOf(sig));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A point from a build with this car's name set: the names are this car's, so the entry is
+     * checked against this car's classes (it must be there, exactly). A smali-only method (one
+     * with a code signature) must also have the code one of those builds has: same names don't
+     * prove the same method, as an obfuscated build can give two methods' code each other's
+     * names. And the entry must still pass the catalogue's own checks for the point (its "find":
+     * the strings a method or class must hold, its shape): a firmware update can move code between
+     * methods of the same shape while the tables the name set is hashed from stay the same, and a
+     * method found by its strings has no code signature to catch that. null: not usable here,
+     * probe it as before.
+     */
+    @SuppressWarnings("unchecked")
+    Object fromNameSet(Map<String, Dex.Cls> classes, Map<String, Object> pt, Map<String, Object> e) throws Miss {
+        String id = String.valueOf(pt.get("id")), kind = String.valueOf(pt.get("kind"));
+        Map<String, Object> f = pt.get("find") instanceof Map ? (Map<String, Object>) pt.get("find") : new LinkedHashMap<String, Object>();
+        boolean smali = f.containsKey("pattern") || f.containsKey("code");
+        if ("class".equals(kind)) {
+            // a class only a smali pattern finds (bluetoothsettings.ProjectionHelper,
+            // rightscreen.TestPage, rightscreen.TestGate): the name set says only that a class of
+            // that name is here, not that it's still the one the pattern means. Probe it, which
+            // also checks its members against the other builds' maps (AwsomeFox on #524).
+            if (smali) return null;
+            Object name = e.get("class");
+            Dex.Cls k = name == null ? null : classes.get(String.valueOf(name));
+            if (k == null || !classMatches(k, f)) return null;   // a class found by its shape: still that shape here
+            // and still the only one: another class can take on the strings that pick it out
+            // (carplay.Iap2Manager's) and leave the name set as it was; the probe refuses two
+            // (isaacwisdom on #524)
+            for (Dex.Cls x : classes.values()) if (x != k && classMatches(x, f)) return null;
+            return k.name;
+        }
+        Object owner = found.get(String.valueOf(pt.get("of")));
+        if (!(owner instanceof String)) throw new Miss("its class " + pt.get("of") + " isn't mapped", true);
+        Dex.Cls c = classes.get(owner);
+        if (c == null) return null;
+        Map<String, Object> out = new LinkedHashMap<String, Object>(e);
+        if (e.containsKey("field")) {
+            for (Dex.Member m : c.fields) {
+                if (!m.name.equals(e.get("field")) || !m.type.equals(e.get("type")) || !sameStatic(e, m) || !fieldOk(m, f)) continue;
+                // the probe takes a field only when one fits; a name set covers names, not access
+                // flags, so another field of that type can come to fit as well: probe it
+                if (!smali) for (Dex.Member x : c.fields) if (x != m && fieldOk(x, f)) return null;
+                // the code that uses it must still point here, when the name set's builds have code
+                // that names it (an instance field only quickened code reads has none: the name set's
+                // names are this car's, which is all there is to go by)
+                if (smali && !accesses(id, e).isEmpty()) {
+                    String byCode;
+                    try {
+                        byCode = fieldByAccess(c, f, accesses(id, e));
+                    } catch (Miss x) {
+                        return null;   // probe it
+                    }
+                    if (!m.name.equals(byCode)) return null;
+                    List<String> acc = access(c, m.name);
+                    if (acc.isEmpty()) out.remove("access");
+                    else out.put("access", acc);
+                }
+                return out;
+            }
+            return null;
+        }
+        if (e.containsKey("ctor")) {
+            for (Dex.Member m : c.methods) if (m.name.equals("<init>") && m.params.equals(e.get("ctor"))) return out;
+            return null;
+        }
+        if (e.containsKey("method")) {
+            for (Dex.Member m : c.methods) {
+                if (!m.name.equals(e.get("method")) || !m.params.equals(e.get("params")) || !m.ret.equals(e.get("ret")) || !sameStatic(e, m)) continue;
+                if (!methodOk(m, f)) return null;   // the catalogue's strings or shape don't hold here: probe it
+                if (e.containsKey("sig")) {
+                    String sig = Dex.sigHex(m.sig);
+                    Set<String> known = nameSetSigs.get(id);
+                    if (known == null || !known.contains(sig)) return null;   // other code: probe it
+                    out.put("sig", sig);
+                }
+                if (f.get("site") instanceof Map) {
+                    if (!siteHolds(classes, c, m, e, f)) return null;   // the call site picks another: probe it
+                } else if (!onlyFit(c, m, e, f, id, smali)) return null;   // another method fits as well: probe it
+                memberOwner.put(id, (String) owner);
+                return out;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A point whose catalogue "find" has a call site ("site": methods with the same code that only
+     * the caller tells apart, like rightscreen.TestGate.on's boolean stubs): the name set's method
+     * is taken only if the call site, read in this car's code, still picks it out of the methods
+     * of its shape and code (isaacwisdom on #524). A firmware update can change only the caller,
+     * keeping the name set and every code signature, and point it at the other stub. Anything the
+     * site can't settle here (another point it needs, a class it can't read): probe it as before.
+     */
+    @SuppressWarnings("unchecked")
+    boolean siteHolds(Map<String, Dex.Cls> classes, Dex.Cls c, Dex.Member m, Map<String, Object> e, Map<String, Object> f) {
+        List<Dex.Member> same = new ArrayList<Dex.Member>();
+        try {
+            for (Dex.Member x : c.methods) {
+                if (!x.params.equals(m.params) || !x.ret.equals(m.ret) || !sameStatic(e, x) || !methodOk(x, f)) continue;
+                if (e.containsKey("sig") && x.sig != m.sig) continue;
+                same.add(x);
+            }
+            List<Dex.Member> left = bySite(classes, c, same, (Map<String, Object>) f.get("site"));
+            return left.size() == 1 && left.get(0) == m;
+        } catch (Miss x) {
+            return false;
+        }
+    }
+
+    /**
+     * A point with no call site: the name set's method is taken only if it's the one method in its
+     * class that the probe would find too, so a firmware update that gives a second method the
+     * same strings (or, smali-only, the same code) is probed, which refuses "2 methods match"
+     * rather than keep the old name (AwsomeFox on #524). As point(): every method that passes the
+     * catalogue's checks; smali-only, those with code any other build has for it (the name set's
+     * builds or any map methodByReference reads). A
+     * smali-only entry with no code signature (mapped before them, "unconfirmed" in check-maps)
+     * has nothing to compare by: taken as before, since the probe can't place it either.
+     */
+    boolean onlyFit(Dex.Cls c, Dex.Member m, Map<String, Object> e, Map<String, Object> f, String id, boolean smali) throws Miss {
+        if (smali && !e.containsKey("sig")) return true;
+        Set<String> known = e.containsKey("sig") ? knownSigs(id) : null;
+        int n = 0;
+        for (Dex.Member x : c.methods) {
+            if (!methodOk(x, f)) continue;
+            if (e.containsKey("sig") && x != m && (known == null || !known.contains(Dex.sigHex(x.sig)))) continue;
+            if (x != m) return false;
+            n++;
+        }
+        return n == 1;
+    }
+
+    /** every code signature any build has for a point: the name set's builds and every other map */
+    Set<String> knownSigs(String id) {
+        Set<String> s = new java.util.HashSet<String>();
+        if (nameSetSigs.get(id) != null) s.addAll(nameSetSigs.get(id));
+        List<Map<String, Object>> l = references.get(id);
+        if (l != null) for (Map<String, Object> r : l) if (r.get("sig") != null) s.add(String.valueOf(r.get("sig")));
+        return s;
+    }
+
+    /** a name set covers names, not access flags: the other build's "static" must hold on this car too */
+    static boolean sameStatic(Map<String, Object> e, Dex.Member m) {
+        return !e.containsKey("static") || m.isStatic == Boolean.TRUE.equals(e.get("static"));
     }
 
     static Map<String, Object> entry(String k, Object v) {
@@ -298,15 +504,25 @@ public final class MapProbe {
         if (c == null) throw new Miss("no class " + owner, false);
         if ("field".equals(kind)) {
             List<Dex.Member> hits = new ArrayList<Dex.Member>();
-            for (Dex.Member x : c.fields) {
-                if (fieldOk(x, f) && (!smali || referenced(id, "field", x.name))) hits.add(x);
+            if (smali) {
+                if (!references.containsKey(id)) throw new Miss("found by a smali pattern only, and no other car's map has it", false);
+                Set<String> acc = new LinkedHashSet<String>();
+                for (Map<String, Object> e : references.get(id)) acc.addAll(accesses(id, e));
+                String name = fieldByAccess(c, f, acc);
+                for (Dex.Member x : c.fields) if (x.name.equals(name)) hits.add(x);
+                byReference.add(id);
+            } else {
+                for (Dex.Member x : c.fields) if (fieldOk(x, f)) hits.add(x);
             }
-            if (smali) byRef(id, hits.size());
             if (hits.size() != 1) throw new Miss(hits.size() + " fields match in " + owner, false);
             Map<String, Object> e = new LinkedHashMap<String, Object>();
             e.put("field", hits.get(0).name);
             e.put("type", hits.get(0).type);
             e.put("static", hits.get(0).isStatic);
+            if (smali) {
+                List<String> acc = access(c, hits.get(0).name);
+                if (!acc.isEmpty()) e.put("access", acc);   // none: only quickened code reads it (map-car.py leaves it out too)
+            }
             return e;
         }
         if ("ctor".equals(kind)) {
@@ -353,11 +569,26 @@ public final class MapProbe {
         // call site, when it has one, tells them apart; otherwise missing, never a guess
         if (same.size() > 1 && f.get("site") instanceof Map) same = bySite(classes, c, same, (Map<String, Object>) f.get("site"));
         if (same.size() == 1) {
+            Dex.Member m = same.get(0);
+            // code with a quickened operand (a field offset, a vtable slot) means what the class's
+            // layout makes it mean, and an obfuscated build orders its fields and methods by its
+            // own names: Button Settings' isCheck and isCheckOne getters swap code between builds.
+            // Such code is taken only where another map has it under this same name.
+            if (m.layout && !named(l, Dex.sigHex(m.sig), m.name)) {
+                throw new Miss("found by a smali pattern only; " + m.name + " in " + c.name + " has another car's code for it, but that code"
+                        + " reads the class's layout and no map has it under this name (needs this car's map)", false);
+            }
             byReference.add(id);
-            return same.get(0);
+            return m;
         }
         throw new Miss("found by a smali pattern only; " + same.size() + " methods in " + c.name
             + " have the other cars' code for it" + (same.size() > 1 ? " (needs this car's map)" : ""), false);
+    }
+
+    /** a map entry has this code under this name */
+    static boolean named(List<Map<String, Object>> l, String sig, String name) {
+        for (Map<String, Object> e : l) if (sig.equals(String.valueOf(e.get("sig"))) && name.equals(e.get("method"))) return true;
+        return false;
     }
 
     /** methods by id: the class they're in (for a "site" hint's then_calls) */
@@ -421,16 +652,73 @@ public final class MapProbe {
         return out;
     }
 
-    void byRef(String id, int hits) throws Miss {
-        if (!references.containsKey(id)) throw new Miss("found by a smali pattern only, and no other car's map has it", false);
-        if (hits == 1) byReference.add(id);
+    /** a map entry's "access" list: "sig@n" strings */
+    @SuppressWarnings("unchecked")
+    static List<String> accesses(String id, Map<String, Object> e) {
+        List<String> out = new ArrayList<String>();
+        if (e != null && e.get("access") instanceof List) for (Object x : (List<Object>) e.get("access")) out.add(String.valueOf(x));
+        return out;
     }
 
-    /** another car's map names this point so (smali-only points) */
-    boolean referenced(String id, String key, String name) {
-        List<Map<String, Object>> l = references.get(id);
-        if (l != null) for (Map<String, Object> e : l) if (name.equals(e.get(key))) return true;
-        return false;
+    /**
+     * A field only a smali pattern finds, by the code that uses it (#549): each "sig@n" is a method
+     * of the field's class, by its code signature, whose n-th field instruction names the field
+     * (Dex.fields). Names move between builds (routeGuidance is iAP2UsedRouteGuidance on one, u on
+     * another, and u can be another flag elsewhere), code that sets it doesn't. An access whose
+     * code several methods here share, naming different fields at n (getters, say), says nothing.
+     * The rest must all name one field, of the point's shape: else missing, never a guess.
+     */
+    String fieldByAccess(Dex.Cls c, Map<String, Object> f, java.util.Collection<String> acc) throws Miss {
+        if (acc.isEmpty()) throw new Miss("found by a smali pattern only, and no other car's map has the code that uses it", false);
+        Set<String> votes = new LinkedHashSet<String>();
+        String prefix = c.name + ".";
+        try {
+            for (String a : acc) {
+                int at = a.indexOf('@');
+                if (at < 0) continue;
+                String sig = a.substring(0, at);
+                int n = Integer.parseInt(a.substring(at + 1));
+                Set<String> named = new LinkedHashSet<String>();
+                for (Dex.Member m : c.methods) {
+                    if (m.sig == 0 || !sig.equals(Dex.sigHex(m.sig))) continue;
+                    List<String> fl = Dex.fields(c, m);
+                    named.add(n < fl.size() ? fl.get(n) : "");
+                }
+                if (named.size() == 1) {
+                    String x = named.iterator().next();
+                    if (x.startsWith(prefix)) votes.add(x.substring(prefix.length()));
+                    else if (!x.isEmpty()) votes.add("\0" + x);   // the code here touches another class's field
+                }
+            }
+        } catch (NumberFormatException x) {
+            throw new Miss("a bad access in another car's map", false);
+        } catch (Exception x) {
+            throw new Miss("can't read the code of " + c.name + ": " + x, false);
+        }
+        if (votes.isEmpty()) throw new Miss("found by a smali pattern only; no method in " + c.name + " has the other cars' code that uses it", false);
+        if (votes.size() > 1) throw new Miss("found by a smali pattern only; the other cars' code that uses it names " + votes.size() + " fields in " + c.name, false);
+        String name = votes.iterator().next();
+        for (Dex.Member x : c.fields) if (x.name.equals(name) && fieldOk(x, f)) return name;
+        throw new Miss("found by a smali pattern only; the code that uses it names " + name.replace("\0", "") + ", not a field of its shape", false);
+    }
+
+    /**
+     * This car's accesses of a field of c (tools/map-car.py writes the same): each method of c whose
+     * code names it, as "sig@n", n its first field instruction that does; sorted, no repeats.
+     */
+    static List<String> access(Dex.Cls c, String field) {
+        java.util.TreeSet<String> out = new java.util.TreeSet<String>();
+        String want = c.name + "." + field;
+        for (Dex.Member m : c.methods) {
+            if (m.sig == 0) continue;
+            try {
+                int n = Dex.fields(c, m).indexOf(want);
+                if (n >= 0) out.add(Dex.sigHex(m.sig) + "@" + n);
+            } catch (Exception ignored) {
+                // unreadable: one access fewer
+            }
+        }
+        return new ArrayList<String>(out);
     }
 
     @SuppressWarnings("unchecked")
@@ -504,6 +792,8 @@ public final class MapProbe {
         r.put("points", new TreeMap<String, Object>(points));
         r.put("missing", new TreeMap<String, Object>(missing));
         r.put("by_reference", new ArrayList<Object>(byReference));
+        r.put("by_name_set", new ArrayList<Object>(byNameSet));
+        r.put("namesets", new TreeMap<String, Object>(namesets));
         return r;
     }
 
@@ -559,8 +849,9 @@ public final class MapProbe {
         r.put("files", new TreeMap<String, Object>(p.files));
         r.put("date", new java.util.Date().toString());
         Engine.write(new File(e.stateDir, "map-probe.json"), Json.write(r));
-        e.out.add("map-car: " + p.points.size() + " hook point(s) found on this car (" + p.byReference.size()
-                + " by other cars' names), " + p.missing.size() + " not found (state/map-probe.json)");
+        e.out.add("map-car: " + p.points.size() + " hook point(s) found on this car (" + p.byNameSet.size()
+                + " from builds with the same names, " + p.byReference.size() + " by other cars' names), "
+                + p.missing.size() + " not found (state/map-probe.json)");
         int shown = 0;
         for (Map.Entry<String, String> m : p.missing.entrySet()) {
             if (m.getValue().startsWith("no stock ")) continue;   // apps this car doesn't have
@@ -598,6 +889,7 @@ public final class MapProbe {
         car.put("app_files", p.appFiles);
         car.put("missing", new TreeMap<String, Object>(p.missing));
         car.put("by_reference", new ArrayList<Object>(p.byReference));
+        car.put("namesets", new TreeMap<String, Object>(p.namesets));
         car.put("points", new TreeMap<String, Object>(p.points));
         car.put("date", new java.util.Date().toString());
         Engine.write(lf, Json.write(car));
@@ -623,8 +915,9 @@ public final class MapProbe {
             if (!CarMap.olderMap(m.getValue())) continue;   // the mapper looked for it and didn't find it: a maintainer's call
             String why = null;
             if (!p.points.containsKey(id)) why = "not found on this car (" + p.missing.get(id) + ")";
-            else if (p.byReference.contains(id) || !byName(cat, id)) why = "not a by-name point: a maintainer maps it";
-            Object af = appFiles == null ? null : appFiles.get(app);
+            // a point from a build with this car's name set is exact, smali pattern or not
+            else if (!p.byNameSet.contains(id) && (p.byReference.contains(id) || !byName(cat, id))) why = "not a by-name point: a maintainer maps it";
+            Object af = CarMap.appFilesOf(appFiles, app);
             Object fs = af instanceof Map ? ((Map<String, Object>) af).get("files") : null;
             if (why == null && !(fs instanceof List)) why = "HMG-API's map has no stock files for its app";
             if (why == null) {

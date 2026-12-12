@@ -1,0 +1,139 @@
+{
+  "app": "mediagate",
+  "package": "com.hkmc.av.app.mediagate",
+  "files": [
+    "/system/app/HKMC_MediaGate.odex"
+  ],
+  "points": [
+    {
+      "id": "mediagate.MediaGateActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.av.app.mediagate.MediaGateActivity"
+      },
+      "about": "the media source picker (the grid of media sources)"
+    },
+    {
+      "id": "mediagate.MediaGateActivity.onCreate",
+      "kind": "method",
+      "of": "mediagate.MediaGateActivity",
+      "find": {
+        "name": "onCreate",
+        "params": [
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "mediagate.MediaGateActivity.onResume",
+      "kind": "method",
+      "of": "mediagate.MediaGateActivity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "mediagate.MediaGateActivity.buildIcons",
+      "kind": "method",
+      "of": "mediagate.MediaGateActivity",
+      "find": {
+        "params": [
+          "int",
+          "int",
+          "java.lang.String[]",
+          "java.lang.String[]",
+          "int[]",
+          "int[]",
+          "int[]",
+          "int[]"
+        ],
+        "ret": "void"
+      },
+      "about": "fills the grid's tiles (icons) from the source lists; adding a tile also needs its pictures (resource ids HMG-API answers, as for launcher tiles)"
+    },
+    {
+      "id": "mediagate.MediaGateActivity.icons",
+      "kind": "field",
+      "of": "mediagate.MediaGateActivity",
+      "find": {
+        "type": "@mediagate.IconInfo[]"
+      },
+      "about": "the grid's tiles"
+    },
+    {
+      "id": "mediagate.IconInfo",
+      "kind": "class",
+      "find": {
+        "name": "com.hkmc.av.app.mediagate.data.IconInfo"
+      },
+      "about": "one media source tile"
+    },
+    {
+      "id": "mediagate.IconInfo.new",
+      "kind": "ctor",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "params": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "int",
+          "int",
+          "int",
+          "int",
+          "int"
+        ]
+      },
+      "about": "(title, package, class, title string id, icon, disabled icon, selected icon, mode: framework.ModeType)"
+    },
+    {
+      "id": "mediagate.IconInfo.title",
+      "kind": "field",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "name": "mIconTitle",
+        "type": "java.lang.String"
+      }
+    },
+    {
+      "id": "mediagate.IconInfo.packageName",
+      "kind": "field",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "name": "mPackageName",
+        "type": "java.lang.String"
+      }
+    },
+    {
+      "id": "mediagate.IconInfo.className",
+      "kind": "field",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "name": "mClassName",
+        "type": "java.lang.String"
+      }
+    },
+    {
+      "id": "mediagate.IconInfo.modeType",
+      "kind": "field",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "name": "mModeType",
+        "type": "int"
+      }
+    },
+    {
+      "id": "mediagate.IconInfo.available",
+      "kind": "field",
+      "of": "mediagate.IconInfo",
+      "find": {
+        "name": "mAvailable",
+        "type": "boolean"
+      },
+      "about": "greyed out when false"
+    }
+  ]
+}

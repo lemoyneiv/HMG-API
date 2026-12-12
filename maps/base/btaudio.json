@@ -1,0 +1,20 @@
+{
+  "btaudio.BtMusicMainActivity": {
+    "class": "com.daudio.av.app.btaudio.ui.BtMusicMainActivity"
+  },
+  "btaudio.MusicService": {
+    "class": "com.daudio.av.app.btaudio.service.MusicService"
+  },
+  "btaudio.MusicService.onCreate": {
+    "method": "onCreate",
+    "params": [],
+    "ret": "void",
+    "static": false
+  },
+  "btaudio.MusicService.onDestroy": {
+    "method": "onDestroy",
+    "params": [],
+    "ret": "void",
+    "static": false
+  }
+}

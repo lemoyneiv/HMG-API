@@ -1,0 +1,40 @@
+{
+  "app": "usbmusic",
+  "name_set": "d81dbc361458",
+  "files": [
+    "/system/app/HKMC_USBMusic.odex"
+  ],
+  "points": {
+    "usbmusic.AlertPopupView": {
+      "class": "com.daudio.av.app.usbmusic.ui.popup.a"
+    },
+    "usbmusic.AlertPopupView.dismissListener": {
+      "field": "an",
+      "type": "com.daudio.av.app.usbmusic.ui.popup.h",
+      "static": false
+    },
+    "usbmusic.AlertPopupView.show": {
+      "method": "show",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "usbmusic.AlertPopupView.type": {
+      "field": "Q",
+      "type": "com.daudio.av.app.usbmusic.ui.popup.define.PopupType",
+      "static": false
+    },
+    "usbmusic.PopupDismissListener": {
+      "class": "com.daudio.av.app.usbmusic.ui.popup.h"
+    },
+    "usbmusic.PopupDismissListener.onDismiss": {
+      "method": "onDismiss",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "usbmusic.PopupType": {
+      "class": "com.daudio.av.app.usbmusic.ui.popup.define.PopupType"
+    }
+  }
+}

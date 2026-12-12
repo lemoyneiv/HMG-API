@@ -6,7 +6,7 @@
   ],
   "points": [
     {
-      "id": "themesettings.split_item",
+      "id": "themesettings.SplitItem",
       "kind": "class",
       "find": {
         "name": "com.android.themesettings.splitscreensettings.SplitScreenItem"
@@ -14,9 +14,9 @@
       "about": "one page in the split-screen page editor"
     },
     {
-      "id": "themesettings.split_item.new",
+      "id": "themesettings.SplitItem.new",
       "kind": "ctor",
-      "of": "themesettings.split_item",
+      "of": "themesettings.SplitItem",
       "find": {
         "params": [
           "int",
@@ -27,9 +27,9 @@
       "about": "(view id, title, on)"
     },
     {
-      "id": "themesettings.split_item.type",
+      "id": "themesettings.SplitItem.type",
       "kind": "method",
-      "of": "themesettings.split_item",
+      "of": "themesettings.SplitItem",
       "find": {
         "params": [],
         "ret": "int",
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "themesettings.split_items",
+      "id": "themesettings.SplitItems",
       "kind": "class",
       "find": {
         "package": "com.android.themesettings.splitscreensettings",
@@ -58,9 +58,9 @@
       "about": "the editor's page list helpers"
     },
     {
-      "id": "themesettings.split_items.make",
+      "id": "themesettings.SplitItems.make",
       "kind": "method",
-      "of": "themesettings.split_items",
+      "of": "themesettings.SplitItems",
       "find": {
         "params": [
           "android.content.Context",
@@ -75,9 +75,9 @@
       "about": "the editor's items from {view id: on/off}; unknown ids are skipped"
     },
     {
-      "id": "themesettings.split_items.view_name",
+      "id": "themesettings.SplitItems.viewName",
       "kind": "method",
-      "of": "themesettings.split_items",
+      "of": "themesettings.SplitItems",
       "find": {
         "params": [
           "android.content.Context",
@@ -91,9 +91,9 @@
       }
     },
     {
-      "id": "themesettings.split_items.string_id",
+      "id": "themesettings.SplitItems.stringId",
       "kind": "method",
-      "of": "themesettings.split_items",
+      "of": "themesettings.SplitItems",
       "find": {
         "params": [
           "int"
@@ -107,9 +107,9 @@
       "about": "a page's title (string resource id) by view id; 0 for an id it doesn't know, which the saved-list builder passes to getString"
     },
     {
-      "id": "themesettings.split_items.available",
+      "id": "themesettings.SplitItems.available",
       "kind": "method",
-      "of": "themesettings.split_items",
+      "of": "themesettings.SplitItems",
       "find": {
         "params": [
           "int",

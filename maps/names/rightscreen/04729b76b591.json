@@ -1,0 +1,123 @@
+{
+  "app": "rightscreen",
+  "name_set": "04729b76b591",
+  "files": [
+    "/system/app/RightScreenHome.odex"
+  ],
+  "points": {
+    "rightscreen.AvOffView": {
+      "class": "com.mobis.splitscreen.right.q"
+    },
+    "rightscreen.AvOffView.refresh": {
+      "method": "w",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "rightscreen.AvOffView.show": {
+      "method": "f",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "rightscreen.Home": {
+      "class": "com.mobis.splitscreen.right.SplitScreenHome"
+    },
+    "rightscreen.Home.buildViews": {
+      "method": "b",
+      "params": [
+        "int",
+        "boolean",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "rightscreen.Home.pageForId": {
+      "method": "aS",
+      "params": [
+        "int"
+      ],
+      "ret": "com.mobis.splitscreen.right.k",
+      "static": false
+    },
+    "rightscreen.Home.testPage": {
+      "field": "pq",
+      "type": "com.mobis.splitscreen.right.subviewExample.a",
+      "static": false
+    },
+    "rightscreen.Page": {
+      "class": "com.mobis.splitscreen.right.k"
+    },
+    "rightscreen.Page.context": {
+      "field": "mContext",
+      "type": "android.content.Context",
+      "static": false
+    },
+    "rightscreen.Page.handler": {
+      "field": "mHandler",
+      "type": "android.os.Handler",
+      "static": false
+    },
+    "rightscreen.Page.view": {
+      "field": "mView",
+      "type": "android.view.View",
+      "static": false
+    },
+    "rightscreen.Page.viewId": {
+      "field": "viewId",
+      "type": "int",
+      "static": false
+    },
+    "rightscreen.SplitScreenService": {
+      "class": "com.mobis.splitscreen.right.k.r"
+    },
+    "rightscreen.SplitScreenService.canShowSsOsd": {
+      "method": "canShowSSOsd",
+      "params": [
+        "boolean",
+        "boolean",
+        "boolean"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "rightscreen.SplitScreenService.setButtonShow": {
+      "method": "f",
+      "params": [
+        "boolean",
+        "boolean"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "rightscreen.SplitScreenService.setSplitScreenShow": {
+      "method": "bh",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "rightscreen.TestGate": {
+      "class": "com.mobis.splitscreen.right.n.v"
+    },
+    "rightscreen.TestGate.on": {
+      "method": "pz",
+      "params": [],
+      "ret": "boolean",
+      "static": true
+    },
+    "rightscreen.TestPage": {
+      "class": "com.mobis.splitscreen.right.subviewExample.a"
+    },
+    "rightscreen.TestPage.getView": {
+      "method": "getView",
+      "params": [],
+      "ret": "android.view.View",
+      "static": false
+    }
+  }
+}

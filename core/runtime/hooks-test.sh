@@ -19,35 +19,35 @@ mod() {   # mod <id> <points json> [requires json]
     printf '{"id": "%s", "version": "1.0.0", "hooks": {"jar": "hooks.jar", "entry": "x.X", "points": %s}%s}\n' "$1" "$2" "${3:+, \"requires\": $3}" > $R/data/hmgapi/mods/$1/mod.json
     printf '{"changes": []}\n' > $R/data/hmgapi/mods/$1/patches.json
 }
-mod a '{"launcher.menu_list.load": "change"}'
-mod b '{"launcher.menu_list.load": "observe"}'
+mod a '{"launcher.MenuList.load": "change"}'
+mod b '{"launcher.MenuList.load": "observe"}'
 eng plan; check "plan" 0 $rc
-has "two mods on one point: listed" "hooks    launcher.menu_list.load: a (change), b (observe) share it" "$out"
+has "two mods on one point: listed" "hooks    launcher.MenuList.load: a (change), b (observe) share it" "$out"
 hasnt "no conflict between change and observe" "won't load" "$out"
 
-mod c '{"framework.context_impl.start_service": "replace"}'
-mod d '{"framework.context_impl.start_service": "replace"}'
-eng plan; has "two replace hooks on one point: the later one refused" "hooks    d won't load: conflict: d and c both replace framework.context_impl.start_service" "$out"
+mod c '{"framework.ContextImpl.startService": "replace"}'
+mod d '{"framework.ContextImpl.startService": "replace"}'
+eng plan; has "two replace hooks on one point: the later one refused" "hooks    d won't load: conflict: d and c both replace framework.ContextImpl.startService" "$out"
 hasnt "the first keeps loading" "c won't load" "$out"
 : > $R/data/hmgapi/mods/c/.disabled
 eng plan; hasnt "the other one off: no conflict" "won't load" "$out"
 rm $R/data/hmgapi/mods/c/.disabled
 
-mod e '{"framework.context_impl.start_service": "observe"}' '["d"]'
+mod e '{"framework.ContextImpl.startService": "observe"}' '["d"]'
 eng plan; has "a mod needing a refused mod is refused too" "e won't load: requires d, which isn't loaded" "$out"
 rm -r $R/data/hmgapi/mods/c $R/data/hmgapi/mods/d $R/data/hmgapi/mods/e
 
-mod z '{"launcher.menu_list.load": "observe"}'
-mod y '{"launcher.menu_list.load": "replace"}' '["z"]'
-eng plan; has "required mods load first, then by id" "launcher.menu_list.load: a (change), b (observe), z (observe), y (replace)" "$out"
-mod f '{"launcher.menu_list.load": "rewrite"}'
+mod z '{"launcher.MenuList.load": "observe"}'
+mod y '{"launcher.MenuList.load": "replace"}' '["z"]'
+eng plan; has "required mods load first, then by id" "launcher.MenuList.load: a (change), b (observe), z (observe), y (replace)" "$out"
+mod f '{"launcher.MenuList.load": "rewrite"}'
 eng plan; has "unknown mode refused" "mode \"rewrite\" (observe, change or replace)" "$out"
 rm -r $R/data/hmgapi/mods/*
 
 # "conflicts" between mods that only hook (no patches.json: the patch engine never sees them)
 hookonly() {   # hookonly <id> <extra mod.json>
     mkdir -p $R/data/hmgapi/mods/$1
-    printf '{"id": "%s", "version": "1.0.0", "hooks": {"jar": "hooks.jar", "entry": "x.X", "points": {"launcher.menu_list.load": "observe"}}%s}\n' "$1" "$2" > $R/data/hmgapi/mods/$1/mod.json
+    printf '{"id": "%s", "version": "1.0.0", "hooks": {"jar": "hooks.jar", "entry": "x.X", "points": {"launcher.MenuList.load": "observe"}}%s}\n' "$1" "$2" > $R/data/hmgapi/mods/$1/mod.json
 }
 hookonly full ', "requires": ["wire"], "conflicts": ["lite"]'
 hookonly lite ', "conflicts": ["full"]'
@@ -55,7 +55,7 @@ hookonly wire ''
 eng plan; check "plan with two mods that list each other" 0 $rc
 has "the second in load order won't load, and why" "hooks    lite won't load: conflict: lite 1.0.0 and full 1.0.0 can't run together (each lists the other in \"conflicts\"); full loads, turn it off to use lite instead" "$out"
 hasnt "the first loads" "full won't load" "$out"
-has "only the first's hooks are planned" "launcher.menu_list.load: wire (observe), full (observe) share it" "$out"
+has "only the first's hooks are planned" "launcher.MenuList.load: wire (observe), full (observe) share it" "$out"
 : > $R/data/hmgapi/mods/wire/.disabled
 eng plan; has "a mod whose requirement is off won't load" "hooks    full won't load: requires wire, which isn't installed and turned on" "$out"
 hasnt "... and the other loads in its place" "lite won't load" "$out"
@@ -67,12 +67,12 @@ rm -r $R/data/hmgapi/mods/*
 # safety functions (engine.Protected): the cameras, guide lines and telematics, no mod, built in
 eng plan; has "plan lists the protected processes" "safety   process com.hkmc.system.app.rearcamera: the rear camera, 360 view (AVM/SVM) and parking guide lines (no mod, built in)" "$out"
 has "... and classes" "safety   class com.hkmc.micom.PgsService: the camera and guide line service (system_server) (no mod, built in)" "$out"
-mod lines '{"framework.pgs_service.request_guide_lines": "observe"}'
-mod fine '{"launcher.menu_list.load": "observe"}'
-eng plan; has "a mod declaring the guide line point won't load" "hooks    lines won't load: hook point framework.pgs_service.request_guide_lines reaches the parking guide lines and cameras (use the vehicle commands guide_lines and rear_camera): a safety function, no mod hooks it (built in, no override)" "$out"
+mod lines '{"framework.PgsService.requestGuideLines": "observe"}'
+mod fine '{"launcher.MenuList.load": "observe"}'
+eng plan; has "a mod declaring the guide line point won't load" "hooks    lines won't load: hook point framework.PgsService.requestGuideLines reaches the parking guide lines and cameras (use the vehicle commands guide_lines and rear_camera): a safety function, no mod hooks it (built in, no override)" "$out"
 hasnt "... the other one loads" "fine won't load" "$out"
 printf '{"overrides": {"ignore_system": ["lines"]}}\n' > $R/data/hmgapi/settings/hmgapi.json
-eng plan; has "... no owner override changes that" "hooks    lines won't load: hook point framework.pgs_service.request_guide_lines" "$out"
+eng plan; has "... no owner override changes that" "hooks    lines won't load: hook point framework.PgsService.requestGuideLines" "$out"
 rm $R/data/hmgapi/settings/hmgapi.json
 rm -r $R/data/hmgapi/mods/*
 # the Car Report: what the runtime logged (a protected process started, a refused hook, an undeclared one)

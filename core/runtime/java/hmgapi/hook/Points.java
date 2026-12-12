@@ -13,9 +13,9 @@ import java.util.Map;
  * HMG-API itself hook and call, instead of an app's own obfuscated names. This
  * car's map says what each name is here; HMG-API only runs with a good map.
  *
- *   Points.hook(app.classLoader, "launcher.menu_list.load", new MethodHook() { ... });
- *   Points.call(cl, "btsettings.projection_helper.open_other_page", null, context);
- *   Points.get(cl, "launcher.menu_list.items", menuList);
+ *   Points.hook(app.classLoader, "launcher.MenuList.load", new MethodHook() { ... });
+ *   Points.call(cl, "bluetoothsettings.ProjectionHelper.openOtherPage", null, context);
+ *   Points.get(cl, "launcher.MenuList.items", menuList);
  *
  * Pass the app's class loader (LoadedApp.classLoader), or null for framework points.
  * A name this car's map doesn't have throws IllegalArgumentException: a map may
@@ -43,7 +43,18 @@ public final class Points {
     }
 
     public static boolean has(String id) {
-        return map != null && map.points.containsKey(id);
+        return map != null && map.points.containsKey(id(id));
+    }
+
+    static final java.util.Set<String> warnedOld = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** the point's current id; an old one (before docs/hook-naming.md) works, with one log line */
+    static String id(String id) {
+        String now = hmgapi.engine.PointIds.canonical(id);
+        if (now != null && !now.equals(id) && warnedOld.add(id)) {
+            HmgApi.i("hook point " + id + " is now " + now + ": the old name still works for now, but will be removed later");
+        }
+        return now;
     }
 
     /** Has this car's map every point of a catalogue app ("launcher", "gpm")? */
@@ -75,6 +86,7 @@ public final class Points {
      * false and one line saying the feature is off here, and why.
      */
     static boolean need(String feature, String app) {
+        app = hmgapi.engine.PointIds.app(app);
         if (complete(app)) {
             for (String id : map.localOnly()) {
                 if (CarMap.appOfId(id).equals(app)) {
@@ -90,7 +102,7 @@ public final class Points {
 
     /** mapped on this unit only, and the owner doesn't try unchecked maps: reads and observe hooks only */
     static boolean localOnly(String id) {
-        return map != null && map.localOnly().contains(id);
+        return map != null && map.localOnly().contains(id(id));
     }
 
     static void notLocal(String id, String what) {
@@ -98,14 +110,15 @@ public final class Points {
     }
 
     static Map<String, Object> entry(String id) {
-        Map<String, Object> e = map == null ? null : map.points.get(id);
+        Map<String, Object> e = map == null ? null : map.points.get(id(id));
         if (e == null) throw new IllegalArgumentException("no hook point " + id + " in this car's map");
         return e;
     }
 
     static String owner(String id) {
+        id = id(id);
         int dot = id.lastIndexOf('.');
-        return id.substring(0, dot);   // "launcher.menu_list.load" -> "launcher.menu_list"
+        return id.substring(0, dot);   // "launcher.MenuList.load" -> "launcher.MenuList"
     }
 
     public static Class<?> cls(ClassLoader cl, String id) {

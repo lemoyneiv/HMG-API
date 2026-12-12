@@ -26,9 +26,15 @@ final class ModsTab {
     LinearLayout list, detail;
     List<Mod> mods = new ArrayList<Mod>();
     String chosen;
+    int updates;   // public/updates.json's count (mods and HMG-API)
 
     static final class Mod {
         String id, name, version = "", description = "", authors = "", license = "", state, error;
+        String update;   // a newer version in the catalogue or the mod's releases (public/updates.json), or null
+        String updateRepo;   // the update is from this repo's releases (not the catalogue), or null
+        String source = "", repo, choice, withdrawn;   // where its updates come from (catalogue, releases, off); a maintainer's withdrawal
+        boolean listed;
+        List<String> requires = new ArrayList<String>();
         boolean enabled, hasCode;
         List<String> services = new ArrayList<String>();
         /** optional "requires" entries: {id, what it adds (or "")} */
@@ -83,6 +89,16 @@ final class ModsTab {
                     // hooks not running: states unknown
                 }
                 List<Mod> out = new ArrayList<Mod>();
+                JSONObject up = null;
+                try {
+                    up = new JSONObject(UsbFolders.read(new java.io.File("/data/hmgapi/public/updates.json")));
+                } catch (Exception ignored) {
+                    // no check yet
+                }
+                updates = up == null ? 0 : up.optInt("count");
+                JSONArray ups = up == null ? null : up.optJSONArray("mods");
+                JSONObject srcs = up == null ? null : up.optJSONObject("sources");
+                JSONArray wds = up == null ? null : up.optJSONArray("withdrawn");
                 for (String line : Hmgapid.call("mods").output.split("\n")) {
                     String[] w = line.split("\t");
                     if (w.length < 2) continue;
@@ -101,8 +117,11 @@ final class ModsTab {
                         m.hasCode = j.has("hooks");
                         JSONArray rq = j.optJSONArray("requires");
                         for (int i = 0; rq != null && i < rq.length(); i++) {
-                            JSONObject r = rq.optJSONObject(i);
-                            if (r != null && r.optBoolean("optional")) m.optional.add(new String[] {r.optString("id"), r.optString("adds", "")});
+                            Object o = rq.get(i);
+                            String rid = o instanceof JSONObject ? ((JSONObject) o).optString("id") : String.valueOf(o).trim().split(" ")[0];
+                            JSONObject r = o instanceof JSONObject ? (JSONObject) o : null;
+                            if (r != null && r.optBoolean("optional")) m.optional.add(new String[] {rid, r.optString("adds", "")});
+                            else m.requires.add(rid);
                         }
                         JSONArray sv = j.optJSONArray("services");
                         for (int i = 0; sv != null && i < sv.length(); i++) m.services.add(sv.getJSONObject(i).optString("name"));
@@ -116,6 +135,23 @@ final class ModsTab {
                         if (!m.id.equals(s.optString("id"))) continue;
                         if (m.state == null) m.state = s.optString("state");
                         if (m.error == null && s.has("error")) m.error = s.optString("error");
+                    }
+                    for (int i = 0; ups != null && i < ups.length(); i++) {
+                        JSONObject u = ups.getJSONObject(i);
+                        if (!m.id.equals(u.optString("id")) || !m.version.equals(u.optString("installed"))) continue;
+                        m.update = u.optString("version");
+                        if ("release".equals(u.optString("source"))) m.updateRepo = u.optString("repo").replace("https://github.com/", "");
+                    }
+                    JSONObject src = srcs == null ? null : srcs.optJSONObject(m.id);
+                    if (src != null) {
+                        m.source = src.optString("source");
+                        m.repo = src.has("repo") ? src.optString("repo") : null;
+                        m.choice = src.has("choice") ? src.optString("choice") : null;
+                        m.listed = src.optBoolean("listed");
+                    }
+                    for (int i = 0; wds != null && i < wds.length(); i++) {
+                        JSONObject wo = wds.getJSONObject(i);
+                        if (m.id.equals(wo.optString("id")) && m.version.equals(wo.optString("version"))) m.withdrawn = wo.optString("why");
                     }
                     out.add(m);
                 }
@@ -131,8 +167,8 @@ final class ModsTab {
                 }
                 mods = r;
                 if (r.isEmpty()) {
-                    Ui.text(list, "  No mods installed. Put mod packages in HMGAPI/updates/ on a USB stick and use Check USB updates.",
-                            17, false, Ui.GREY);
+                    Ui.text(list, "  No mods installed. Get some in the Catalogue tab (over home Wi-Fi), or put mod zips in "
+                            + "HMGAPI/updates/ on a USB stick and use Check USB updates.", 17, false, Ui.GREY);
                     return;
                 }
                 if (chosen == null) chosen = r.get(0).id;
@@ -151,7 +187,8 @@ final class ModsTab {
             row.addView(Ui.dot(a, m.color(), 18));
             LinearLayout t = Ui.column(a);
             Ui.text(t, m.name, 19, false, Ui.TEXT).setPadding(0, 0, 0, 0);
-            TextView sub = Ui.text(t, m.version + "  ·  " + m.label(), 15, false, m.color() == Ui.ACCENT || m.color() == Ui.OFF ? Ui.GREY : m.color());
+            TextView sub = Ui.text(t, m.version + "  ·  " + m.label() + (m.update != null ? "  ·  update " + m.update : ""), 15, false,
+                    m.color() == Ui.ACCENT || m.color() == Ui.OFF ? (m.update != null ? Ui.GREEN : Ui.GREY) : m.color());
             sub.setPadding(0, 0, 0, 0);
             row.addView(t);
             row.setOnClickListener(new View.OnClickListener() {
@@ -215,7 +252,7 @@ final class ModsTab {
                 Ui.button(detail, "Make a Car Report", new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        a.show(2);
+                        a.show(MainActivity.REPORT);
                     }
                 });
             }
@@ -223,6 +260,42 @@ final class ModsTab {
             Ui.pill(detail, m.label(), m.color());
         }
         if (!m.description.isEmpty()) Ui.text(detail, m.description, 16, false, Ui.GREY);
+        if (m.withdrawn != null) {
+            TextView box = Ui.text(detail, "Withdrawn\nHMG-API's maintainers withdrew " + m.name + " " + m.version + ": " + m.withdrawn
+                    + ". Update it, or turn it off until there's a fixed version.", 17, false, Ui.TEXT);
+            box.setBackground(Ui.box(a, 0xff3a3320, Ui.WARN, 10));
+            int p = Ui.dp(a, 14);
+            box.setPadding(p, p, p, p);
+        }
+        if (m.update != null) {
+            Ui.text(detail, m.updateRepo != null ? "Version " + m.update + " is in " + m.updateRepo + "'s releases (signed by the same author; "
+                    + "not reviewed for the catalogue)." : "Version " + m.update + " is in the catalogue.", 17, false, Ui.GREEN);
+            Ui.button(detail, "Update to " + m.update, true, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    CatalogFlow.start(a, java.util.Arrays.asList(m.id), true, new CatalogFlow.Done() {
+                        @Override
+                        public void installed(String output) {
+                            a.message("Updated " + m.name, MainActivity.readable(output));
+                            load();
+                            a.plan();
+                        }
+
+                        @Override
+                        public void failed(String output) {
+                            a.message("Not updated", output);
+                        }
+
+                        @Override
+                        void lost(String message) {
+                            a.message("Still updating", message);
+                            a.plan();   // waits for the engine, then shows what changed
+                        }
+                    });
+                }
+            });
+        }
+        if (!m.requires.isEmpty()) Ui.text(detail, "Needs " + join(m.requires.toArray(new String[0])).replace("  ·  ", ", "), 15, false, Ui.GREY);
         for (String[] o : m.optional) {   // mods it does more with: what each adds, and whether it's here
             Mod other = null;
             for (Mod x : mods) if (x.id.equals(o[0])) other = x;
@@ -230,6 +303,7 @@ final class ModsTab {
             Ui.text(detail, "Works with " + (other == null ? o[0] : other.name) + " (" + state + ")"
                     + (o[1].isEmpty() ? "" : ": " + o[1]), 16, false, other != null && other.enabled ? Ui.TEXT : Ui.GREY);
         }
+        if (m.listed || m.repo != null) updatesFrom(m);
 
         Ui.line(detail);
         Ui.text(detail, "Settings", 21, true, Ui.GREEN);
@@ -280,6 +354,45 @@ final class ModsTab {
         });
     }
 
+    /** where the mod's updates come from: the catalogue, its own GitHub releases, or nowhere (engine update-source) */
+    void updatesFrom(final Mod m) {
+        Ui.line(detail);
+        Ui.text(detail, "Updates", 21, true, Ui.GREEN);
+        String repo = m.repo == null ? null : m.repo.replace("https://github.com/", "");
+        Ui.text(detail, "catalogue".equals(m.source) ? "From HMG-API's catalogue." + (repo != null ? " Its own releases (" + repo + ") can be followed instead, "
+                + "for example to test a new version before it's listed." : "")
+                : "releases".equals(m.source) ? "From " + repo + "'s releases on GitHub" + (m.listed ? ", instead of the catalogue." : ": it isn't in "
+                + "the catalogue.") + " Only a release signed with the same author key as the installed version is offered."
+                : "Off: HMG-API doesn't check for updates of " + m.name + ".", 16, false, Ui.GREY);
+        LinearLayout row = Ui.row(a);
+        if (m.listed && !"catalogue".equals(m.source)) source(row, m, "From the catalogue", "catalogue");
+        if (repo != null && !"releases".equals(m.source)) source(row, m, "From its releases", "releases");
+        if (!"off".equals(m.source)) source(row, m, "Don't check", "off");
+        if (m.choice != null) source(row, m, "Default", "default");
+        detail.addView(row);
+    }
+
+    private void source(LinearLayout row, final Mod m, String label, final String to) {
+        Ui.button(row, label, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new Ui.Job<Hmgapid.Result>() {
+                    @Override
+                    Hmgapid.Result work() throws Exception {
+                        return Hmgapid.call("engine", "update-source", m.id, to);
+                    }
+
+                    @Override
+                    void done(Hmgapid.Result r, Exception e) {
+                        if (e != null || r.code != 0) a.message("Not changed", e != null ? e.getMessage() : MainActivity.readable(r.output));
+                        else android.widget.Toast.makeText(a, MainActivity.readable(r.output).trim(), android.widget.Toast.LENGTH_LONG).show();
+                        load();
+                    }
+                }.start(a);
+            }
+        });
+    }
+
     static String join(String... parts) {
         StringBuilder s = new StringBuilder();
         for (String p : parts) if (p != null && !p.isEmpty()) s.append(s.length() > 0 ? "  ·  " : "").append(p);
@@ -296,9 +409,13 @@ final class ModsTab {
 
     /** A mod off the head unit: its folder goes now; what it changed goes back to stock with the next apply. */
     void confirmRemove(final Mod m) {
+        List<String> need = new ArrayList<String>();
+        for (Mod o : mods) if (o.requires.contains(m.id)) need.add(o.name);
         new AlertDialog.Builder(a)
                 .setTitle("Remove " + m.name + "?")
-                .setMessage("Everything it changed goes back to stock when you apply the changes. Its settings are kept "
+                .setMessage((need.isEmpty() ? "" : join(need.toArray(new String[0])).replace("  ·  ", ", ") + (need.size() == 1 ? " needs" : " need")
+                        + " it: " + (need.size() == 1 ? "it" : "they") + " won't load until it's installed again.\n\n")
+                        + "Everything it changed goes back to stock when you apply the changes. Its settings are kept "
                         + "in case you install it again.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Remove", new DialogInterface.OnClickListener() {

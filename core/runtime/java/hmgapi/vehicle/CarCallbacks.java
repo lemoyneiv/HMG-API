@@ -111,26 +111,26 @@ final class CarCallbacks {
     /** (re)registers when not registered or the car's service went away; called every tick */
     synchronized void ensure() {
         ensureLight();
-        if (bcm != null && !alive("framework.car_services.bcm")) {   // the service restarted: look it up again
-            Hub.services.remove("framework.car_services.bcm");
+        if (bcm != null && !alive("framework.CarServices.bcm")) {   // the service restarted: look it up again
+            Hub.services.remove("framework.CarServices.bcm");
             bcm = null;
         }
         if (bcm == null) {
             try {
                 Object svc = Hub.bcm();
                 if (svc != null) {
-                    final int code = (Integer) Points.get(null, "framework.bcm_listener_stub.heating", null);
-                    final boolean mode = Points.has("framework.bcm_listener_stub.drive_mode");   // not in every car's map yet
-                    final int modeCode = mode ? (Integer) Points.get(null, "framework.bcm_listener_stub.drive_mode", null) : Integer.MIN_VALUE;
+                    final int code = (Integer) Points.get(null, "framework.BcmListenerStub.heating", null);
+                    final boolean mode = Points.has("framework.BcmListenerStub.driveMode");   // not in every car's map yet
+                    final int modeCode = mode ? (Integer) Points.get(null, "framework.BcmListenerStub.driveMode", null) : Integer.MIN_VALUE;
                     // the door status: on a map that has it (registration sends the current one)
-                    final int doorCode = Points.has("framework.bcm_listener_stub.doors") ? (Integer) Points.get(null, "framework.bcm_listener_stub.doors", null) : Integer.MIN_VALUE;
+                    final int doorCode = Points.has("framework.BcmListenerStub.doors") ? (Integer) Points.get(null, "framework.BcmListenerStub.doors", null) : Integer.MIN_VALUE;
                     java.util.List<Integer> want = new java.util.ArrayList<Integer>();
                     want.add(code);
                     if (mode) want.add(modeCode);
                     if (doorCode != Integer.MIN_VALUE) want.add(doorCode);
                     int[] codes = new int[want.size()];
                     for (int i = 0; i < codes.length; i++) codes[i] = want.get(i);
-                    Listener l = new Listener(Points.cls(null, "framework.bcm_listener").getName(), codes) {
+                    Listener l = new Listener(Points.cls(null, "framework.BcmListener").getName(), codes) {
                         @Override
                         void got(int c, Parcel d) {
                             if (mode && c == modeCode) {
@@ -151,8 +151,8 @@ final class CarCallbacks {
                             defogger = f;
                         }
                     };
-                    Object proxy = Points.call(null, "framework.bcm_listener_stub.as_interface", null, l);
-                    Points.call(svc.getClass().getClassLoader(), "framework.bcm_service.register_listener", svc, proxy, l);
+                    Object proxy = Points.call(null, "framework.BcmListenerStub.asInterface", null, l);
+                    Points.call(svc.getClass().getClassLoader(), "framework.BcmService.registerListener", svc, proxy, l);
                     bcm = l;
                     lastBcmFailure = null;
                     System.out.println("vehicle: listening to the body control service (wheel heat, defogger" + (mode ? ", drive mode" : "")
@@ -162,26 +162,26 @@ final class CarCallbacks {
                 String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
                 if (!why.equals(lastBcmFailure)) System.out.println("vehicle: body control listener: " + why + " (trying again every few seconds)");
                 lastBcmFailure = why;
-                Hub.services.remove("framework.car_services.bcm");
+                Hub.services.remove("framework.CarServices.bcm");
             }
         }
-        if (cluster != null && !alive("framework.car_services.cluster")) {
-            Hub.services.remove("framework.car_services.cluster");
+        if (cluster != null && !alive("framework.CarServices.cluster")) {
+            Hub.services.remove("framework.CarServices.cluster");
             cluster = null;
         }
         if (cluster == null) {
             try {
                 Object svc = Hub.cluster();
                 if (svc != null) {
-                    int code = (Integer) Points.get(null, "framework.cluster_listener_stub.battery_info", null);
-                    Listener l = new Listener(Points.cls(null, "framework.cluster_listener").getName(), code) {
+                    int code = (Integer) Points.get(null, "framework.ClusterListenerStub.batteryInfo", null);
+                    Listener l = new Listener(Points.cls(null, "framework.ClusterListener").getName(), code) {
                         @Override
                         void got(int c, Parcel d) {
                             battery.received(d.createIntArray(), SystemClock.elapsedRealtime());
                         }
                     };
-                    Object proxy = Points.call(null, "framework.cluster_listener_stub.as_interface", null, l);
-                    Points.call(svc.getClass().getClassLoader(), "framework.cluster_service.add_listener", svc, proxy);
+                    Object proxy = Points.call(null, "framework.ClusterListenerStub.asInterface", null, l);
+                    Points.call(svc.getClass().getClassLoader(), "framework.ClusterService.addListener", svc, proxy);
                     cluster = l;
                     lastClusterFailure = null;
                     System.out.println("vehicle: listening to the cluster service (battery info)");
@@ -190,27 +190,27 @@ final class CarCallbacks {
                 String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
                 if (!why.equals(lastClusterFailure)) System.out.println("vehicle: cluster listener: " + why + " (trying again every few seconds)");
                 lastClusterFailure = why;
-                Hub.services.remove("framework.car_services.cluster");
+                Hub.services.remove("framework.CarServices.cluster");
             }
         }
-        if (system != null && !alive("framework.car_services.datc")) {
-            Hub.services.remove("framework.car_services.datc");
+        if (system != null && !alive("framework.CarServices.datc")) {
+            Hub.services.remove("framework.CarServices.datc");
             system = null;
         }
         if (system == null) {
             try {
                 Object svc = Hub.datc();
                 if (svc != null) {
-                    int code = (Integer) Points.get(null, "framework.datc_listener_stub.status", null);
-                    final Object creator = Points.get(null, "framework.datc_status.creator", null);
-                    Listener l = new Listener(Points.cls(null, "framework.datc_listener").getName(), code) {
+                    int code = (Integer) Points.get(null, "framework.DatcListenerStub.status", null);
+                    final Object creator = Points.get(null, "framework.DatcStatus.creator", null);
+                    Listener l = new Listener(Points.cls(null, "framework.DatcListener").getName(), code) {
                         @Override
                         void got(int c, Parcel d) {
                             if (d.readInt() == 0) return;   // a null status
                             Object st = ((android.os.Parcelable.Creator<?>) creator).createFromParcel(d);
-                            float f = (Float) Points.call(null, "framework.datc_status.ambient_f", st);
-                            float cc = (Float) Points.call(null, "framework.datc_status.ambient_c", st);
-                            int stateC = (Integer) Points.call(null, "framework.datc_status.ambient_state_c", st);
+                            float f = (Float) Points.call(null, "framework.DatcStatus.outsideTempFahrenheit", st);
+                            float cc = (Float) Points.call(null, "framework.DatcStatus.outsideTempCelsius", st);
+                            int stateC = (Integer) Points.call(null, "framework.DatcStatus.outsideTempCelsiusState", st);
                             String said = outside.status(f, cc, stateC, android.os.SystemClock.elapsedRealtime());
                             if ("ignored".equals(said) && !saidNoAmbient) {
                                 System.out.println("vehicle: climate status: outside temperature " + f + " F, likely no value yet (held back; counts if it stays " + Ambient.HOLD_MS / 60000 + " min)");
@@ -219,8 +219,8 @@ final class CarCallbacks {
                             if ("first".equals(said)) System.out.println("vehicle: climate status, first outside temperature: " + f + " F, " + cc + " C (state " + stateC + ")");
                         }
                     };
-                    Object proxy = Points.call(null, "framework.datc_listener_stub.as_interface", null, l);
-                    Points.call(svc.getClass().getClassLoader(), "framework.datc_service.register_listener", svc, proxy, l);
+                    Object proxy = Points.call(null, "framework.DatcListenerStub.asInterface", null, l);
+                    Points.call(svc.getClass().getClassLoader(), "framework.DatcService.registerListener", svc, proxy, l);
                     system = l;
                     lastFailure = null;
                     System.out.println("vehicle: listening to climate control (outside temperature)");
@@ -229,7 +229,7 @@ final class CarCallbacks {
                 String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
                 if (!why.equals(lastFailure)) System.out.println("vehicle: climate listener: " + why + " (trying again every few seconds)");
                 lastFailure = why;
-                Hub.services.remove("framework.car_services.datc");
+                Hub.services.remove("framework.CarServices.datc");
             }
         }
     }
@@ -248,9 +248,9 @@ final class CarCallbacks {
      * read every tick either way; the listener also gets its changes pushed.
      */
     synchronized void ensurePower(boolean want) {
-        if (power != null && (!alive("framework.car_services.power") || powerResponder != want)) dropPower();
+        if (power != null && (!alive("framework.CarServices.power") || powerResponder != want)) dropPower();
         if (power != null || !want) return;
-        if (!Points.has("framework.power_service.register_system_off_responder") || !Points.has("framework.power_listener_stub.system_off")) {
+        if (!Points.has("framework.PowerService.registerSystemOffResponder") || !Points.has("framework.PowerListenerStub.systemOff")) {
             if (lastPowerFailure == null) System.out.println("vehicle: this car's map has no system-off responder points: no shutdown event");
             lastPowerFailure = "no points";
             return;
@@ -258,17 +258,17 @@ final class CarCallbacks {
         try {
             Object svc = Hub.power();
             if (svc == null) return;
-            final int changed = (Integer) Points.get(null, "framework.power_listener_stub.power_status_changed", null);
-            final int off = (Integer) Points.get(null, "framework.power_listener_stub.system_off", null);
-            Listener l = new Listener(Points.cls(null, "framework.power_listener").getName(), changed, off) {
+            final int changed = (Integer) Points.get(null, "framework.PowerListenerStub.powerStatusChanged", null);
+            final int off = (Integer) Points.get(null, "framework.PowerListenerStub.systemOff", null);
+            Listener l = new Listener(Points.cls(null, "framework.PowerListener").getName(), changed, off) {
                 @Override
                 void got(int c, Parcel d) {
                     if (c == changed) Hub.power(d.readInt());
                     else if (c == off) Hub.systemOff();
                 }
             };
-            Object proxy = Points.call(null, "framework.power_listener_stub.as_interface", null, l);
-            Points.call(svc.getClass().getClassLoader(), "framework.power_service.register_system_off_responder", svc, proxy, RESPONDER);
+            Object proxy = Points.call(null, "framework.PowerListenerStub.asInterface", null, l);
+            Points.call(svc.getClass().getClassLoader(), "framework.PowerService.registerSystemOffResponder", svc, proxy, RESPONDER);
             power = l;
             powerProxy = proxy;
             powerResponder = true;
@@ -278,15 +278,15 @@ final class CarCallbacks {
             String why = String.valueOf(t.getCause() != null ? t.getCause() : t);
             if (!why.equals(lastPowerFailure)) System.out.println("vehicle: power listener: " + why + " (trying again every few seconds)");
             lastPowerFailure = why;
-            Hub.services.remove("framework.car_services.power");
+            Hub.services.remove("framework.CarServices.power");
         }
     }
 
     private void dropPower() {
         try {
-            Object svc = Hub.services.get("framework.car_services.power");
+            Object svc = Hub.services.get("framework.CarServices.power");
             if (svc != null && powerProxy != null) {
-                Points.call(svc.getClass().getClassLoader(), "framework.power_service.unregister_system_off_responder", svc, powerProxy, RESPONDER);
+                Points.call(svc.getClass().getClassLoader(), "framework.PowerService.unregisterSystemOffResponder", svc, powerProxy, RESPONDER);
             }
         } catch (Throwable t) {
             // the service went away: so did the registration
@@ -299,9 +299,9 @@ final class CarCallbacks {
     /** the responder is done: the power service may go on with the shutdown */
     synchronized boolean confirmSystemOff() {
         try {
-            Object svc = Hub.services.get("framework.car_services.power");
+            Object svc = Hub.services.get("framework.CarServices.power");
             if (svc == null || powerProxy == null) return false;
-            Points.call(svc.getClass().getClassLoader(), "framework.power_service.confirm_system_off", svc, powerProxy, RESPONDER);
+            Points.call(svc.getClass().getClassLoader(), "framework.PowerService.confirmSystemOff", svc, powerProxy, RESPONDER);
             return true;
         } catch (Throwable t) {
             System.out.println("vehicle: confirmSystemOff: " + t);
@@ -339,9 +339,9 @@ final class CarCallbacks {
             try {
                 Object svc = Hub.cluster();
                 if (svc == null) return null;
-                Points.call(svc.getClass().getClassLoader(), "framework.cluster_service.battery_info", svc);
+                Points.call(svc.getClass().getClassLoader(), "framework.ClusterService.batteryInfo", svc);
             } catch (Throwable t) {
-                Hub.services.remove("framework.car_services.cluster");
+                Hub.services.remove("framework.CarServices.cluster");
                 return null;
             }
         }
@@ -378,7 +378,7 @@ final class CarCallbacks {
         try {
             Object svc = Hub.system();
             if (svc == null) return;
-            Points.call(svc.getClass().getClassLoader(), "framework.system_service.sml_status", svc);
+            Points.call(svc.getClass().getClassLoader(), "framework.SystemService.ambientLightStatus", svc);
             lightAsked = true;
         } catch (Throwable t) {
             // the system service isn't up yet: next tick

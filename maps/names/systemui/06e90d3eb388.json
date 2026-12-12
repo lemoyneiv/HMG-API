@@ -1,0 +1,53 @@
+{
+  "app": "systemui",
+  "name_set": "06e90d3eb388",
+  "files": [
+    "/system/priv-app/SystemUI.odex"
+  ],
+  "points": {
+    "systemui.ConsentReceiver": {
+      "class": "com.android.systemui.consentscreen.c"
+    },
+    "systemui.ConsentReceiver.onReceive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "systemui.ConsentScreen": {
+      "class": "com.android.systemui.consentscreen.E"
+    },
+    "systemui.ConsentScreen.canClose": {
+      "method": "dP",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "systemui.ConsentScreen.confirm": {
+      "method": "confirm",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "systemui.ConsentScreen.container": {
+      "field": "pv",
+      "type": "android.view.ViewGroup",
+      "static": false
+    },
+    "systemui.ConsentScreen.init": {
+      "method": "init",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "systemui.ConsentScreen.windowParams": {
+      "method": "du",
+      "params": [],
+      "ret": "android.view.WindowManager$LayoutParams",
+      "static": false
+    }
+  }
+}

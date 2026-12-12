@@ -16,13 +16,13 @@ class ReportMapTest(unittest.TestCase):
             'unit': {'make': 'hyundai', 'name': 'Ioniq 6', 'model': 'CEEV',
                      'region': 'CAN', 'firmware': '260206'},
             'map_car': {
-                'points': {'btsettings.projection_helper': {'class': 'example.Helper'}},
+                'points': {'bluetoothsettings.ProjectionHelper': {'class': 'example.Helper'}},
                 'files': {'/system/app/BtSettings.odex': '0' * 32},
                 'app_files': {'btsettings': {'package': 'example.settings',
                                             'files': ['/system/app/BtSettings.odex']}},
-                'not_found': {'btsettings.projection_helper.open_wireless_page': '0 methods match'},
+                'not_found': {'bluetoothsettings.ProjectionHelper.openWirelessPage': '0 methods match'},
                 'apps_absent': {},
-                'by_reference': ['btsettings.projection_helper'],
+                'by_reference': ['bluetoothsettings.ProjectionHelper'],
             },
         }
 
@@ -65,6 +65,13 @@ class ReportMapTest(unittest.TestCase):
         self.assertEqual(car['status'], 'probed')
         self.assertIsNone(car['verified'])
 
+    def test_reported_name_sets_are_kept_for_the_name_set_form(self):
+        self.report['map_car']['namesets'] = {'bluetoothsettings': 'abcdef012345', 'notanapp': '000000000000'}
+        result = self.run_import()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.car()['reported_namesets'], {'bluetoothsettings': 'abcdef012345'})
+        self.assertIn('name sets: 0 of 1 apps already mapped; new: bluetoothsettings', result.stdout)
+
     def test_unknown_make_requires_explicit_override(self):
         self.report['unit'].update(make=None, name=None)
         self.assert_refused(self.run_import(), 'supply --make')
@@ -103,9 +110,10 @@ class ReportMapTest(unittest.TestCase):
         self.assertIn('not in the catalogue, left out: 3 point(s)', result.stdout)
         car = self.car()
         text = json.dumps(car)
-        for pid in ('btsettings.fork_only', 'btsettings.fork_only.go', 'btsettings.fork_missing'):
-            self.assertNotIn('"%s"' % pid, text)
-        self.assertEqual(car['by_reference'], ['btsettings.projection_helper'])
+        for pid in ('fork_only', 'fork_only.go', 'fork_missing'):   # under the old app id or the new one
+            for app in ('btsettings', 'bluetoothsettings'):
+                self.assertNotIn('"%s.%s"' % (app, pid), text)
+        self.assertEqual(car['by_reference'], ['bluetoothsettings.ProjectionHelper'])
 
     def test_catalogue_points_newer_than_the_report_are_listed(self):
         result = self.run_import()
@@ -114,10 +122,10 @@ class ReportMapTest(unittest.TestCase):
         cat = json.loads((REPO / 'core/hookpoints/framework.json').read_text())
         for p in cat['points']:
             self.assertTrue(missing[p['id']].startswith(self.NEWER), p['id'])
-        self.assertNotIn('btsettings.projection_helper', missing)
+        self.assertNotIn('bluetoothsettings.ProjectionHelper', missing)
 
     def test_conflicting_found_and_missing_is_rejected(self):
-        self.report['map_car']['not_found']['btsettings.projection_helper'] = 'not found'
+        self.report['map_car']['not_found']['bluetoothsettings.ProjectionHelper'] = 'not found'
         self.assert_refused(self.run_import(), 'both found and missing')
 
     def test_invalid_identity_is_rejected_before_writing(self):
@@ -136,45 +144,66 @@ class ReportMapTest(unittest.TestCase):
         self.assertEqual(self.car()['files'], self.report['map_car']['files'])
         self.assertIn('outvoted: report-2.json', result.stdout)
 
+    def test_name_sets_come_from_the_reports_with_the_winning_files(self):
+        # an outvoted report first: its name set must not be the build's (isaacwisdom on #524)
+        other = copy.deepcopy(self.report)
+        other['map_car']['files']['/system/app/BtSettings.odex'] = '1' * 32
+        other['map_car']['namesets'] = {'bluetoothsettings': 'ffffffffffff'}
+        good = copy.deepcopy(self.report)
+        good['map_car']['namesets'] = {'bluetoothsettings': 'abcdef012345'}
+        result = self.run_import([other, good, good])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.car()['files'], self.report['map_car']['files'])
+        self.assertEqual(self.car()['reported_namesets'], {'bluetoothsettings': 'abcdef012345'})
+
+    def test_name_sets_that_disagree_on_the_same_files_are_left_out(self):
+        a, b = copy.deepcopy(self.report), copy.deepcopy(self.report)
+        a['map_car']['namesets'] = {'bluetoothsettings': 'abcdef012345'}
+        b['map_car']['namesets'] = {'bluetoothsettings': '0123456789ab'}
+        result = self.run_import([a, b])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('reported_namesets', self.car())
+        self.assertIn('name sets: bluetoothsettings left out', result.stdout)
+
     # by-reference classes the import doesn't keep (#47: a borrowed name, a different class)
-    MEMBERS = ['btsettings.projection_helper.device_connections_available',
-               'btsettings.projection_helper.open_device_connections',
-               'btsettings.projection_helper.open_other_page',
-               'btsettings.projection_helper.open_wireless_page']
+    MEMBERS = ['bluetoothsettings.ProjectionHelper.deviceConnectionsAvailable',
+               'bluetoothsettings.ProjectionHelper.openDeviceConnections',
+               'bluetoothsettings.ProjectionHelper.openOtherPage',
+               'bluetoothsettings.ProjectionHelper.openWirelessPage']
 
     def test_by_reference_class_from_an_old_mapper_is_left_to_the_unit(self):
         self.report['hmgapi'] = {'version': '1.1.0-rc.1'}
-        self.report['map_car']['points']['btsettings.projection_helper.open_other_page'] = {
+        self.report['map_car']['points']['bluetoothsettings.ProjectionHelper.openOtherPage'] = {
             'method': 'aj', 'params': ['android.content.Context'], 'ret': 'void', 'static': True}
         self.report['map_car']['not_found'] = {}
         result = self.run_import()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('distrusted: btsettings.projection_helper', result.stdout)
+        self.assertIn('distrusted: bluetoothsettings.ProjectionHelper', result.stdout)   # an old report's ids, read as today's
         car = self.car()
-        for pid in ['btsettings.projection_helper'] + self.MEMBERS:
+        for pid in ['bluetoothsettings.ProjectionHelper'] + self.MEMBERS:
             self.assertTrue(car['missing'][pid].startswith('not kept from the Car Report: its by-reference class came from'), pid)
             self.assertIn('1.1.0-rc.1', car['missing'][pid])
-        self.assertNotIn('btsettings.projection_helper', car.get('by_reference', []))
-        self.assertFalse((self.root / 'maps/hyundai/ceev/can/260206/btsettings.json').exists()
-                         and 'btsettings.projection_helper' in (self.root / 'maps/hyundai/ceev/can/260206/btsettings.json').read_text())
+        self.assertNotIn('bluetoothsettings.ProjectionHelper', car.get('by_reference', []))
+        app_file = self.root / 'maps/hyundai/ceev/can/260206/bluetoothsettings.json'
+        self.assertFalse(app_file.exists() and 'bluetoothsettings.ProjectionHelper' in app_file.read_text())
 
     def test_by_reference_class_with_no_members_is_left_to_the_unit(self):
         self.report['map_car']['not_found'] = {pid: '0 methods match in example.Helper' for pid in self.MEMBERS}
         result = self.run_import()
         self.assertEqual(result.returncode, 0, result.stderr)
         car = self.car()
-        for pid in ['btsettings.projection_helper'] + self.MEMBERS:
+        for pid in ['bluetoothsettings.ProjectionHelper'] + self.MEMBERS:
             self.assertIn('has none of its 4 members here', car['missing'][pid], pid)
 
     def test_by_reference_class_with_members_from_a_current_mapper_is_kept(self):
-        self.report['map_car']['points']['btsettings.projection_helper.open_other_page'] = {
+        self.report['map_car']['points']['bluetoothsettings.ProjectionHelper.openOtherPage'] = {
             'method': 'aj', 'params': ['android.content.Context'], 'ret': 'void', 'static': True}
         result = self.run_import()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('distrusted', result.stdout)
         car = self.car()
-        self.assertNotIn('btsettings.projection_helper', car['missing'])
-        self.assertIn('btsettings.projection_helper', car['by_reference'])
+        self.assertNotIn('bluetoothsettings.ProjectionHelper', car['missing'])
+        self.assertIn('bluetoothsettings.ProjectionHelper', car['by_reference'])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,31 @@
+{
+  "app": "climate",
+  "name_set": "4f65175994c6",
+  "files": [
+    "/system/app/HKMC_Climate.odex"
+  ],
+  "points": {
+    "climate.ClimateManager": {
+      "class": "com.hkmc.telematics.service.apps.climate.ClimateManager"
+    },
+    "climate.ClimateManager.context": {
+      "field": "mContext",
+      "type": "android.content.Context",
+      "static": false
+    },
+    "climate.ClimateManager.openClimate": {
+      "method": "ac",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "climate.ClimateManager.openSeats": {
+      "method": "mI",
+      "params": [],
+      "ret": "void",
+      "static": false
+    }
+  }
+}

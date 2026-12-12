@@ -1,0 +1,26 @@
+{
+  "app": "displaysettings",
+  "name_set": "b1a7096448b9",
+  "files": [
+    "/system/app/DisplaySettings.odex"
+  ],
+  "points": {
+    "displaysettings.DisplaySettingDefault": {
+      "class": "com.android.displaysettings.DisplaySettingDefault"
+    },
+    "displaysettings.DisplaySettingDefault.onCreate": {
+      "method": "onCreate",
+      "params": [
+        "android.os.Bundle"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "displaysettings.DisplaySettingDefault.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    }
+  }
+}

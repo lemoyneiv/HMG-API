@@ -1,0 +1,211 @@
+{
+  "app": "iap2",
+  "name_set": "b955da1cccb2",
+  "files": [
+    "/system/app/Iap2ServerApp.odex"
+  ],
+  "points": {
+    "iap2.HandleNoti": {
+      "class": "com.tcc.iap2server.j"
+    },
+    "iap2.HandleNoti.sendEvent": {
+      "method": "a",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "java.lang.Object"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service": {
+      "class": "com.tcc.iap2server.Iap2Service"
+    },
+    "iap2.Iap2Service.destinationStatus": {
+      "method": "iap2DestinationStatus",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.getComponent": {
+      "method": "aE",
+      "params": [],
+      "ret": "int",
+      "static": true
+    },
+    "iap2.Iap2Service.isConnected": {
+      "method": "isConnected",
+      "params": [],
+      "ret": "boolean",
+      "static": true
+    },
+    "iap2.Iap2Service.nativeHandle": {
+      "field": "cS",
+      "type": "long",
+      "static": true
+    },
+    "iap2.Iap2Service.nativeLock": {
+      "field": "mLock",
+      "type": "java.lang.Object",
+      "static": true
+    },
+    "iap2.Iap2Service.onBind": {
+      "method": "onBind",
+      "params": [
+        "android.content.Intent"
+      ],
+      "ret": "android.os.IBinder",
+      "static": false
+    },
+    "iap2.Iap2Service.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service.onDestroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service.receiveConnect": {
+      "method": "B",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service.receiveDisconnect": {
+      "method": "C",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service.sendLocationData": {
+      "method": "Iap2SendLocationData",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.sendPowerSourceUpdate": {
+      "method": "Iap2SendPowerSourceUpdate",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.sendVehicleStatus": {
+      "method": "Iap2SendVehicleStatus",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.setDeviceSerial": {
+      "method": "f",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.Iap2Service.setNowPlayingInfo": {
+      "method": "Iap2NowPlayingSetInfo",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.startCallState": {
+      "method": "Iap2TelephonyStartCallState",
+      "params": [
+        "long"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.startNowPlaying": {
+      "method": "Iap2NowPlayingStart",
+      "params": [
+        "long"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.startRouteUpdateByName": {
+      "method": "Iap2RouteStartUpdateByName",
+      "params": [
+        "long",
+        "android.os.Parcel"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.Iap2Service.startTelephonyUpdates": {
+      "method": "Iap2TelephonyStartUpdates",
+      "params": [
+        "long"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "iap2.InitInfo": {
+      "class": "com.tcc.iap2server.c"
+    },
+    "iap2.InitInfo.checkSupportsFeatures": {
+      "method": "j",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.InitInfo.routeGuidance": {
+      "field": "u",
+      "type": "int",
+      "static": true
+    },
+    "iap2.InitInfo.useVehicleInformation": {
+      "field": "q",
+      "type": "int",
+      "static": true
+    },
+    "iap2.InitInfo.useVehicleStatus": {
+      "field": "p",
+      "type": "int",
+      "static": true
+    },
+    "iap2.ServiceReceiver": {
+      "class": "com.tcc.iap2server.f"
+    },
+    "iap2.ServiceReceiver.onReceive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "iap2.ServiceReceiver.service": {
+      "field": "bX",
+      "type": "com.tcc.iap2server.Iap2Service",
+      "static": false
+    }
+  }
+}

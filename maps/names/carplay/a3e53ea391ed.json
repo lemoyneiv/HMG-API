@@ -1,0 +1,312 @@
+{
+  "app": "carplay",
+  "name_set": "a3e53ea391ed",
+  "files": [
+    "/system/app/HKMC_DiPO.odex",
+    "/system/framework/com.tcc.iap2.odex",
+    "/system/framework/com.broadcom.bt.jar"
+  ],
+  "points": {
+    "carplay.Bluetooth": {
+      "class": "com.daudio.app.dipo.f.c"
+    },
+    "carplay.Bluetooth.setCarPlayAddress": {
+      "method": "o",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.BtcmManager": {
+      "class": "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager"
+    },
+    "carplay.BtcmManager.registerListener": {
+      "method": "registerHfDeviceStatusListener",
+      "params": [
+        "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceStatusListener"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService": {
+      "class": "com.daudio.app.dipo.telechips.CarPlayService"
+    },
+    "carplay.CarPlayService.createCarPlay": {
+      "method": "createCarPlay",
+      "params": [
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "boolean",
+        "java.lang.String",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "com.daudio.app.dipo.telechips.CarPlayTouchFidelity",
+        "boolean",
+        "com.daudio.app.dipo.telechips.CarPlayPhoneConfig",
+        "boolean",
+        "boolean",
+        "boolean",
+        "com.daudio.app.dipo.telechips.CarPlayPlaybackConfig",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "boolean",
+        "com.daudio.app.dipo.telechips.CarPlayPrimaryDevice",
+        "com.daudio.app.dipo.telechips.CarPlayScreen",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "boolean",
+        "com.daudio.app.dipo.telechips.CarPlayScreen",
+        "int",
+        "int",
+        "int",
+        "boolean",
+        "boolean",
+        "double",
+        "long",
+        "boolean",
+        "int",
+        "boolean",
+        "int"
+      ],
+      "ret": "com.daudio.app.dipo.telechips.CarPlayReturn",
+      "static": false
+    },
+    "carplay.CarPlayService.decodeFailure": {
+      "method": "onNotifyDecodeFailure",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.disableBluetooth": {
+      "method": "onDisableBluetooth",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.disconnect": {
+      "method": "disconnectCarPlay",
+      "params": [],
+      "ret": "com.daudio.app.dipo.telechips.CarPlayReturn",
+      "static": false
+    },
+    "carplay.CarPlayService.forceKeyFrame": {
+      "method": "forceKeyFrame",
+      "params": [],
+      "ret": "com.daudio.app.dipo.telechips.CarPlayReturn",
+      "static": false
+    },
+    "carplay.CarPlayService.iapMessage": {
+      "method": "oniAPSendMessage",
+      "params": [
+        "byte[]",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.nativeIapSend": {
+      "method": "TccCarPlayNativeMethod_iAPSendMessage",
+      "params": [
+        "byte[]",
+        "int"
+      ],
+      "ret": "int",
+      "static": false
+    },
+    "carplay.CarPlayService.requestSiriAction": {
+      "method": "requestSiriAction",
+      "params": [
+        "com.daudio.app.dipo.telechips.CarPlaySiriAction"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.requestUi": {
+      "method": "requestUI",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.restartBonjour": {
+      "method": "restartBonjour",
+      "params": [],
+      "ret": "com.daudio.app.dipo.telechips.CarPlayReturn",
+      "static": false
+    },
+    "carplay.CarPlayService.screenTimeout": {
+      "method": "onScreenTimeout",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.sessionCreated": {
+      "method": "onSessionCreated",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.sessionFinalized": {
+      "method": "onSessionFinalized",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.CarPlayService.sessionStarted": {
+      "method": "onSessionStarted",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.DipoService": {
+      "class": "com.daudio.app.dipo.service.DipoService"
+    },
+    "carplay.DipoService.resetUsb": {
+      "method": "cv",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.Iap2Client": {
+      "class": "com.daudio.app.dipo.e.a"
+    },
+    "carplay.Iap2Client.manager": {
+      "field": "Q",
+      "type": "com.daudio.app.dipo.e.b",
+      "static": false
+    },
+    "carplay.Iap2Listener": {
+      "class": "com.daudio.app.dipo.e.g"
+    },
+    "carplay.Iap2Listener.connected": {
+      "method": "connected",
+      "params": [
+        "int",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.Iap2Listener.disconnected": {
+      "method": "disconnected",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.Iap2Listener.notify": {
+      "method": "notify",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "com.tcc.iap2.Iap2NotiMsg"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.Iap2Listener.owner": {
+      "field": "mM",
+      "type": "com.daudio.app.dipo.e.a",
+      "static": false
+    },
+    "carplay.Iap2Manager": {
+      "class": "com.daudio.app.dipo.e.b"
+    },
+    "carplay.Iap2Manager.bluetoothAddress": {
+      "method": "K",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    },
+    "carplay.Iap2Manager.setNotifications": {
+      "method": "a",
+      "params": [
+        "com.daudio.app.dipo.e.b",
+        "boolean"
+      ],
+      "ret": "boolean",
+      "static": true
+    },
+    "carplay.Iap2Proxy": {
+      "class": "com.tcc.iap2.IIap2Service$Stub$Proxy"
+    },
+    "carplay.Iap2Proxy.stopRouteGuidance": {
+      "method": "Iap2SvcStopRouteGuidanceUpdate",
+      "params": [
+        "java.lang.String[]"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "carplay.SessionListener": {
+      "class": "com.daudio.app.dipo.service.q"
+    },
+    "carplay.SessionListener.sessionDetails": {
+      "method": "a",
+      "params": [
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "carplay.SiriAction": {
+      "class": "com.daudio.app.dipo.telechips.CarPlaySiriAction"
+    },
+    "carplay.SiriAction.get": {
+      "method": "get",
+      "params": [
+        "int"
+      ],
+      "ret": "com.daudio.app.dipo.telechips.CarPlaySiriAction",
+      "static": true
+    },
+    "carplay.Utils": {
+      "class": "com.daudio.app.dipo.i.e"
+    },
+    "carplay.Utils.isWirelessCarPlaySupported": {
+      "method": "isSupportWirelessCarPlay",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "app": "soundsettings",
+  "name_set": "6f007128a99d",
+  "files": [
+    "/system/app/SoundSettings.odex"
+  ],
+  "points": {
+    "soundsettings.SettingTabActivity": {
+      "class": "com.android.soundsettings.SettingTabActivity"
+    },
+    "soundsettings.SettingTabActivity.onCreate": {
+      "method": "onCreate",
+      "params": [
+        "android.os.Bundle"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "soundsettings.SettingTabActivity.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "soundsettings.SoundSetting": {
+      "class": "com.android.soundsettings.SoundSetting"
+    },
+    "soundsettings.SoundSetting.onCreate": {
+      "method": "onCreate",
+      "params": [
+        "android.os.Bundle"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "soundsettings.SoundSetting.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    }
+  }
+}

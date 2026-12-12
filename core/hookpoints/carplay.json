@@ -1,0 +1,492 @@
+{
+  "app": "carplay",
+  "package": "com.daudio.app.dipo",
+  "files": [
+    "/system/app/HKMC_DiPO.odex",
+    "/system/framework/com.tcc.iap2.odex",
+    "/system/framework/com.broadcom.bt.jar"
+  ],
+  "patterns": {
+    "iap2_notify_flag": {
+      "in": "@carplay.Iap2Listener",
+      "regex": "\\.method public final connected\\(ILjava/lang/String;\\)V\\n(?:.*\\n)*?invoke-static \\{v\\d+, v\\d+\\}, L[\\w/$]+;->(?P<set>\\w+)\\(L[\\w/$]+;Z\\)Z\\n",
+      "about": "on connect DiPO's iAP2 listener turns its manager's notification flag on, through a static setter"
+    },
+    "session_bt_address": {
+      "in": "@carplay.SessionListener",
+      "regex": "invoke-virtual \\{v\\d+\\}, L[\\w/$]+;->(?P<address>\\w+)\\(\\)Ljava/lang/String;\\nmove-result-object v\\d+\\ninvoke-virtual \\{v\\d+\\}, Ljava/lang/String;->toUpperCase\\(\\)Ljava/lang/String;\\n",
+      "about": "onSessionDetails reads the iAP2 manager's Bluetooth address and upper-cases it"
+    }
+  },
+  "points": [
+    {
+      "id": "carplay.CarPlayService",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.dipo.telechips.CarPlayService"
+      },
+      "about": "DiPO's CarPlay session service: the CarPlay library's callbacks (readable names)"
+    },
+    {
+      "id": "carplay.CarPlayService.sessionCreated",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onSessionCreated",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "a CarPlay session was created"
+    },
+    {
+      "id": "carplay.CarPlayService.sessionStarted",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onSessionStarted",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "a CarPlay session started (argument: transport, 1 wireless)"
+    },
+    {
+      "id": "carplay.CarPlayService.sessionFinalized",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onSessionFinalized",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "a CarPlay session ended"
+    },
+    {
+      "id": "carplay.CarPlayService.iapMessage",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "oniAPSendMessage",
+        "params": [
+          "byte[]",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "iAP2 bytes the phone sent over the CarPlay session's own channel"
+    },
+    {
+      "id": "carplay.CarPlayService.nativeIapSend",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "TccCarPlayNativeMethod_iAPSendMessage",
+        "params": [
+          "byte[]",
+          "int"
+        ],
+        "ret": "int"
+      },
+      "about": "sends iAP2 bytes to the phone over the CarPlay session's channel (0: sent)"
+    },
+    {
+      "id": "carplay.CarPlayService.disableBluetooth",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onDisableBluetooth",
+        "params": [
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "the CarPlay library's disableBluetooth, about 80 ms into a session: DiPO then disconnects the phone's Bluetooth (wired CarPlay's way)"
+    },
+    {
+      "id": "carplay.CarPlayService.decodeFailure",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onNotifyDecodeFailure",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "the CarPlay video decoder reported a failure (1 no output frame, 2 sequence header failed, 3 black screen; 0 resets the black-screen count). Stock DiPO only logs it"
+    },
+    {
+      "id": "carplay.CarPlayService.screenTimeout",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "onScreenTimeout",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "the CarPlay screen stream got no data for the library's timeout (10 s on these units). Stock DiPO only sets a flag"
+    },
+    {
+      "id": "carplay.CarPlayService.forceKeyFrame",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "forceKeyFrame",
+        "params": [],
+        "ret": "com.daudio.app.dipo.telechips.CarPlayReturn"
+      },
+      "about": "asks the phone for a new key frame (IDR) on the CarPlay screen stream. Stock DiPO never calls it"
+    },
+    {
+      "id": "carplay.Iap2Listener",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "super": "com.tcc.iap2.IIap2Listener$Stub"
+      },
+      "about": "DiPO's own iAP2 listener (connected, disconnected, notify from the iAP2 server)"
+    },
+    {
+      "id": "carplay.Iap2Listener.connected",
+      "kind": "method",
+      "of": "carplay.Iap2Listener",
+      "find": {
+        "name": "connected",
+        "params": [
+          "int",
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "an iAP2 session is up (component: 1 USB, 4 Bluetooth CarPlay, 5 the CarPlay session's channel)"
+    },
+    {
+      "id": "carplay.Iap2Listener.disconnected",
+      "kind": "method",
+      "of": "carplay.Iap2Listener",
+      "find": {
+        "name": "disconnected",
+        "params": [
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "an iAP2 session ended (component)"
+    },
+    {
+      "id": "carplay.Iap2Listener.notify",
+      "kind": "method",
+      "of": "carplay.Iap2Listener",
+      "find": {
+        "name": "notify",
+        "params": [
+          "int",
+          "int",
+          "int",
+          "com.tcc.iap2.Iap2NotiMsg"
+        ],
+        "ret": "void"
+      },
+      "about": "an iAP2 notification (what, arg1, arg2, message)"
+    },
+    {
+      "id": "carplay.Iap2Client",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "fields": [
+          {
+            "type": "com.tcc.iap2.IIap2Listener$Stub"
+          }
+        ]
+      },
+      "about": "the class that owns DiPO's iAP2 listener"
+    },
+    {
+      "id": "carplay.Iap2Listener.owner",
+      "kind": "field",
+      "of": "carplay.Iap2Listener",
+      "find": {
+        "type": "@carplay.Iap2Client"
+      },
+      "about": "the listener's owner"
+    },
+    {
+      "id": "carplay.Iap2Manager",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "strings": [
+          "sendStartRouteGuidanceUpdate() RemoteException: "
+        ]
+      },
+      "about": "DiPO's iAP2 manager (binds the iAP2 server, starts and stops route guidance)"
+    },
+    {
+      "id": "carplay.Iap2Client.manager",
+      "kind": "field",
+      "of": "carplay.Iap2Client",
+      "find": {
+        "type": "@carplay.Iap2Manager"
+      },
+      "about": "the iAP2 manager the listener belongs to"
+    },
+    {
+      "id": "carplay.Iap2Manager.setNotifications",
+      "kind": "method",
+      "of": "carplay.Iap2Manager",
+      "find": {
+        "pattern": "iap2_notify_flag",
+        "group": "set",
+        "params": [
+          "@carplay.Iap2Manager",
+          "boolean"
+        ],
+        "ret": "boolean",
+        "static": true
+      },
+      "about": "static setter (manager, on): DiPO takes iAP2 notifications while on (set on connect, cleared on disconnect)"
+    },
+    {
+      "id": "carplay.SessionListener",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "strings": [
+          "onSessionDetails() return mDipoBTManager: null"
+        ]
+      },
+      "about": "DipoService's CarPlay session listener"
+    },
+    {
+      "id": "carplay.SessionListener.sessionDetails",
+      "kind": "method",
+      "of": "carplay.SessionListener",
+      "find": {
+        "params": [
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String",
+          "java.lang.String"
+        ],
+        "ret": "void",
+        "strings": [
+          "onSessionDetails()"
+        ]
+      },
+      "about": "onSessionDetails(device id, ...): saves the CarPlay phone's Bluetooth address"
+    },
+    {
+      "id": "carplay.Iap2Manager.bluetoothAddress",
+      "kind": "method",
+      "of": "carplay.Iap2Manager",
+      "find": {
+        "pattern": "session_bt_address",
+        "group": "address",
+        "params": [],
+        "ret": "java.lang.String",
+        "site": {
+          "virtual": true
+        }
+      },
+      "about": "the phone's Bluetooth address from iAP2 identification (null after an iAP2 drop)"
+    },
+    {
+      "id": "carplay.Bluetooth",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "strings": [
+          "setCarPlayBtAddress() deviceID is null"
+        ]
+      },
+      "about": "DiPO's Bluetooth manager"
+    },
+    {
+      "id": "carplay.Bluetooth.setCarPlayAddress",
+      "kind": "method",
+      "of": "carplay.Bluetooth",
+      "find": {
+        "params": [
+          "java.lang.String"
+        ],
+        "ret": "void",
+        "strings": [
+          "setCarPlayBtAddress()"
+        ]
+      },
+      "about": "stores the CarPlay phone's Bluetooth address (null: kept)"
+    },
+    {
+      "id": "carplay.Utils",
+      "kind": "class",
+      "find": {
+        "package": "com.daudio.app.dipo",
+        "methods": [
+          {
+            "name": "isSupportWirelessCarPlay",
+            "params": [],
+            "ret": "boolean"
+          }
+        ]
+      },
+      "about": "DiPO's utilities (region and feature checks)"
+    },
+    {
+      "id": "carplay.Utils.isWirelessCarPlaySupported",
+      "kind": "method",
+      "of": "carplay.Utils",
+      "find": {
+        "name": "isSupportWirelessCarPlay",
+        "params": [],
+        "ret": "boolean"
+      },
+      "about": "DiPO's own wireless CarPlay (Hyundai's): the feature file com.hkmc.software.connectivity.carplay_wireless"
+    },
+    {
+      "id": "carplay.BtcmManager",
+      "kind": "class",
+      "find": {
+        "name": "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager"
+      },
+      "about": "Broadcom's Bluetooth connection manager (library com.broadcom.bt, one per process)"
+    },
+    {
+      "id": "carplay.BtcmManager.registerListener",
+      "kind": "method",
+      "of": "carplay.BtcmManager",
+      "find": {
+        "name": "registerHfDeviceStatusListener",
+        "params": [
+          "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceStatusListener"
+        ],
+        "ret": "void"
+      },
+      "about": "a status listener is registered (DiPO does once the Bluetooth service is connected)"
+    },
+    {
+      "id": "carplay.Iap2Proxy",
+      "kind": "class",
+      "find": {
+        "name": "com.tcc.iap2.IIap2Service$Stub$Proxy"
+      },
+      "about": "the iAP2 server's binder proxy (library com.tcc.iap2)"
+    },
+    {
+      "id": "carplay.Iap2Proxy.stopRouteGuidance",
+      "kind": "method",
+      "of": "carplay.Iap2Proxy",
+      "find": {
+        "name": "Iap2SvcStopRouteGuidanceUpdate",
+        "params": [
+          "java.lang.String[]"
+        ],
+        "ret": "boolean"
+      },
+      "about": "stop the phone's route guidance updates (DiPO: the car's navigation took turn-by-turn back)"
+    },
+    {
+      "id": "carplay.CarPlayService.disconnect",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "disconnectCarPlay",
+        "params": [],
+        "ret": "com.daudio.app.dipo.telechips.CarPlayReturn"
+      },
+      "about": "ends the CarPlay session; DiPO then doesn't advertise CarPlay again (restartBonjour off) until something does"
+    },
+    {
+      "id": "carplay.CarPlayService.restartBonjour",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "restartBonjour",
+        "params": [],
+        "ret": "com.daudio.app.dipo.telechips.CarPlayReturn"
+      },
+      "about": "advertises CarPlay again (Bonjour), as DiPO does after a session it didn't end itself: the phone can come back"
+    },
+    {
+      "id": "carplay.DipoService",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.dipo.service.DipoService"
+      },
+      "about": "DiPO's main service (DipoService)"
+    },
+    {
+      "id": "carplay.DipoService.resetUsb",
+      "kind": "method",
+      "of": "carplay.DipoService",
+      "find": {
+        "params": [],
+        "ret": "void",
+        "strings": [
+          "resetUSB() isIap2Connected:"
+        ]
+      },
+      "about": "resetUSB(): power-cycles the USB port through the micom (requestVBusOffOn), about 6 s into a CarPlay session start; part of the wired handshake, and it drops a USB Wi-Fi adapter on that port"
+    },
+    {
+      "id": "carplay.CarPlayService.createCarPlay",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "createCarPlay"
+      },
+      "about": "starts a CarPlay session with the car's configuration (HID buttons such as home and back, touch, playback controls, screens); the argument list differs between builds, so it's found by name"
+    },
+    {
+      "id": "carplay.CarPlayService.requestUi",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "requestUI",
+        "params": [
+          "java.lang.String"
+        ],
+        "ret": "void"
+      },
+      "about": "asks the phone to show a CarPlay screen (by URL)"
+    },
+    {
+      "id": "carplay.SiriAction",
+      "kind": "class",
+      "find": {
+        "name": "com.daudio.app.dipo.telechips.CarPlaySiriAction"
+      },
+      "about": "Siri button actions (an enum: button down, button up ...)"
+    },
+    {
+      "id": "carplay.SiriAction.get",
+      "kind": "method",
+      "of": "carplay.SiriAction",
+      "find": {
+        "name": "get",
+        "params": [
+          "int"
+        ],
+        "ret": "@carplay.SiriAction",
+        "static": true
+      },
+      "about": "an action by its number"
+    },
+    {
+      "id": "carplay.CarPlayService.requestSiriAction",
+      "kind": "method",
+      "of": "carplay.CarPlayService",
+      "find": {
+        "name": "requestSiriAction",
+        "params": [
+          "@carplay.SiriAction"
+        ],
+        "ret": "void"
+      },
+      "about": "sends a Siri button action to the phone"
+    }
+  ]
+}

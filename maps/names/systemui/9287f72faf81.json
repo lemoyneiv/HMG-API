@@ -1,0 +1,8 @@
+{
+  "app": "systemui",
+  "name_set": "9287f72faf81",
+  "files": [
+    "/system/priv-app/SystemUI.odex"
+  ],
+  "points": {}
+}

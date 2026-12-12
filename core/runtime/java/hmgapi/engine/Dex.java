@@ -30,7 +30,9 @@ public final class Dex {
         public Set<String> strings;   // methods: const-strings in its own code
         public long sig;              // methods: codeSig of its code (0: none)
         public boolean isVirtual;     // methods: in the vtable (not static, private or a constructor)
+        public boolean layout;        // methods: its code has a quickened operand (field offset, vtable slot, inline index)
         int code;                     // methods: the code item's offset in the file's bytes (0: none)
+        List<String> fieldRefs;       // tests: what fields() gives (Dex never sets it: fields() reads the code)
     }
 
     public static final class Cls {
@@ -322,7 +324,10 @@ public final class Dex {
             m.isVirtual = i >= dm;
             m.code = code == 0 ? 0 : base + code;
             Set<String> ms = new LinkedHashSet<String>();
-            if (code != 0) m.sig = walk(base + code, ms);
+            if (code != 0) {
+                m.sig = walk(base + code, ms);
+                m.layout = quickened;
+            }
             c.stringsRead.addAll(ms);
             m.strings = Strings.of(ms);   // most methods have none: the shared empty one
             c.methods.add(m);
@@ -338,9 +343,12 @@ public final class Dex {
      * can't. Table payloads are skipped. Registers, constants and table indices are left out,
      * so the same source gives the same signature in builds whose names differ.
      */
+    boolean quickened;   // the last walk() met a quickened operand
+
     long walk(int item, Set<String> out) {
         int n = u4(item + 12), start = item + 16;
         long sig = 0xcbf29ce484222325L;
+        quickened = false;
         int i = 0;
         while (i < n) {
             int at = start + i * 2, unit = u2(at), op = unit & 0xff;
@@ -353,6 +361,7 @@ public final class Dex {
             }
             sig = (sig ^ op) * 0x100000001b3L;
             if (QUICK[op]) {
+                quickened = true;
                 int v = u2(at + 2);
                 sig = (sig ^ (v & 0xff)) * 0x100000001b3L;
                 sig = (sig ^ (v >>> 8)) * 0x100000001b3L;
@@ -391,6 +400,50 @@ public final class Dex {
             lastFile = c.src;
         }
         return lastDex.sitesAt(m.code, window);
+    }
+
+    /**
+     * The fields one method's field instructions name, in order ("com.x.Y.name"; tools/dexsig.py
+     * code() lists the same): iget..sput and their volatile forms, which keep the field index
+     * through quickening (an iget-quick has an offset instead and names none). Read again from
+     * the class's file, like sites().
+     */
+    public static List<String> fields(Cls c, Member m) throws Exception {
+        if (m.fieldRefs != null) return m.fieldRefs;
+        if (m.code == 0 || c.src == null) return new ArrayList<String>();
+        if (!c.src.equals(lastFile)) {
+            Dex d = new Dex(load(c.src));
+            d.strings = new String[d.h(0x38)];
+            d.types = new String[d.h(0x40)];
+            lastDex = d;
+            lastFile = c.src;
+        }
+        return lastDex.fieldsAt(m.code);
+    }
+
+    static boolean fieldOp(int op) {
+        return (op >= 0x52 && op <= 0x6d) || (op >= 0xe3 && op <= 0xeb) || op == 0xfc || op == 0xfd || op == 0xfe;
+    }
+
+    List<String> fieldsAt(int item) {
+        int n = u4(item + 12), start = item + 16, i = 0;
+        List<String> out = new ArrayList<String>();
+        while (i < n) {
+            int at = start + i * 2, unit = u2(at), op = unit & 0xff;
+            if (op == 0x00 && unit != 0) {
+                if (unit == 0x0100) i += 4 + u2(at + 2) * 2;
+                else if (unit == 0x0200) i += 2 + u2(at + 2) * 4;
+                else if (unit == 0x0300) i += 4 + (int) (((long) u2(at + 2) * u4(at + 4) + 1) / 2);
+                else i += 1;
+                continue;
+            }
+            if (fieldOp(op)) {
+                int f = base + h(0x54) + u2(at + 2) * 8;
+                out.add(type(u2(f)) + "." + string(u4(f + 4)));
+            }
+            i += SIZE[op];
+        }
+        return out;
     }
 
     static byte[] load(File f) throws Exception {

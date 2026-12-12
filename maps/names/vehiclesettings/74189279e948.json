@@ -1,0 +1,37 @@
+{
+  "app": "vehiclesettings",
+  "name_set": "74189279e948",
+  "files": [
+    "/system/app/HKMC_VehicleSetting.odex"
+  ],
+  "points": {
+    "vehiclesettings.VehicleSettingTabActivity": {
+      "class": "com.android.vehiclesettings.VehicleSettingTabActivity"
+    },
+    "vehiclesettings.VehicleSettingsMainActivity": {
+      "class": "com.android.vehiclesettings.VehicleSettingsMainActivity"
+    },
+    "vehiclesettings.VehicleSettingsMainActivity.menuItems": {
+      "method": "hl",
+      "params": [
+        "int"
+      ],
+      "ret": "java.util.ArrayList",
+      "static": false
+    },
+    "vehiclesettings.VehicleSettingsMainActivity.onCreate": {
+      "method": "onCreate",
+      "params": [
+        "android.os.Bundle"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "vehiclesettings.VehicleSettingsMainActivity.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    }
+  }
+}

@@ -60,6 +60,12 @@ public final class CarMap {
     public final Map<String, String> missing = new LinkedHashMap<String, String>();
     /** points this unit mapped itself (state/local-map.json "points"), not in HMG-API's map */
     public final java.util.Set<String> local = new java.util.TreeSet<String>();
+    /**
+     * point id -> the highest mode a mod may hook it with ("observe" or "change"), from the
+     * catalogue's "allow" (maps/point-allow.txt, written by build.sh); a point not listed
+     * allows all three. HMG-API's own hooks and calls through Points aren't limited by it.
+     */
+    public final Map<String, String> allow = new LinkedHashMap<String, String>();
     /** the owner's "Try unchecked maps" */
     public boolean testing;
     /** this unit's product and firmware */
@@ -68,6 +74,79 @@ public final class CarMap {
     public String localWhy;
 
     static final String LOCAL = "/data/hmgapi/state/local-map.json";
+
+    /** beside points.txt: "<point id> <observe|change>" per line, the catalogue's "allow" */
+    public static final String ALLOW = "point-allow.txt";
+
+    /** why the points' limits (allow) couldn't be read, or null: then no point is limited (Engine's plan says so) */
+    public String allowWhy;
+
+    /** maps/point-allow.txt as point -> mode; null when it isn't there or can't be read */
+    public static Map<String, String> readAllow(File f) {
+        if (!f.isFile()) return null;
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        try {
+            for (String line : Engine.read(f).split("\n")) {
+                String[] w = line.trim().split("\\s+");
+                if (w.length == 2 && (HookPlan.OBSERVE.equals(w[1]) || HookPlan.CHANGE.equals(w[1]))) out.put(w[0], w[1]);
+            }
+        } catch (Exception x) {
+            return null;
+        }
+        return out;
+    }
+
+    /**
+     * The start of the reason for a point whose app this car doesn't install (one system build
+     * serves many cars; each car's onebin pkg.cfg leaves some apps out). Such a point can't run
+     * here, so it doesn't stop a mod from loading: the mod's hook on it just never runs
+     * (HookPlan.idle).
+     */
+    public static final String NOT_INSTALLED = "not installed on this car: ";
+
+    public static boolean notInstalled(String why) {
+        return why != null && why.startsWith(NOT_INSTALLED);
+    }
+
+    /** every stock file of the app is missing from this unit (and from HMG-API's stock backup) */
+    @SuppressWarnings("unchecked")
+    static boolean notInstalled(String root, Map<String, Object> appFiles, String app) {
+        Object o = appFilesOf(appFiles, app);
+        Object files = o instanceof Map ? ((Map<String, Object>) o).get("files") : o;
+        if (!(files instanceof List) || ((List<Object>) files).isEmpty()) return false;
+        for (Object f : (List<Object>) files) {
+            if (new File(root + f).exists() || new File(root + "/data/hmgapi/stock" + f).exists()) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The same limits from the catalogue the maps ship with (maps/catalogue/*.json, which the
+     * on-car mapper reads): every point's "allow". null when there's no catalogue to read.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, String> readAllowFromCatalogue(File dir) {
+        File[] fs = dir.listFiles();
+        if (fs == null) return null;
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        int read = 0;
+        for (File f : fs) {
+            if (!f.getName().endsWith(".json")) continue;
+            try {
+                Object pts = Json.object(Engine.read(f)).get("points");
+                if (!(pts instanceof List)) continue;
+                for (Object o : (List<Object>) pts) {
+                    if (!(o instanceof Map)) continue;
+                    Object a = ((Map<String, Object>) o).get("allow");
+                    if (HookPlan.OBSERVE.equals(a) || HookPlan.CHANGE.equals(a)) out.put(String.valueOf(((Map<String, Object>) o).get("id")), (String) a);
+                }
+                read++;
+            } catch (Exception x) {
+                return null;   // a broken catalogue file could be the one with the limits
+            }
+        }
+        return read == 0 ? null : out;
+    }
 
     /** the reasons a shipped map gives for a point that's only newer than the map (what a unit may map itself) */
     public static boolean olderMap(String why) {
@@ -82,7 +161,7 @@ public final class CarMap {
         return testing ? java.util.Collections.<String>emptySet() : local;
     }
 
-    /** the catalogue app a point belongs to: its id's first part ("themesettings.split_items.make") */
+    /** the catalogue app a point belongs to: its id's first part ("themesettings.SplitItems.make") */
     public static String appOfId(String id) {
         int dot = id.indexOf('.');
         return dot < 0 ? id : id.substring(0, dot);
@@ -90,6 +169,7 @@ public final class CarMap {
 
     /** Has this map every point of a catalogue app ("launcher", "gpm", "framework")? */
     public boolean complete(String app) {
+        app = PointIds.app(app);
         if (points.isEmpty()) return false;
         for (String id : missing.keySet()) if (appOfId(id).equals(app)) return false;
         return true;
@@ -97,6 +177,7 @@ public final class CarMap {
 
     /** The first point of an app this map lacks, and why (for "off" log lines), or null. */
     public String firstMissing(String app) {
+        app = PointIds.app(app);
         for (Map.Entry<String, String> e : missing.entrySet()) {
             if (appOfId(e.getKey()).equals(app)) return e.getKey() + " (" + e.getValue() + ")";
         }
@@ -112,6 +193,12 @@ public final class CarMap {
     public static CarMap load(String root, SystemCheck.Facts facts, Map<String, Object> hmgapi, boolean useLocal) {
         CarMap m = new CarMap();
         File maps = new File(root + "/data/hmgapi/maps");
+        // the points' limits: point-allow.txt, else the catalogue beside it; neither: no point is
+        // limited, and the plan says so (AwsomeFox on #531: a safety list must not quietly vanish)
+        Map<String, String> allow = readAllow(new File(maps, ALLOW));
+        if (allow == null) allow = readAllowFromCatalogue(new File(maps, "catalogue"));
+        if (allow != null) m.allow.putAll(allow);
+        else m.allowWhy = "can't read " + ALLOW + " or the catalogue in " + maps;
         String product = facts.get("product"), firmware = facts.get("firmware");
         m.product = product;
         m.firmware = firmware;
@@ -142,8 +229,9 @@ public final class CarMap {
             for (Object app : (List<Object>) m.carJson.get("apps")) {
                 Map<String, Object> entries = Json.object(Engine.read(new File(dir, app + ".json")));
                 for (Map.Entry<String, Object> e : entries.entrySet()) {
-                    m.points.put(e.getKey(), (Map<String, Object>) e.getValue());
-                    m.appOf.put(e.getKey(), String.valueOf(app));
+                    String id = PointIds.canonical(e.getKey());
+                    m.points.put(id, (Map<String, Object>) e.getValue());
+                    m.appOf.put(id, appOfId(id));
                 }
             }
             return finish(root, m, maps, local);
@@ -162,7 +250,7 @@ public final class CarMap {
             Object listed = m.carJson.get("missing");
             if (listed instanceof Map) {
                 for (Map.Entry<String, Object> e : ((Map<String, Object>) listed).entrySet()) {
-                    m.missing.put(e.getKey(), String.valueOf(e.getValue()));
+                    m.missing.put(PointIds.canonical(e.getKey()), String.valueOf(e.getValue()));
                 }
             }
             File list = new File(maps, "points.txt");
@@ -192,7 +280,18 @@ public final class CarMap {
                     m.reason = why + ": hooks are off (another build of the framework needs its own map: `hmgapid engine map-car --write` makes one on this car)";
                     return m;
                 }
-                for (String app : apps) drop(m, app, why);
+                for (String app : apps) drop(m, app, notInstalled(root, appFiles, app)
+                        ? NOT_INSTALLED + "none of its stock files is on this unit (a car's onebin pkg.cfg can leave an app out)" : why);
+            }
+            // an app the build's stock image doesn't have at all (map-car.py: "no stock <file> in the
+            // tree"): not installed when this unit has none of its files either. A unit that has them
+            // runs a build of the app no map covers: missing, as the map says (the mapper may find it)
+            for (Map.Entry<String, String> e : m.missing.entrySet()) {
+                String why = e.getValue(), id = e.getKey();
+                if (why == null || !why.startsWith("no stock ") || !why.endsWith(" in the tree") || id.indexOf('.') < 0) continue;
+                if (notInstalled(root, appFiles, id.substring(0, id.indexOf('.')))) {
+                    e.setValue(NOT_INSTALLED + "the build's stock image doesn't have it, and none of its files is on this unit");
+                }
             }
             saveMd5Cache(root, cache);
             m.status = String.valueOf(m.carJson.get("status"));
@@ -251,8 +350,9 @@ public final class CarMap {
         m.carJson = local;
         m.car = local.get("name") + " (" + local.get("region") + " " + local.get("firmware") + ", mapped on this car)";
         for (Map.Entry<String, Object> e : ((Map<String, Object>) local.get("points")).entrySet()) {
-            m.points.put(e.getKey(), (Map<String, Object>) e.getValue());
-            m.appOf.put(e.getKey(), appOfId(e.getKey()));
+            String id = PointIds.canonical(e.getKey());
+            m.points.put(id, (Map<String, Object>) e.getValue());
+            m.appOf.put(id, appOfId(id));
         }
         return true;
     }
@@ -268,9 +368,9 @@ public final class CarMap {
         Map<String, Object> files = (Map<String, Object>) local.get("files");
         Map<String, Object> appFiles = (Map<String, Object>) m.carJson.get("app_files");
         for (Map.Entry<String, Object> e : ((Map<String, Object>) local.get("points")).entrySet()) {
-            String id = e.getKey(), app = appOfId(id);
+            String id = PointIds.canonical(e.getKey()), app = appOfId(id);
             if (m.points.containsKey(id) || !olderMap(m.missing.get(id))) continue;
-            Object af = appFiles == null ? null : appFiles.get(app);
+            Object af = appFilesOf(appFiles, app);
             Object fs = af instanceof Map ? ((Map<String, Object>) af).get("files") : null;
             if (!(fs instanceof List) || files == null) continue;
             boolean same = true;
@@ -321,6 +421,14 @@ public final class CarMap {
         return f.getPath().substring(base.getPath().length() + 1);
     }
 
+    /** car.json app_files' entry for an app, keyed by its current or its old id (a map from an older HMG-API) */
+    static Object appFilesOf(Map<String, Object> appFiles, String app) {
+        if (appFiles == null) return null;
+        if (appFiles.containsKey(app)) return appFiles.get(app);
+        for (Map.Entry<String, Object> e : appFiles.entrySet()) if (PointIds.app(e.getKey()).equals(app)) return e.getValue();
+        return null;
+    }
+
     /** the catalogue apps whose names come from a stock file (car.json app_files) */
     @SuppressWarnings("unchecked")
     static List<String> appsUsing(Map<String, Object> appFiles, String file) {
@@ -328,7 +436,7 @@ public final class CarMap {
         if (appFiles == null) return out;
         for (Map.Entry<String, Object> e : appFiles.entrySet()) {
             Object fs = e.getValue() instanceof Map ? ((Map<String, Object>) e.getValue()).get("files") : null;
-            if (fs instanceof List && ((List<Object>) fs).contains(file)) out.add(e.getKey());
+            if (fs instanceof List && ((List<Object>) fs).contains(file)) out.add(PointIds.app(e.getKey()));
         }
         return out;
     }

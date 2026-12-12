@@ -17,12 +17,12 @@ compared with the US EV6 260507 map (`kia/ev6/usa/260507`, verified), point by p
 |---|---|---|---|
 | `kia/ev6/can/260206` | stock files | 351 | 0 |
 | `hyundai/neev/usa/260507` | stock files | 351 | 0 |
-| `hyundai/neev/can/260206` | stock files | 351 | 2 (`homesetting.edit_list.items`, `dipo.iap2_client.manager`) |
-| `hyundai/hmc/usa/260507` | stock files | 351 | 1 (`btsettings.projection_helper`) |
+| `hyundai/neev/can/260206` | stock files | 351 | 2 (`homesettings.EditList.items`, `carplay.Iap2Client.manager`) |
+| `hyundai/hmc/usa/260507` | stock files | 351 | 1 (`bluetoothsettings.ProjectionHelper`) |
 | `kia/kmc/usa/260507` | stock files | 351 | 0 |
-| `kia/kmc/kor/260902` | stock files | 351 | 2 (`panel.test_gate.on`, `themesettings.split_item.type`) |
+| `kia/kmc/kor/260902` | stock files | 351 | 2 (`rightscreen.TestGate.on`, `themesettings.SplitItem.type`) |
 | `hyundai/neev/kor/260902` | stock files | 351 | 2 (the same 2) |
-| `hyundai/ceev/can/260206` | Car Report + stock BtSettings, verified | 351 | 3 (the Canadian Ioniq 5's 2 + `btsettings.projection_helper`) |
+| `hyundai/ceev/can/260206` | Car Report + stock BtSettings, verified | 351 | 3 (the Canadian Ioniq 5's 2 + `bluetoothsettings.ProjectionHelper`) |
 | `hyundai/neev23/usa/260903` | Car Reports | 351 | 0 * |
 | `kia/nq5`, `onpe`, `ka423`, `sg2ev` (one build) | Car Reports | 343-351 | 0 * |
 | `hyundai/lx2pe/usa/260903` | Car Report | 343 | 0 * |
@@ -119,5 +119,5 @@ Carnival, Sportage, Telluride and Niro EV maps share one build, that's 4 reports
 ## Open questions
 
 - **Format:** are generated per-app files kept for HMG-API 1.0.x and 1.1 readers, or does the format change in one release?
-- **Shared code:** should a smali-only method whose code several methods share be resolved another way? For example, by who calls it: `invoke-static` survives odex quickening, which would settle `panel.test_gate.on`. Or does it stay a Car Report point?
+- **Shared code:** should a smali-only method whose code several methods share be resolved another way? For example, by who calls it: `invoke-static` survives odex quickening, which would settle `rightscreen.TestGate.on`. Or does it stay a Car Report point?
 - **Verified per build:** section 3 needs the maintainers' agreement.

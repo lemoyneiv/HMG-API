@@ -112,12 +112,12 @@ public final class ProtectedTest {
         check("an undeclared direct hook elsewhere: allowed", d != null && !d.refused, d == null ? null : d.line);
         check("... and reported", d != null && d.line.equals(Protected.UNDECLARED
                 + "egmp-aa-ev hooked X.shutdown in com.google.android.projection.sink directly, not through a hook point it declared in mod.json"), d == null ? null : d.line);
-        check("protected points: the guide lines", Protected.point("framework.pgs_service.request_guide_lines") != null, null);
-        check("... the service stub", Protected.point("framework.pgs_service_stub.as_interface") != null, null);
+        check("protected points: the guide lines", Protected.point("framework.PgsService.requestGuideLines") != null, null);
+        check("... the service stub", Protected.point("framework.PgsServiceStub.asInterface") != null, null);
         check("... the stub listed by its own id, so renaming the points keeps it (VysseCodes on #431)",
-                Protected.POINTS.containsKey("framework.pgs_service_stub") && Protected.point("framework.pgs_service_stub") != null, null);
-        check("... the service's name", Protected.point("framework.car_services.pgs") != null, null);
-        check("... not another car service", Protected.point("framework.car_services.power") == null, null);
+                Protected.POINTS.containsKey("framework.PgsServiceStub") && Protected.point("framework.PgsServiceStub") != null, null);
+        check("... the service's name", Protected.point("framework.CarServices.pgs") != null, null);
+        check("... not another car service", Protected.point("framework.CarServices.power") == null, null);
     }
 
     /** every catalogue point on a protected class is a protected point (so a mod can't declare it) */
@@ -154,7 +154,7 @@ public final class ProtectedTest {
     }
 
     static void plans(boolean liveOnly) {
-        Set<String> known = new HashSet<String>(Arrays.asList("framework.pgs_service.request_guide_lines", "launcher.menu_list.load"));
+        Set<String> known = new HashSet<String>(Arrays.asList("framework.PgsService.requestGuideLines", "launcher.MenuList.load"));
         Map<String, Map<String, Object>> mods = new LinkedHashMap<String, Map<String, Object>>();
         mods.put("fine", mod("fine", "{\"launcher.menu_list.load\": \"observe\"}"));
         mods.put("lines", mod("lines", "{\"framework.pgs_service.request_guide_lines\": \"observe\"}"));

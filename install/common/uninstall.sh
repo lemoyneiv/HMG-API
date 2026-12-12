@@ -52,6 +52,7 @@ capcheck() {
     exit 1
 }
 capcheck
+install_lock
 log "HMG-API uninstall $(date)"
 # the progress screen (lib.sh, progress_begin): 4 steps; at the last the app itself goes, and
 # its screen with it (the USB stick's toast and adb's output say how it ended)
@@ -245,8 +246,8 @@ if [ -z "$ROOT" ]; then
     done
     [ -s "$D/state/apps.installed" ] && : > "$D/state/apps.alloff"   # a reinstall turns them on again
 fi
-rm -f "$D/installed.txt" "$D/hook/enable" "$D/public/HmgApi.apk" "$D/HmgApi.apk" "$D/open.sh" "$D/hook-check.sh" "$D/boot.sh" \
-    "$ROOT/data/data/com.android.launcher3/files/hmgapi-seeded-menu.json"
+rm -f "$D/installed.txt" "$D/hook/enable" "$D/public/HmgApi.apk" "$D/HmgApi.apk" "$D/open.sh" "$D/hook-check.sh" "$D/after-nemesis.sh" "$D/boot.sh" \
+    "$D/public/after-nemesis" "$D/state/nemesis.seen" "$ROOT/data/data/com.android.launcher3/files/hmgapi-seeded-menu.json"
 
 # 6. NEMESIS's package list: HMG-API and its mods off it too, the mods first (they depend on
 # HMG-API's package). HMGAPI_NEMESIS_SYNC=1: their scripts only unlist (refreshed first: an

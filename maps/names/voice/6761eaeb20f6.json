@@ -1,0 +1,46 @@
+{
+  "app": "voice",
+  "name_set": "6761eaeb20f6",
+  "files": [
+    "/system/app/HKMC_VoiceHandler.odex"
+  ],
+  "points": {
+    "voice.PttPushReceiver": {
+      "class": "com.mobis.voicehandler.receiver.PttPushReceiver"
+    },
+    "voice.PttPushReceiver.onReceive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "voice.VoiceHandlerService": {
+      "class": "com.mobis.voicehandler.VoiceHandlerService"
+    },
+    "voice.VoiceHandlerService.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "voice.VoiceHandlerService.onDestroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "voice.VoiceHandlerService.onStartCommand": {
+      "method": "onStartCommand",
+      "params": [
+        "android.content.Intent",
+        "int",
+        "int"
+      ],
+      "ret": "int",
+      "static": false
+    }
+  }
+}

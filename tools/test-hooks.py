@@ -66,7 +66,8 @@ def main():
     ap.add_argument('--save-passing', action='store_true')
     ap.add_argument('--only')
     ap.add_argument('--points', action='store_true')
-    ap.add_argument('-j', type=int, default=2, help='cars mapped at once (each needs ~400 MB in the temp dir)')
+    ap.add_argument('-j', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)),
+                    help='cars mapped at once (each holds a framework, ~1-2 GB; a decompile not yet cached also needs ~400 MB in the temp dir)')
     a = ap.parse_args()
     cars = trees()
     if a.only:

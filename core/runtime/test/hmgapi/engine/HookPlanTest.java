@@ -18,7 +18,7 @@ import java.util.Set;
 public final class HookPlanTest {
     static int fail;
     static File mods;
-    static final Set<String> KNOWN = new HashSet<String>(Arrays.asList("launcher.menu_list.load", "framework.context_impl.start_service"));
+    static final Set<String> KNOWN = new HashSet<String>(Arrays.asList("launcher.MenuList.load", "framework.ContextImpl.startService"));
 
     static void check(String what, boolean ok, Object got) {
         System.out.println((ok ? "ok    " : "FAIL  ") + what + (ok ? "" : ": got " + got));
@@ -64,9 +64,9 @@ public final class HookPlanTest {
         mod("lite", ", \"conflicts\": [\"full\"]");
         mod("wire", "");
         HookPlan p = boot();
-        check("boot: both on, the first in load order loads", why(p, "full") == null && p.points.get("launcher.menu_list.load").containsKey("full"), p.refused);
+        check("boot: both on, the first in load order loads", why(p, "full") == null && p.points.get("launcher.MenuList.load").containsKey("full"), p.refused);
         check("... the other doesn't", has(why(p, "lite"), "conflict: lite 1.0.0 and full 1.0.0 can't run together (each lists the other in \"conflicts\"); full loads, turn it off to use lite instead"), why(p, "lite"));
-        check("... its hooks aren't planned", !p.points.get("launcher.menu_list.load").containsKey("lite"), p.points);
+        check("... its hooks aren't planned", !p.points.get("launcher.MenuList.load").containsKey("lite"), p.points);
         check("... the HMG-API app shows it as a conflict", "conflict".equals(HookPlan.state(why(p, "lite"))), HookPlan.state(why(p, "lite")));
         off("full", true);
         p = boot();
@@ -134,10 +134,10 @@ public final class HookPlanTest {
         loaded.put("lite", json("lite"));
         p = HookPlan.late(loaded, "full", json("full"), on, KNOWN, null);
         check("live: the first in load order turned on while the other is loaded: not loaded either", has(why(p, "full"), "full loads, turn it off to use lite instead (lite is loaded in this app already: the next restart settles it)"), why(p, "full"));
-        check("... nothing of it planned", !p.points.get("launcher.menu_list.load").containsKey("full"), p.points);
+        check("... nothing of it planned", !p.points.get("launcher.MenuList.load").containsKey("full"), p.points);
         loaded.remove("lite");
         p = HookPlan.late(loaded, "full", json("full"), on, KNOWN, null);
-        check("live: with no conflict, it loads", why(p, "full") == null && p.points.get("launcher.menu_list.load").containsKey("full"), p.refused);
+        check("live: with no conflict, it loads", why(p, "full") == null && p.points.get("launcher.MenuList.load").containsKey("full"), p.refused);
         loaded.remove("wire");
         p = HookPlan.late(loaded, "full", json("full"), on, KNOWN, null);
         check("live: a requirement that's on but not loaded in this app counts", why(p, "full") == null, p.refused);
@@ -151,7 +151,44 @@ public final class HookPlanTest {
         loaded.clear();
         loaded.put("r2", r2);
         p = HookPlan.late(loaded, "r1", r1, on, KNOWN, null);
-        check("live: a second replace hook on a point isn't loaded, even first in load order", has(why(p, "r1"), "both replace framework.context_impl.start_service"), why(p, "r1"));
+        check("live: a second replace hook on a point isn't loaded, even first in load order", has(why(p, "r1"), "both replace framework.ContextImpl.startService"), why(p, "r1"));
+
+        // a point's "allow": a mod declaring more doesn't hook that point, its other hooks do
+        Map<String, String> allow = new LinkedHashMap<String, String>();
+        allow.put("launcher.MenuList.load", "observe");
+        Map<String, Map<String, Object>> two = new LinkedHashMap<String, Map<String, Object>>();
+        two.put("cap", Json.object("{\"id\": \"cap\", \"version\": \"1.0.0\", \"hooks\": {\"points\": "
+                + "{\"launcher.menu_list.load\": \"change\", \"framework.ContextImpl.startService\": \"replace\"}}}"));
+        two.put("obs", Json.object("{\"id\": \"obs\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"observe\"}}}"));
+        p = HookPlan.of(two, KNOWN, null, null, allow);
+        check("allow: a mod declaring more than a point allows still loads", why(p, "cap") == null, p.refused);
+        check("... without that point (an old id counts as the new one)", !p.points.get("launcher.MenuList.load").containsKey("cap"), p.points);
+        check("... with its other hooks", "replace".equals(p.points.get("framework.ContextImpl.startService").get("cap")), p.points);
+        check("... and says why", p.capped.containsKey("cap") && has(p.capped.get("cap").get("launcher.MenuList.load"), "allows observe hooks only"), p.capped);
+        check("... in the plan", has(String.valueOf(p.report()), "hooks    cap: hook point launcher.MenuList.load allows observe hooks only"), p.report());
+        check("allow: an observe hook on it loads", "observe".equals(p.points.get("launcher.MenuList.load").get("obs")) && !p.capped.containsKey("obs"), p.points);
+        allow.put("framework.ContextImpl.startService", "change");
+        p = HookPlan.of(two, KNOWN, null, null, allow);
+        check("allow change: a replace hook is off, with why", has(p.capped.get("cap").get("framework.ContextImpl.startService"), "observe and change hooks, not replace"), p.capped);
+        check("allow: no limits without the list", HookPlan.of(two, KNOWN, null, null, null).capped.isEmpty(), "");
+        // a capped replace hook doesn't conflict with another mod's replace
+        loaded.clear();
+        loaded.put("r2", r2);
+        allow.clear();
+        allow.put("framework.ContextImpl.startService", "change");
+        p = HookPlan.late(loaded, "r1", r1, on, KNOWN, null, null, allow);
+        check("allow: a capped replace hook doesn't count as a second one", why(p, "r1") == null && p.capped.containsKey("r1"), p.refused);
+        check("allow: CarMap reads point-allow.txt", allowFile(), "");
+        // a live load (Mods.lateLoad, through Mods.fromPlan) gets the idle points too, as at boot
+        Map<String, Object> ev = Json.object("{\"id\": \"evl\", \"version\": \"1.0.0\", \"hooks\": {\"jar\": \"h.jar\", \"entry\": \"h.H\","
+                + " \"points\": {\"ev.Ev.on\": \"observe\", \"launcher.MenuList.load\": \"observe\"}}}");
+        Map<String, String> gone = new java.util.HashMap<String, String>();
+        gone.put("ev.Ev.on", CarMap.NOT_INSTALLED + "none of its stock files is on this unit");
+        loaded.clear();
+        p = HookPlan.late(loaded, "evl", ev, on, KNOWN, gone, null, null);
+        check("live: a point of an app this car doesn't install: loads, that hook idle", why(p, "evl") == null
+                && p.idle.get("evl") != null && p.idle.get("evl").containsKey("ev.Ev.on"), p.refused + " " + p.idle);
+        check("allow: without point-allow.txt, CarMap reads the catalogue's limits; with neither, none (and why)", allowCatalogue(), "");
 
         // optional "requires": one build of egmp-aa-ev that does more with the Wireless mod
         for (String id : new String[] {"full", "lite"}) {
@@ -160,7 +197,7 @@ public final class HookPlanTest {
         }
         mod("ev", ", \"requires\": [{\"id\": \"zwire\", \"version\": \">=2\", \"optional\": true, \"adds\": \"preconditioning\"}, \"wire\"]");
         p = boot();
-        check("optional, not installed: loads", why(p, "ev") == null && p.points.get("launcher.menu_list.load").containsKey("ev"), p.refused);
+        check("optional, not installed: loads", why(p, "ev") == null && p.points.get("launcher.MenuList.load").containsKey("ev"), p.refused);
         check("... and says what it goes without", p.without.get("ev") != null && p.without.get("ev").contains("zwire (adds: preconditioning): isn't installed and turned on"), p.without);
         check("... in the plan's lines", p.report().contains("optional ev runs without zwire (adds: preconditioning): isn't installed and turned on"), p.report());
         mod("zwire", ", \"version\": \"2.1.0\"");
@@ -187,6 +224,52 @@ public final class HookPlanTest {
         p = HookPlan.late(loaded, "ev", json("ev"), on, KNOWN, null);
         check("live: optional not there: loads", why(p, "ev") == null, p.refused);
 
+        // optional hook points ({"mode": ..., "optional": true}): a mod loads without one it can't hook here
+        Map<String, String> lacks = new LinkedHashMap<String, String>();
+        lacks.put("androidauto.SensorSource.shutdown", "newer than this map");
+        Map<String, Map<String, Object>> opt = new LinkedHashMap<String, Map<String, Object>>();
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"observe\","
+                + " \"androidauto.SensorSource.shutdown\": {\"mode\": \"change\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("optional point not mapped here: the mod loads", why(p, "opt") == null && "observe".equals(p.points.get("launcher.MenuList.load").get("opt")), p.refused);
+        check("... without that hook", !p.points.containsKey("androidauto.SensorSource.shutdown"), p.points);
+        check("... and says why", has(p.skipped.get("opt") == null ? null : p.skipped.get("opt").get("androidauto.SensorSource.shutdown"),
+                "optional hook point androidauto.SensorSource.shutdown isn't mapped on this car (newer than this map): the mod loads without that hook"), p.skipped);
+        check("... in the plan's lines", has(String.valueOf(p.report()), "hooks    opt: optional hook point androidauto.SensorSource.shutdown isn't mapped"), p.report());
+        Set<String> withIt = new HashSet<String>(KNOWN);
+        withIt.add("androidauto.SensorSource.shutdown");
+        p = HookPlan.of(opt, withIt, null);
+        check("optional point mapped here: hooked with its mode", "change".equals(p.points.get("androidauto.SensorSource.shutdown").get("opt")) && p.skipped.isEmpty(), p.points);
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional point this HMG-API doesn't have: loads without it", why(p, "opt") == null
+                && has(String.valueOf(p.skipped.get("opt")), "isn't one this HMG-API has"), p.refused + " " + p.skipped);
+        p = HookPlan.of(opt, withIt, null, new HashSet<String>(Arrays.asList("androidauto.SensorSource.shutdown")));
+        check("optional point mapped on this unit only, change hook: loads without it", why(p, "opt") == null
+                && has(String.valueOf(p.skipped.get("opt")), "is mapped on this car only"), p.refused + " " + p.skipped);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"androidauto.SensorSource.shutdown\": \"change\"}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("the same point not optional: the mod's hooks don't load, as before", has(why(p, "opt"), "isn't mapped on this car"), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"framework.PgsService\": {\"mode\": \"observe\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional doesn't get round a safety point", has(why(p, "opt"), "a safety function"), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"androidauto.SensorSource.shutdown\": {\"mode\": \"watch\", \"optional\": true}}}}"));
+        p = HookPlan.of(opt, KNOWN, lacks);
+        check("optional with an unknown mode: refused, as any point", has(why(p, "opt"), "mode \"watch\""), p.refused);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": {\"mode\": \"observe\"}}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("object form without optional: a plain point", "observe".equals(p.points.get("launcher.MenuList.load").get("opt")), p.points);
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": {\"mode\": \"replace\", \"optional\": true}}}}"));
+        opt.put("rep", Json.object("{\"id\": \"aaa\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"replace\"}}}"));
+        p = HookPlan.of(opt, KNOWN, null);
+        check("optional mapped, a second replace: a conflict, as any point", has(why(p, "rep"), "both replace launcher.MenuList.load"), p.refused);
+        opt.remove("rep");
+        opt.put("opt", Json.object("{\"id\": \"opt\", \"version\": \"1.0.0\", \"hooks\": {\"points\": {\"launcher.MenuList.load\": \"observe\","
+                + " \"androidauto.SensorSource.shutdown\": {\"mode\": \"change\", \"optional\": true}}}}"));
+        loaded.clear();
+        on.clear();
+        p = HookPlan.late(loaded, "opt", opt.get("opt"), on, KNOWN, lacks);
+        check("live: optional point not mapped: loads, skipped", why(p, "opt") == null && p.skipped.containsKey("opt"), p.refused + " " + p.skipped);
+
         // ModContext.modOn
         Set<String> here = new HashSet<String>(Arrays.asList("wire", "ev"));
         Map<String, Object> state = Json.object("{\"wire\": {\"enabled\": true}, \"ev\": {\"enabled\": false}, \"zwire\": {\"enabled\": true}}");
@@ -196,5 +279,32 @@ public final class HookPlanTest {
         check("modOn: on, but not loaded in this process", !HookPlan.on("zwire", here, state), "true");
         check("modOn: not installed", !HookPlan.on("nope", here, state), "true");
         System.exit(fail);
+    }
+
+    static boolean allowFile() throws Exception {
+        File f = new File(mods, "../point-allow.txt");
+        FileOutputStream o = new FileOutputStream(f);
+        o.write("framework.HscanService.carSpeed observe\nframework.X.y change\nbad line here\nframework.X.z replace\n".getBytes("UTF-8"));
+        o.close();
+        Map<String, String> m = CarMap.readAllow(f);
+        return m.size() == 2 && "observe".equals(m.get("framework.HscanService.carSpeed")) && "change".equals(m.get("framework.X.y"))
+                && CarMap.readAllow(new File(mods, "../none.txt")) == null;
+    }
+
+    /** no point-allow.txt: the same limits from the catalogue beside the maps; neither: null (the plan says so) */
+    static boolean allowCatalogue() throws Exception {
+        File cat = new File(mods, "../catalogue-allow-test");
+        cat.mkdirs();
+        FileOutputStream o = new FileOutputStream(new File(cat, "framework.json"));
+        o.write(("{\"points\": [{\"id\": \"framework.HscanService.carSpeed\", \"allow\": \"observe\"},"
+                + " {\"id\": \"framework.X.y\"}, {\"id\": \"framework.X.z\", \"allow\": \"change\"}]}").getBytes("UTF-8"));
+        o.close();
+        Map<String, String> m = CarMap.readAllowFromCatalogue(cat);
+        boolean ok = m != null && m.size() == 2 && "observe".equals(m.get("framework.HscanService.carSpeed")) && "change".equals(m.get("framework.X.z"));
+        ok &= CarMap.readAllowFromCatalogue(new File(mods, "../no-catalogue")) == null;
+        o = new FileOutputStream(new File(cat, "broken.json"));
+        o.write("{not json".getBytes("UTF-8"));
+        o.close();
+        return ok && CarMap.readAllowFromCatalogue(cat) == null;   // a broken file could be the one with the limits
     }
 }

@@ -2,7 +2,6 @@ package hmgapi.app;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Switch;
@@ -16,12 +15,13 @@ import java.io.FileInputStream;
 
 /**
  * HMG-API's own settings, by category: Vehicle (the owner's switches for mods'
- * commands), Updates, Phone projection (what mods set), Hook map (this car's map,
- * checks, mapping it from its own files), Safe mode (every mod off: engine safe), About.
- * The switches are kept by hmgapid (allow <name>).
+ * commands), Wi-Fi (the car's Wi-Fi and home Wi-Fi), Phone projection (what mods set), Hook map (this car's map,
+ * checks, mapping it from its own files), Safe mode (every mod off: engine safe), Recovery stick
+ * (engine rescue-stick), About. Updates (the catalogue's, USB, the car's own over-the-air ones) are
+ * the Updates tab's. The switches are kept by hmgapid (allow <name>).
  */
 final class SettingsTab {
-    static final String[] CATS = { "Vehicle", "Updates", "Wi-Fi", "Phone projection", "Hook map", "Safe mode", "About" };
+    static final String[] CATS = { "Vehicle", "Wi-Fi", "Phone projection", "Hook map", "Safe mode", "Recovery stick", "About" };
     final MainActivity a;
     LinearLayout cats, page;
     static int current;   // the category shown last, kept while the app runs
@@ -46,6 +46,7 @@ final class SettingsTab {
     }
 
     void show(int n) {
+        if (n < 0 || n >= CATS.length) n = 0;
         current = n;
         cats.removeAllViews();
         for (int i = 0; i < CATS.length; i++) {
@@ -62,13 +63,47 @@ final class SettingsTab {
         }
         page.removeAllViews();
         Ui.text(page, CATS[n], 28, true, Ui.TEXT);
-        if (n == 0) vehicle();
-        else if (n == 1) updates();
-        else if (n == 2) homeWifi();
-        else if (n == 3) projection();
-        else if (n == 4) hookMap();
-        else if (n == 5) safeMode();
+        String c = CATS[n];
+        if ("Vehicle".equals(c)) vehicle();
+        else if ("Wi-Fi".equals(c)) homeWifi();
+        else if ("Phone projection".equals(c)) projection();
+        else if ("Hook map".equals(c)) hookMap();
+        else if ("Safe mode".equals(c)) safeMode();
+        else if ("Recovery stick".equals(c)) recovery();
         else about();
+    }
+
+    /** engine rescue-stick: this unit's stock app_process to HMGAPI-RESCUE/ on the USB stick */
+    void recovery() {
+        Ui.text(page, "Makes a USB stick that brings Android back if HMG-API's copy of a core Android file (app_process) "
+                + "is ever lost and the head unit stops at the logo. It copies this head unit's own stock file to the "
+                + "folder HMGAPI-RESCUE on the stick. Keep the stick; if it's ever needed, plug it in and switch the car "
+                + "on. FAT32, exFAT and NTFS sticks work. The stick you installed HMG-API with already has it. It writes to every "
+                + "USB stick plugged in, a music stick too (one small folder, nothing else changed), so take out any you "
+                + "don't want it on.", 16, false, Ui.GREY);
+        final TextView msg = Ui.text(page, "", 18, false, Ui.TEXT);
+        Ui.button(page, "Make a recovery stick", new View.OnClickListener() {
+            @Override
+            public void onClick(final View v) {
+                v.setEnabled(false);
+                msg.setText("Writing to the USB stick…");
+                new Ui.Job<Hmgapid.Result>() {
+                    @Override
+                    Hmgapid.Result work() throws Exception {
+                        return Hmgapid.call(60000, "engine", "rescue-stick");
+                    }
+
+                    @Override
+                    void done(Hmgapid.Result r, Exception e) {
+                        v.setEnabled(true);
+                        if (e != null) { msg.setText("Couldn't make it: " + e.getMessage()); return; }
+                        StringBuilder t = new StringBuilder(r.code == 0 ? "Done. Keep this stick somewhere safe.\n" : "");
+                        for (String l : r.output.split("\n")) if (l.startsWith("rescue-stick: ")) t.append(l.substring(14)).append('\n');
+                        msg.setText(t.toString().trim());
+                    }
+                }.start(a);
+            }
+        });
     }
 
     void owner(String title, String about, String label, String name, boolean inverted, Runnable changed) {
@@ -193,30 +228,6 @@ final class SettingsTab {
                     }
                 });
         new HomeWifiPage(a, page).show(this);
-    }
-
-    void updates() {
-        if (!hooksOn()) {
-            Ui.text(page, "HMG-API's hooks aren't running on this car (see Hook map), so it isn't blocking over-the-air updates: "
-                    + "the car can download and install them. The car's own switch is what counts until the hooks run: Settings > "
-                    + "General > Install Infotainment System Updates Automatically.", 16, true, Ui.TEXT);
-        }
-        owner("Over-the-air updates", "Off (the default): HMG-API blocks the car's own update downloads, so an update can't "
-                + "replace what HMG-API and your mods depend on. USB and dealer updates still work. Takes effect at the next restart.",
-                "Allow over-the-air updates", "ota_updates", false, new Runnable() {
-                    @Override
-                    public void run() {
-                        a.needRestart();
-                    }
-                });
-        Ui.text(page, "Updates from USB", 21, true, Ui.TEXT);
-        Ui.text(page, "HMG-API releases and mod packages (zips) in HMGAPI/updates/ on a USB stick.", 16, false, Ui.GREY);
-        Ui.button(page, "Check the USB stick", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                a.startActivityForResult(new Intent(a, UpdatesActivity.class), MainActivity.UPDATES);
-            }
-        });
     }
 
     void projection() {
@@ -414,7 +425,7 @@ final class SettingsTab {
         fact("Source and help", "github.com/Open-HMG/HMG-API");
         fact("Guides", "github.com/Open-HMG/HMG-API/wiki");
         fact("Support the project", "github.com/Open-HMG/HMG-API/wiki/Support");
-        Ui.text(page, "HMG-API installs through NEMESIS, adb or a USB stick, and every change it makes to the head unit can be "
+        Ui.text(page, "HMG-API installs from a USB stick (updates also over adb and from the app), and every change it makes to the head unit can be "
                 + "put back to stock.", 16, false, Ui.GREY);
     }
 

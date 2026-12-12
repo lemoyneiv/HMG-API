@@ -1,0 +1,49 @@
+{
+  "app": "homesettings",
+  "name_set": "e82b333a9996",
+  "files": [
+    "/system/app/HKMC_HomeSetting_WP.odex"
+  ],
+  "points": {
+    "homesettings.EditEntry": {
+      "class": "com.hkmc.system.app.homesetting.allmenuedit.c"
+    },
+    "homesettings.EditEntry.getClassName": {
+      "method": "getClassName",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    },
+    "homesettings.EditEntry.new": {
+      "ctor": [
+        "com.hkmc.system.app.homesetting.allmenuedit.z",
+        "android.content.Context",
+        "java.lang.String",
+        "java.lang.String",
+        "int",
+        "int",
+        "int"
+      ]
+    },
+    "homesettings.EditList": {
+      "class": "com.hkmc.system.app.homesetting.allmenuedit.z"
+    },
+    "homesettings.EditList.getContext": {
+      "method": "getContext",
+      "params": [],
+      "ret": "android.content.Context",
+      "static": false
+    },
+    "homesettings.EditList.items": {
+      "field": "ct",
+      "type": "java.util.List",
+      "static": true
+    },
+    "homesettings.EditList.load": {
+      "method": "load",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    }
+  }
+}

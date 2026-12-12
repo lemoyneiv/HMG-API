@@ -1,0 +1,69 @@
+{
+  "app": "soundsettings",
+  "package": "com.android.soundsettings",
+  "files": [
+    "/system/app/SoundSettings.odex"
+  ],
+  "points": [
+    {
+      "id": "soundsettings.SettingTabActivity",
+      "kind": "class",
+      "find": {
+        "name": "com.android.soundsettings.SettingTabActivity"
+      },
+      "about": "Sound settings' tab screen"
+    },
+    {
+      "id": "soundsettings.SettingTabActivity.onCreate",
+      "kind": "method",
+      "of": "soundsettings.SettingTabActivity",
+      "find": {
+        "name": "onCreate",
+        "params": [
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "soundsettings.SettingTabActivity.onResume",
+      "kind": "method",
+      "of": "soundsettings.SettingTabActivity",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "soundsettings.SoundSetting",
+      "kind": "class",
+      "find": {
+        "name": "com.android.soundsettings.SoundSetting"
+      },
+      "about": "the sound settings page (a tab of SettingTabActivity)"
+    },
+    {
+      "id": "soundsettings.SoundSetting.onCreate",
+      "kind": "method",
+      "of": "soundsettings.SoundSetting",
+      "find": {
+        "name": "onCreate",
+        "params": [
+          "android.os.Bundle"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "soundsettings.SoundSetting.onResume",
+      "kind": "method",
+      "of": "soundsettings.SoundSetting",
+      "find": {
+        "name": "onResume",
+        "params": [],
+        "ret": "void"
+      }
+    }
+  ]
+}

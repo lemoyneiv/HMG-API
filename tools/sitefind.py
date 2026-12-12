@@ -28,7 +28,13 @@ usage:
                                            instructions, rel32 targets as sym: or new sites.
                                            Anything still a plain offset pins it (built-for).
   sitefind.py fits <recipe> <lib>          "fits" (every verify region's stock bytes there),
-                                           "applied" (every region's fixed "after" there), or "no"
+                                           "applied" (every region's fixed "after" there), or "no".
+                                           A relocatable recipe (site lines): the unit's own
+                                           resolver decides (hmgapi.engine.SiteFind, with java:
+                                           the SDK's lib/hmgapi-engine.jar, the repo's engine,
+                                           or $HMGAPI_ENGINE_CP), and says why not; without
+                                           java, its site checks only. Where each site is goes
+                                           to stderr
   sitefind.py scan <recipe>... --libs <dir|lib>...
                                            every verify region as a site, against every
                                            library of that name: where it matches, how often
@@ -36,7 +42,7 @@ usage:
 
 Prints offsets, lengths, md5s and symbol names only, never bytes of a library.
 """
-import argparse, glob, hashlib, os, re, struct, sys
+import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile
 
 MIN_COMPARED = 16
 
@@ -161,7 +167,7 @@ def decode(b, o):
     if m in (0xf81f, 0xf83f, 0xf85f, 0xf91f, 0xf93f):
         imm = hw2 & 0xfff
         return 4, 'other', ((o + 4) & ~3) + (imm if (hw1 >> 7) & 1 else -imm)
-    if hw1 & 0xfe5f == 0xe85f:
+    if hw1 & 0xfe5f == 0xe85f and hw1 & 0x0120:   # ldrd literal: P:W 00 is tbb/tbh and ldrex, not ldrd
         imm = (hw2 & 0xff) * 4
         return 4, 'other', ((o + 4) & ~3) + (imm if (hw1 >> 7) & 1 else -imm)
     if hw1 & 0xff3f == 0xed1f and hw2 & 0x0e00 == 0x0a00:   # vldr s/d, [pc, #+-imm]
@@ -206,21 +212,36 @@ def parse_site(line):
         if key is None or i + 1 >= len(w):
             raise ValueError('bad word %r in %s' % (w[i], line))
         s[key] = bytes.fromhex(w[i + 1]) if key == 'mask' else w[i + 1]
+    # the unit's checks (SiteFind.parseSite)
+    if not 1 <= s['len'] <= 4096:
+        raise ValueError('site length %d' % s['len'])
+    if not re.fullmatch('[0-9a-fA-F]{32}', s['md5']):   # the unit reads it as hex, either case
+        raise ValueError('not an md5: ' + s['md5'])
+    s['md5'] = s['md5'].lower()
     if s['mask'] is not None and len(s['mask']) != (s['len'] + 7) // 8:
         raise ValueError('mask is %d bytes, a %d-byte window needs %d' % (len(s['mask']), s['len'], (s['len'] + 7) // 8))
+    if s['within'] and s['at']:
+        raise ValueError('in and at together')
     return s
 
 
-def search_range(b, s):
+def search_range(b, s, found=None, pinned=False):
+    """found: the sites already resolved (name -> offset), for at <site>+off; pinned: the
+    recipe's built-for is this library, so a plain number holds (SiteFind's Ctx.ref)"""
     if s['at']:
         r = s['at']
         base, _, add = r.partition('+')
-        if not base.startswith('sym:'):
+        if base.startswith('sym:'):
+            f = function_named(b, base[4:])
+            if f is None:
+                return None
+            p = f[1] + (int(add, 0) if add else 0)
+        elif found is not None and base in found:
+            p = found[base] + (int(add, 0) if add else 0)
+        elif pinned and re.fullmatch('0x[0-9a-fA-F]+|[0-9]+', base):
+            p = int(base, 0) + (int(add, 0) if add else 0)
+        else:
             return None
-        f = function_named(b, base[4:])
-        if f is None:
-            return None
-        p = f[1] + (int(add, 0) if add else 0)
         return p, p + s['len']
     if s['within']:
         f = function_named(b, s['within'])
@@ -228,9 +249,9 @@ def search_range(b, s):
     return 0, len(b)
 
 
-def find(b, s):
+def find(b, s, found=None, pinned=False):
     """every file offset where the site's window matches"""
-    r = search_range(b, s)
+    r = search_range(b, s, found, pinned)
     if r is None:
         return []
     lo, hi = r
@@ -313,7 +334,246 @@ def built_md5(text):
     return m.group(1) if m else None
 
 
+def relocatable(text):
+    """site lines, a built-for line, or sym: refs (a pinned recipe with no site is one too)"""
+    return any(w and (w[0] in ('site', 'built-for') or any(x.startswith('sym:') for x in w)) for _, w in recipe_lines(text))
+
+
+def ref_at(b, r, found, names, pinned):
+    """a <ref>'s offset as SiteFind's Ctx.ref reads it; ValueError why not"""
+    base, _, add = r.partition('+')
+    add = int(add, 0) if add else 0
+    if base.startswith('sym:'):
+        f = function_named(b, base[4:])
+        if f is None:
+            raise ValueError('no exported function ' + base[4:])
+        return f[1] + add
+    if base in found:
+        return found[base] + add
+    if base in names:
+        raise ValueError('site %s is used before it\'s found' % base)
+    if re.fullmatch('0x[0-9a-fA-F]+|[0-9]+', base):
+        if not pinned:
+            raise ValueError("plain offset %s isn't a site's or a symbol's: it only holds on its built-for build" % r)
+        return int(base, 0) + add
+    raise ValueError('no site ' + base)
+
+
+BRANCH_RANGE = 16 * 1024 * 1024 - 4   # MemRecipe.BRANCH_RANGE: a Thumb-2 b.w/bl reaches +-16 MB
+NUM = '0x[0-9a-fA-F]+|[0-9]+'
+
+
+def sites_fit(text, b):
+    """a relocatable recipe on this library, without java: ([(name, hits)], why not or None).
+    A copy of the unit's SiteFind.resolve (sites, references, ARM code, jumps and branches, the
+    plain patches' wildcard and position checks), then MemRecipe.parse's checks on the plain
+    recipe it would make (every write and branch inside a verify region, a segment for
+    rel32/branch). unit_fits, when there is java, has the last word."""
+    builtfor = None
+    for _, w in recipe_lines(text):
+        if len(w) > 1 and w[0] == 'built-for':
+            builtfor = w[1]   # the last one, as SiteFind
+    pinned = builtfor is not None and builtfor == hashlib.md5(b).hexdigest()
+    names = {w[1] for _, w in recipe_lines(text) if len(w) > 1 and w[0] == 'site'}
+    found, seen, out = {}, set(), []
+    patches, writes, verifies, branches = [], [], [], []
+    seg = rel = native = False
+
+    def ref(r):
+        return ref_at(b, r, found, names, pinned)
+
+    def code_ref(r):   # SiteFind's codeRef: a b.w/bl can't reach ARM code
+        if r.startswith('sym:'):
+            f = function_named(b, r[4:].split('+')[0])
+            if f is not None and f[3] == 0:
+                raise ValueError(r + " is ARM code: a Thumb b.w/bl can't reach it")
+        return ref(r)
+
+    def need(w, n):
+        if len(w) <= n:
+            raise ValueError('short line: ' + ' '.join(w))
+
+    def covered(o, n):
+        return any(v <= o and o + n <= v + vn for v, vn in verifies)
+
+    try:
+        for l, w in recipe_lines(text):
+            if not w or w[0] == 'built-for':
+                continue
+            k = w[0]
+            if k == 'site':
+                s = parse_site(l)
+                if s['name'] in seen:
+                    raise ValueError('site %s twice' % s['name'])
+                seen.add(s['name'])
+                if compared(s['mask'], s['len']) < MIN_COMPARED:
+                    raise ValueError('site %s compares only %d bytes (%d at least)' % (s['name'], compared(s['mask'], s['len']), MIN_COMPARED))
+                hits = find(b, s, found, pinned)
+                out.append((s['name'], hits))
+                if len(hits) != 1:
+                    raise ValueError('site %s matches %d times' % (s['name'], len(hits)))
+                for f in functions(b):   # SiteFind's thumb(): the decoder reads Thumb-2 only
+                    if f[3] == 0 and hits[0] < f[1] + f[2] and hits[0] + s['len'] > f[1]:
+                        raise ValueError('site %s is in %s, which is ARM code: relocatable recipes read Thumb-2 only (pin the recipe with built-for)' % (s['name'], f[0]))
+                found[s['name']] = hits[0]
+            elif k == 'verify':
+                need(w, 2)
+                verifies.append((ref(w[1]), int(w[2], 0)))
+            elif k == 'patch':
+                need(w, 2)
+                o, p = ref(w[1]), bytes.fromhex(w[2])
+                patches.append((o, p))
+                writes.append((o, len(p)))
+            elif k in ('jump', 'bw', 'bl'):
+                need(w, 1 if k == 'jump' else 2)
+                o = ref(w[1])
+                if k == 'jump':
+                    if not (0 <= o and o + 4 <= len(b) and decode(b, o)[1] == 'b<c>.w'):
+                        raise ValueError('jump at %#x: not a conditional b<cond>.w' % o)
+                    t = cond_target(b, o)
+                else:
+                    t = code_ref(w[2]) & ~1
+                d = t - ((o & ~1) + 4)
+                if d > BRANCH_RANGE or d < -BRANCH_RANGE - 4 or d & 1:
+                    raise ValueError('%s at %#x: target out of range' % (k, o))
+                writes.append((o, 4))
+            elif k == 'branch':
+                need(w, 2)
+                branches.append(ref(w[1]))
+                rel = True
+            elif k == 'rel32':
+                need(w, 3)
+                ref(w[3])
+                rel = True
+            elif k == 'segment':
+                need(w, 2)
+                try:
+                    ref(w[1])
+                except ValueError:
+                    if not re.fullmatch(NUM, w[1]):
+                        raise
+                bytes.fromhex(w[2])
+                seg = True
+            elif k in ('id', 'file', 'native'):
+                native |= k == 'native'
+            else:
+                raise ValueError('unknown line: ' + ' '.join(w))
+        for o, n in writes:
+            if o < 0 or o + n > len(b):
+                raise ValueError('write at %#x outside the library' % o)
+        why = patches_fit(b, text, found, patches, pinned)
+        if why is not None:
+            raise ValueError(why)
+        for o, n in verifies:
+            if o < 0 or n < 1 or o + n > len(b):
+                raise ValueError('verify region %#x outside the library' % o)
+        # MemRecipe.parse, on the plain recipe the unit would make
+        if not verifies and not native:
+            raise ValueError('recipe has no verify or native lines')
+        if rel and not seg:
+            raise ValueError('rel32/branch without a segment')
+        for o, n in writes:
+            if not covered(o, n):
+                raise ValueError('patch at %#x outside every verify region' % o)
+        for o in branches:
+            if not covered(o, 4):
+                raise ValueError('branch at %#x outside every verify region' % o)
+    except ValueError as e:   # int() and bytes.fromhex() too: a malformed number is a "no", never a traceback
+        return out, str(e)
+    return out, None
+
+
+def patches_fit(b, text, found, patches, pinned):
+    """SiteFind's checks on plain patches: inside the library, never a site's wildcard byte,
+    and (unpinned) inside a site with no instruction whose target leaves it"""
+    sites = {}
+    for l, w in recipe_lines(text):
+        if w and w[0] == 'site' and w[1] in found:
+            sites[w[1]] = parse_site(l)
+    after = bytearray(b)
+    for o, p in patches:
+        if o < 0 or o + len(p) > len(b):
+            return 'write at %#x outside the library' % o
+        after[o:o + len(p)] = p
+    for o, p in patches:
+        for name, st in sites.items():
+            base = found[name]
+            for a in range(o, o + len(p)):
+                if 0 <= a - base < st['len'] and not bitset(st['mask'], a - base):
+                    return 'patch at %#x writes a wildcard byte of site %s' % (o, name)
+        if pinned:
+            continue
+        home = next((n for n in sites if found[n] <= o and o + len(p) <= found[n] + sites[n]['len']), None)
+        if home is None:
+            return "patch at %#x isn't inside a site (a relocatable recipe writes only in its sites)" % o
+        lo, hi = found[home], found[home] + sites[home]['len']
+        a = o
+        while a < o + len(p):
+            n, kind, t = decode(after, a)
+            if kind is not None and (t is None or not lo <= t < hi):
+                return 'patch at %#x writes an instruction at %#x that depends on where it is' % (o, a)
+            a += n
+    return None
+
+
+def unit_resolver():
+    """a classpath with the unit's resolver (hmgapi.engine.SiteFind), or None: $HMGAPI_ENGINE_CP,
+    the SDK's lib/hmgapi-engine.jar, or compiled from the repo's engine; never without java"""
+    if os.environ.get('SITEFIND_NO_ENGINE') or not shutil.which('java'):
+        return None
+    if os.environ.get('HMGAPI_ENGINE_CP'):
+        return os.environ['HMGAPI_ENGINE_CP']
+    here = os.path.dirname(os.path.abspath(__file__))
+    jar = os.path.join(here, '..', 'lib', 'hmgapi-engine.jar')
+    if os.path.isfile(jar):
+        return jar
+    src = os.path.join(here, '..', 'core', 'runtime', 'java', 'hmgapi', 'engine')
+    if os.path.isdir(src) and shutil.which('javac'):
+        # compiled once per engine version, kept in the user's cache (not a new folder each run)
+        files = sorted(glob.glob(os.path.join(src, '*.java')))
+        h = hashlib.sha256()
+        for f in files:
+            h.update(f.encode() + b'\0' + open(f, 'rb').read())
+        cache = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'hmgapi-sitefind')
+        d = os.path.join(cache, h.hexdigest()[:16])
+        if os.path.isfile(os.path.join(d, 'hmgapi', 'engine', 'SiteFind.class')):
+            return d
+        os.makedirs(cache, exist_ok=True)
+        t = tempfile.mkdtemp(prefix='build-', dir=cache)
+        r = subprocess.run(['javac', '--release', '8', '-Xlint:-options', '-nowarn', '-d', t] + files,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode != 0:
+            shutil.rmtree(t, ignore_errors=True)
+            return None
+        try:
+            os.rename(t, d)
+        except OSError:   # another run got there first
+            shutil.rmtree(t, ignore_errors=True)
+        return d
+    return None
+
+
+class NoResolver(Exception):
+    """hmgapi.engine.SiteFind didn't run (a wrong classpath, an engine without it): no answer at all"""
+
+
+def unit_fits(recipe_path, lib_path, cp):
+    """the unit's own answer: (fits, why not). Only SiteFind's own refusal ("doesn't fit: ...")
+    is a no; anything else (no such class, a crash) raises NoResolver"""
+    r = subprocess.run(['java', '-cp', cp, 'hmgapi.engine.SiteFind', recipe_path, lib_path], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.PIPE, universal_newlines=True)
+    if r.returncode == 0:
+        return True, None
+    err = r.stderr.strip()
+    if r.returncode == 1 and err.startswith("doesn't fit: "):
+        return False, err[len("doesn't fit: "):]
+    first = err.split('\n', 1)[0] if err else 'exit %d' % r.returncode
+    raise NoResolver("couldn't run hmgapi.engine.SiteFind from %s: %s" % (cp, first))
+
+
 def fits(text, b):
+    if relocatable(text):
+        return 'fits' if sites_fit(text, b)[1] is None else 'no'
     regions = [(int(w[1], 0), int(w[2], 0), w[3], w[4]) for _, w in recipe_lines(text) if w and w[0] == 'verify']
     md5 = lambda o, n: hashlib.md5(b[o:o + n]).hexdigest()
     if regions and all(o + n <= len(b) and md5(o, n) == before for o, n, before, _ in regions):
@@ -326,6 +586,8 @@ def fits(text, b):
 
 def relocate(text, lib=None):
     """(relocatable text, notes); lib: the library the recipe was made for (its stock bytes)"""
+    if relocatable(text):
+        raise ValueError('it is relocatable already (site lines, built-for or sym: refs): `fits` checks it against a library')
     regions = [(int(w[1], 0), int(w[2], 0), w[3]) for _, w in recipe_lines(text) if w and w[0] == 'verify']
     notes, pinned = [], []
     if lib is not None and fits(text, lib) != 'fits':
@@ -489,7 +751,7 @@ def recipe_regions(path):
             rid = w[1]
         elif w[0] == 'file':
             file = w[1]
-        elif w[0] == 'verify':
+        elif w[0] == 'verify' and re.match(r'(0x[0-9a-fA-F]+|[0-9]+)$', w[1]) and len(w) > 3:
             regions.append((int(w[1], 0), int(w[2], 0), w[3]))
     return rid, file, regions
 
@@ -581,6 +843,14 @@ def selftest():
     put(0x506, [0xed1f, 0x0b02])                                                   # vldr d0, [pc, #-8]
     check('decode: vldr literal depends on its address', decode(bytes(t), 0x502) == (4, 'other', 0x504 + 8))
     check('decode: ... with a negative offset too', decode(bytes(t), 0x506) == (4, 'other', 0x508 - 8))
+    put(0x600, [0xe9df, 0x0102])                                                   # ldrd r0, r1, [pc, #8]
+    put(0x604, [0xe95f, 0x0102])                                                   # ldrd r0, r1, [pc, #-8]
+    put(0x608, [0xe8df, 0xf001])                                                   # tbb [pc, r1]
+    put(0x60c, [0xe8df, 0xf011])                                                   # tbh [pc, r1, lsl #1]
+    check('decode: ldrd literal depends on its address', decode(bytes(t), 0x600) == (4, 'other', 0x604 + 8))
+    check('decode: ... with a negative offset too', decode(bytes(t), 0x604) == (4, 'other', 0x608 - 8))
+    check('decode: tbb [pc, rX] depends on its address in a way not followed (not read as ldrd)', decode(bytes(t), 0x608) == (4, 'other', None))
+    check('decode: ... tbh too', decode(bytes(t), 0x60c) == (4, 'other', None))
     return fail
 
 
@@ -624,12 +894,34 @@ def main():
         for n in notes:
             print('note: ' + n, file=sys.stderr)
     elif a.cmd == 'fits':
-        print(fits(open(a.recipe).read(), open(a.lib, 'rb').read()))
+        text, b = open(a.recipe).read(), open(a.lib, 'rb').read()
+        if relocatable(text):
+            found, why = sites_fit(text, b)
+            for name, hits in found:
+                print('site %-12s %s' % (name, '%#x' % hits[0] if len(hits) == 1 else '%d matches' % len(hits)), file=sys.stderr)
+            cp = unit_resolver()
+            if cp:   # the unit's resolver has the last word
+                try:
+                    ok, why = unit_fits(a.recipe, a.lib, cp)
+                except NoResolver as e:
+                    print('error: %s' % e, file=sys.stderr)
+                    sys.exit(2)
+                print('checked by hmgapi.engine.SiteFind' + ('' if ok else ': ' + why), file=sys.stderr)
+            else:
+                print('checked by sitefind.py, a copy of the unit\'s checks (no java or HMG-API engine here)'
+                      + ('' if why is None else ': ' + why), file=sys.stderr)
+                ok = why is None
+            print('fits' if ok else 'no')
+            return
+        print(fits(text, b))
     elif a.cmd == 'scan':
         libs = libs_in(a.libs)
         if not libs:
             print('skip  no libraries found in %s' % ' '.join(a.libs))
             return
+        for r in [r for r in a.recipes if relocatable(open(r).read())]:
+            print('skip  %s: relocatable, its sites are found by what the code looks like: use fits' % r)
+        a.recipes = [r for r in a.recipes if not relocatable(open(r).read())]
         bad = 0
         for rid, file, off, n, lib, m, hits in scan(a.recipes, libs):
             where = 'none' if not hits else ' '.join('%#x' % h for h in hits[:4]) + (' ...' if len(hits) > 4 else '')

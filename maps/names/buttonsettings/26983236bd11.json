@@ -1,0 +1,188 @@
+{
+  "app": "buttonsettings",
+  "name_set": "26983236bd11",
+  "files": [
+    "/system/app/ButtonSettings.odex"
+  ],
+  "points": {
+    "buttonsettings.Adapter": {
+      "class": "com.android.buttonsettings.util.IconTextListAdapter"
+    },
+    "buttonsettings.Adapter.setBooleanList": {
+      "method": "setBooleanList",
+      "params": [
+        "boolean[]"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.Adapter.setListItems": {
+      "method": "setListItems",
+      "params": [
+        "java.util.List"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.HeadScreen": {
+      "class": "com.android.buttonsettings.CustomButtonSetting"
+    },
+    "buttonsettings.HeadScreen.adapter": {
+      "field": "adapter",
+      "type": "com.android.buttonsettings.util.IconTextListAdapter",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.checkedList": {
+      "field": "mCheckedList",
+      "type": "boolean[]",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.curList": {
+      "field": "mCurList",
+      "type": "java.util.List",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.initCustomKey": {
+      "method": "initCustomKey",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.initList": {
+      "method": "initList",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.keycode": {
+      "field": "mKeycode",
+      "type": "java.lang.String",
+      "static": true
+    },
+    "buttonsettings.HeadScreen.listItem": {
+      "method": "getListItem",
+      "params": [
+        "int",
+        "java.lang.String",
+        "int"
+      ],
+      "ret": "com.android.buttonsettings.util.IconTextItem",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.menuList": {
+      "field": "mMenuList",
+      "type": "java.util.ArrayList",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.setSelected": {
+      "method": "setSelectedIdem",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.HeadScreen.titleList": {
+      "field": "mCustomKeyTitleList",
+      "type": "int[]",
+      "static": false
+    },
+    "buttonsettings.Item": {
+      "class": "com.android.buttonsettings.customviews.CustomItem"
+    },
+    "buttonsettings.Item.getShortcut": {
+      "method": "getShortCut",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    },
+    "buttonsettings.Item.new": {
+      "ctor": [
+        "int",
+        "int",
+        "int",
+        "java.lang.String"
+      ]
+    },
+    "buttonsettings.Row": {
+      "class": "com.android.buttonsettings.util.IconTextItem"
+    },
+    "buttonsettings.Row.isCheck": {
+      "method": "isCheck",
+      "params": [],
+      "ret": "boolean",
+      "static": false
+    },
+    "buttonsettings.Row.setCheck": {
+      "method": "setCheck",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.WheelScreen": {
+      "class": "com.android.buttonsettings.CustomButtonSettingSWRC"
+    },
+    "buttonsettings.WheelScreen.adapter": {
+      "field": "adapter",
+      "type": "com.android.buttonsettings.util.IconTextListAdapter",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.checkedList": {
+      "field": "mCheckedList",
+      "type": "boolean[]",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.curList": {
+      "field": "mCurList",
+      "type": "java.util.List",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.initCustomKey": {
+      "method": "initCustomKey",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.initList": {
+      "method": "initList",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.keycode": {
+      "field": "mKeycode",
+      "type": "java.lang.String",
+      "static": true
+    },
+    "buttonsettings.WheelScreen.listItem": {
+      "method": "getListItem",
+      "params": [
+        "int",
+        "java.lang.String",
+        "int"
+      ],
+      "ret": "com.android.buttonsettings.util.IconTextItem",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.menuList": {
+      "field": "mMenuList",
+      "type": "java.util.ArrayList",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.setSelected": {
+      "method": "setSelectedIdem",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "buttonsettings.WheelScreen.titleList": {
+      "field": "mCustomKeyTitleList",
+      "type": "int[]",
+      "static": false
+    }
+  }
+}

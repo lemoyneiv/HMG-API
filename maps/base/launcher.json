@@ -1,8 +1,8 @@
 {
-  "launcher.menu_entry": {
+  "launcher.MenuEntry": {
     "class": "com.android.launcher3.view.a.Q"
   },
-  "launcher.menu_entry.new": {
+  "launcher.MenuEntry.new": {
     "ctor": [
       "com.android.launcher3.view.a.g",
       "android.content.Context",
@@ -13,32 +13,32 @@
       "int"
     ]
   },
-  "launcher.menu_list": {
+  "launcher.MenuList": {
     "class": "com.android.launcher3.view.a.g"
   },
-  "launcher.menu_list.get_context": {
+  "launcher.MenuList.getContext": {
     "method": "getContext",
     "params": [],
     "ret": "android.content.Context",
     "static": false
   },
-  "launcher.menu_list.items": {
+  "launcher.MenuList.items": {
     "field": "by",
     "type": "java.util.List",
     "static": false
   },
-  "launcher.menu_list.load": {
+  "launcher.MenuList.load": {
     "method": "load",
     "params": [],
     "ret": "boolean",
     "static": false
   },
-  "launcher.menu_list.lock": {
+  "launcher.MenuList.lock": {
     "field": "mLock",
     "type": "java.lang.Object",
     "static": false
   },
-  "launcher.menu_list.new": {
+  "launcher.MenuList.new": {
     "ctor": [
       "android.content.Context"
     ]

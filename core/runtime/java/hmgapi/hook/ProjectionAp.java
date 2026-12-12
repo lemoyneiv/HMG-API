@@ -28,11 +28,11 @@ import android.net.wifi.WifiConfiguration;
 final class ProjectionAp {
     private ProjectionAp() {}
 
-    static final String START = "framework.network_management_service.start_access_point";
-    static final String MODE = "framework.wifi_configuration.ap_mode";
-    static final String SSID = "framework.wifi_configuration.connectivity_ssid";
-    static final String PSK = "framework.wifi_configuration.connectivity_psk";
-    static final String BAND24 = "framework.wifi_configuration.is_24ghz_band";
+    static final String START = "framework.NetworkManagementService.startAccessPoint";
+    static final String MODE = "framework.WifiConfiguration.apMode";
+    static final String SSID = "framework.WifiConfiguration.connectivitySsid";
+    static final String PSK = "framework.WifiConfiguration.connectivityPsk";
+    static final String BAND24 = "framework.WifiConfiguration.is24GhzBand";
 
     /** In the zygote: the hook is inherited by system_server, the only caller. */
     static void zygote() {

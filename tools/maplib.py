@@ -19,6 +19,9 @@ the mod SDK and #232's local maps read exactly what they read before.
 usage: maplib.py expand <out dir> [<maps dir>]   full per-app files for every build
        maplib.py compact [<maps dir>]            per-app files -> base + differences (in place)
        maplib.py check [<maps dir>]              compact -> expand gives the same maps
+       maplib.py namesets [CAR[,CAR]]            builds with an exact stock tree -> name set form
+                                                 (maps/names/<app>/<name set>.json, car.json
+                                                 "namesets", "sig", "access")
 """
 import collections, copy, glob, json, os, shutil, sys, tempfile
 
@@ -26,6 +29,55 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 MAPS = os.path.join(REPO, 'maps')
 CARS = '*/*/*/*/car.json'
+
+
+ALIASES = os.path.join(REPO, 'core', 'hookpoints-aliases.json')
+_aliases = None
+
+
+def aliases():
+    """old hook point id -> current id (docs/hook-naming.md), and old app id -> current app id"""
+    global _aliases
+    if _aliases is None:
+        a = json.load(open(ALIASES)) if os.path.exists(ALIASES) else {}
+        _aliases = (a, {o.split('.')[0]: n.split('.')[0] for o, n in a.items()})
+    return _aliases
+
+
+def current_ids(obj):
+    """something an older HMG-API wrote (a Car Report, a car.json, a unit's local map) with
+    today's ids: every old point id (as a key, a value or "@" + id) and the app ids in
+    "apps" and "app_files" """
+    a, apps = aliases()
+    ID_KEYS = ('points', 'missing', 'names')            # dicts keyed by point id
+    ID_LISTS = ('by_reference', 'unconfirmed')          # lists of point ids
+
+    def pid(v):
+        """a point id: its new one, or (a point not in the catalogue, a fork's) the new app prefix"""
+        if v in a:
+            return a[v]
+        app, dot, rest = v.partition('.')
+        return apps[app] + dot + rest if dot and app in apps else v
+
+    def walk(v, key=None):
+        if isinstance(v, str):
+            if v in a:
+                return a[v]
+            if v.startswith('@') and v[1:] in a:
+                return '@' + a[v[1:]]
+            if key in ID_LISTS:
+                return pid(v)
+            return apps.get(v, v) if key == 'apps' else v
+        if isinstance(v, list):
+            return [walk(x, key) for x in v]
+        if isinstance(v, dict):
+            out = {}
+            for k, x in v.items():
+                nk = apps.get(k, k) if key == 'app_files' else pid(k) if key in ID_KEYS else a.get(k, k)
+                out[nk] = walk(x, k)
+            return out
+        return v
+    return walk(obj)
 
 
 def dump(obj, path):
@@ -50,16 +102,52 @@ def base(maps=MAPS):
     return out
 
 
+NEW_KEYS = ('namesets', 'sig', 'access', 'changed')   # 'changed': written before 2.0's review, dropped when read
+# what an entry says about this build's code rather than its names: per build (car.json "sig",
+# "access" in the name set form), never in a name set file
+CODE_KEYS = ('sig', 'access')
+NAMESET_INDEX = 'namesets.json'   # written by expand only (never in maps/ itself)     # name set form only; not in the expanded car.json
+
+
+def names_file(maps, app, ns):
+    return os.path.join(maps, 'names', app, ns + '.json')
+
+
+def nameset_form(folder):
+    """True when the build takes its names from maps/names (car.json "namesets")"""
+    return 'namesets' in json.load(open(os.path.join(folder, 'car.json')))
+
+
 def compact_form(folder):
     """True when the folder keeps only car.json (base + names), not per-app files"""
     car = json.load(open(os.path.join(folder, 'car.json')))
-    return 'names' in car or not any(os.path.isfile(os.path.join(folder, a + '.json')) for a in car.get('apps', []))
+    return 'names' in car or 'namesets' in car or not any(os.path.isfile(os.path.join(folder, a + '.json')) for a in car.get('apps', []))
 
 
 def load(folder, maps=MAPS, b=None):
     """(car.json without names/unconfirmed, {app: {point: entry}}): a build's full map, either form"""
     car = json.load(open(os.path.join(folder, 'car.json')))
+    car.pop('reported_namesets', None)   # a Car Report's name sets: for `namesets` below, never the unit's
     apps = {}
+    if 'namesets' in car:
+        # name set form: each app's names from maps/names, this build's code signatures from car.json
+        sets, sigs, accs = car.pop('namesets'), car.pop('sig', {}), car.pop('access', {})
+        car.pop('changed', None)
+        missing = car.get('missing', {})
+        for a in car.get('apps', []):
+            pts = json.load(open(names_file(maps, a, sets[a])))['points']
+            entries = {}
+            for pid, e in pts.items():
+                if pid in missing:
+                    continue
+                e = copy.deepcopy(e)
+                if pid in sigs:
+                    e['sig'] = sigs[pid]
+                if pid in accs:
+                    e['access'] = accs[pid]
+                entries[pid] = e
+            apps[a] = dict(sorted(entries.items()))
+        return car, apps
     if not compact_form(folder):
         for a in car.get('apps', []):
             p = os.path.join(folder, a + '.json')
@@ -104,10 +192,18 @@ def expand(out, maps=MAPS):
         dump(car, os.path.join(d, 'car.json'))
     for f in glob.glob(os.path.join(maps, '*.json')):   # authors.json, coverage.json
         shutil.copyfile(f, os.path.join(out, os.path.basename(f)))
+    # the name set index the unit's mapper reads (MapProbe): app -> name set -> the builds that have
+    # it, so a car whose app has a name set already mapped takes its names from one of them
+    idx = {}
+    for folder in folders(maps):
+        for a, n in sorted((json.load(open(os.path.join(folder, 'car.json'))).get('namesets') or {}).items()):
+            idx.setdefault(a, {}).setdefault(n, []).append(os.path.relpath(folder, maps))
+    if idx:
+        dump(idx, os.path.join(out, NAMESET_INDEX))
 
 
 def strip(e):
-    return {k: v for k, v in e.items() if k != 'sig'}
+    return {k: v for k, v in e.items() if k not in CODE_KEYS}
 
 
 def choose_base(full):
@@ -142,6 +238,8 @@ def differences(apps, b):
                 unconfirmed.append(pid)
             elif 'sig' in e and e.get('sig') != be.get('sig'):
                 names[pid] = e
+            elif e.get('access') != be.get('access'):
+                names[pid] = e
     return dict(sorted(names.items())), sorted(unconfirmed)
 
 
@@ -167,8 +265,87 @@ def compact(maps=MAPS):
     for a, es in b.items():
         dump(es, os.path.join(maps, 'base', a + '.json'))
     for folder, (car, apps) in full.items():
-        write_compact(folder, car, apps, b)
+        if not nameset_form(folder):     # name set builds keep their form (to_namesets)
+            write_compact(folder, car, apps, b)
     return full
+
+
+def to_namesets(sets_of, maps=MAPS):
+    """Move builds to the name set form. sets_of: {folder: {app: name set}} (tools/nameset.py
+    on each build's stock tree). Builds that share an app's name set must already have the same
+    names for it (code signatures may differ): any disagreement is returned, and nothing is
+    written. Returns (written folders, problems).
+
+    A name set file is shared: builds already in the name set form that share a name set with
+    one of these are taken in too (and the builds they share with, and so on), so the file is
+    rewritten from every build that reads it, never from the selected ones alone. A point one
+    build of a name set has and another doesn't becomes the other's "missing", so no build
+    gains or loses a point."""
+    named = {}
+    for f in folders(maps):
+        car = json.load(open(os.path.join(f, 'car.json')))
+        if 'namesets' in car:
+            named[os.path.normpath(f)] = car['namesets']
+    sets_of = {os.path.normpath(f): s for f, s in sets_of.items()}
+    grew = True
+    while grew:
+        grew = False
+        wanted = {(a, ns) for s in sets_of.values() for a, ns in s.items()}
+        for f, s in named.items():
+            if f not in sets_of and any((a, ns) in wanted for a, ns in s.items()):
+                sets_of[f] = s
+                grew = True
+    full = {f: load(f, maps) for f in sets_of}
+    groups = collections.defaultdict(dict)        # (app, ns) -> {folder: {pid: entry without sig}}
+    for f, (car, apps) in full.items():
+        for a, es in apps.items():
+            groups[(a, sets_of[f][a])][f] = {pid: strip(e) for pid, e in es.items()}
+    problems = []
+    union = {}
+    for (a, ns), byf in sorted(groups.items()):
+        merged = {}
+        for f, es in sorted(byf.items()):
+            for pid, e in es.items():
+                if pid in merged and merged[pid][1] != e:
+                    problems.append('%s %s: %s is %s on %s but %s on %s' % (a, ns, pid, json.dumps(e), os.path.relpath(f, maps),
+                                                                          json.dumps(merged[pid][1]), merged[pid][0]))
+                merged.setdefault(pid, (os.path.relpath(f, maps), e))
+        union[(a, ns)] = {pid: v[1] for pid, v in sorted(merged.items())}
+    if problems:
+        return [], problems
+    for f, (car, apps) in full.items():
+        for a, es in apps.items():
+            gone = [pid for pid in union[(a, sets_of[f][a])] if pid not in es and pid not in car.get('missing', {})]
+            if gone:
+                car['missing'] = dict(sorted(dict(car.get('missing', {}), **{
+                    pid: 'not on this build: another build with the same names has it' for pid in gone}).items()))
+    for (a, ns), pts in union.items():
+        car0 = next(full[f][0] for f in full if sets_of[f].get(a) == ns)
+        files = (car0.get('app_files', {}).get(a) or {}).get('files', [])
+        d = {'app': a, 'name_set': ns, 'files': files, 'points': pts}
+        os.makedirs(os.path.join(maps, 'names', a), exist_ok=True)
+        dump(d, names_file(maps, a, ns))
+    written = []
+    for f, (car, apps) in full.items():
+        car = {k: v for k, v in car.items() if k not in ('names', 'unconfirmed') + NEW_KEYS}
+        sigs, accs = {}, {}
+        for a, es in apps.items():
+            for pid, e in es.items():
+                if 'access' in e:
+                    accs[pid] = e['access']
+                if 'sig' in e:
+                    sigs[pid] = e['sig']
+        car['namesets'] = dict(sorted(sets_of[f].items()))
+        car['sig'] = dict(sorted(sigs.items()))
+        if accs:
+            car['access'] = dict(sorted(accs.items()))
+        for a in apps:
+            p = os.path.join(f, a + '.json')
+            if os.path.isfile(p):
+                os.remove(p)
+        dump(car, os.path.join(f, 'car.json'))
+        written.append(f)
+    return written, []
 
 
 def check(maps=MAPS):
@@ -201,5 +378,30 @@ if __name__ == '__main__':
         r = check(a[1] if len(a) > 1 else MAPS)
         print('ok    compact + expand gives the same maps' if r is True else 'FAIL  ' + r)
         sys.exit(0 if r is True else 1)
+    elif a[:1] == ['namesets']:
+        # every build with an exact stock tree ($HMGAPI_CARS) to the name set form
+        import cartrees, nameset
+        sets_of = {}
+        for t in cartrees.pick(a[1] if len(a) > 1 else None):
+            if t.map is None or cartrees.match(t)[0] != 'exact':
+                continue
+            folder = os.path.join(MAPS, t.id)
+            car = json.load(open(os.path.join(folder, 'car.json')))
+            sets_of[folder] = nameset.namesets(t.path, car.get('app_files'))
+        # builds with no stock tree: the name sets their Car Report gave (the unit computes them
+        # the same way, NameSet.java), when it gave one for every app
+        for cj in sorted(glob.glob(os.path.join(MAPS, CARS))):
+            folder = os.path.dirname(cj)
+            if folder in sets_of or (a[1:] and os.path.relpath(folder, MAPS) not in a[1].split(',')):
+                continue
+            car = json.load(open(cj))
+            rep = car.get('reported_namesets') or {}
+            if 'namesets' not in car and rep and all(x in rep for x in car.get('apps', [])):
+                sets_of[folder] = {x: rep[x] for x in car.get('apps', [])}
+        done, problems = to_namesets(sets_of)
+        for pr in problems:
+            print('FAIL  ' + pr)
+        print('%d build(s) to the name set form' % len(done))
+        sys.exit(1 if problems else 0)
     else:
         sys.exit(__doc__)

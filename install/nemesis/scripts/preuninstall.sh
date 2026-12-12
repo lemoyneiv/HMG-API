@@ -18,11 +18,11 @@ if [ "$HMGAPI_NEMESIS_SYNC" = 1 ]; then echo "HMG-API's NEMESIS sync: list only,
 # them): a wipe is "nemesis" (the program, bare or with its path, or the nemesis-d copy) followed
 # at once by "wipe". An uninstall of a package whose id has "wipe" in it ("nemesis uninstall
 # hmgapi.wipe") isn't: the id comes after "uninstall", and no id has a "/".
-case "$NEMESIS_JOB|$(cat /proc/$PPID/cmdline 2>/dev/null)" in
+{ caller=$(cat /proc/$PPID/cmdline); } 2>/dev/null   # cmdline is NUL-separated: bash warns that it drops them (dash and mksh say nothing)
+case "$NEMESIS_JOB|$caller" in
     wipe\|*|*\|nemesiswipe*|*\|*/nemesiswipe*|*\|nemesis-dwipe*|*\|*/nemesis-dwipe*) echo "NEMESIS wipe: HMG-API stays installed, only its NEMESIS listing goes"; exit 0 ;;
 esac
 STAGE=${ROOT:-}/data/local/tmp/nemesis/stage/hmgapi
-caller=$(cat /proc/$PPID/cmdline 2>/dev/null)
 case $caller in
     *uninstall*) ;;
     *)

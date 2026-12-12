@@ -1,0 +1,372 @@
+{
+  "app": "androidauto",
+  "name_set": "84a6c591f199",
+  "files": [
+    "/system/app/HKMC_GPM.odex",
+    "/system/framework/com.broadcom.bt.jar"
+  ],
+  "points": {
+    "androidauto.BtcmManager": {
+      "class": "com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager"
+    },
+    "androidauto.BtcmManager.connectivityStatus": {
+      "method": "IbtcmSetupConnectivityConnectionStatus",
+      "params": [
+        "int",
+        "boolean",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.ClusterType": {
+      "class": "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType"
+    },
+    "androidauto.ClusterType.pictures": {
+      "field": "IMAGE",
+      "type": "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType",
+      "static": true
+    },
+    "androidauto.ClusterType.turnData": {
+      "field": "ENUM",
+      "type": "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType",
+      "static": true
+    },
+    "androidauto.ConnectionManager": {
+      "class": "com.google.android.projection.service.GalConnectionManager"
+    },
+    "androidauto.ConnectionManager.sendByeBye": {
+      "method": "sessionSendByeByeRequest",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.InputSource": {
+      "class": "com.google.android.projection.protocol.InputSource"
+    },
+    "androidauto.InputSource.registerKeyCodes": {
+      "method": "registerKeyCodes",
+      "params": [
+        "int[]"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.InputSource.sendBackEvent": {
+      "method": "sendBackEvent",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.InputSource.sendKeyEvent": {
+      "method": "sendKeyEvent",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.InputSource.sendKeyEventB": {
+      "method": "sendKeyEvent",
+      "params": [
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.MediaPlaybackStatus": {
+      "class": "com.google.android.projection.protocol.MediaPlaybackStatus"
+    },
+    "androidauto.MediaPlaybackStatus.metadataCallback": {
+      "method": "mediaPlaybackMetadataCallback",
+      "params": [
+        "java.lang.String",
+        "java.lang.String",
+        "java.lang.String",
+        "byte[]",
+        "java.lang.String",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.MediaPlaybackStatus.statusCallback": {
+      "method": "mediaPlaybackStatusCallback",
+      "params": [
+        "int",
+        "java.lang.String",
+        "int",
+        "boolean",
+        "boolean",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.NavigationStatus": {
+      "class": "com.google.android.projection.protocol.NavigationStatus"
+    },
+    "androidauto.NavigationStatus.init": {
+      "method": "init",
+      "params": [
+        "int",
+        "long",
+        "int",
+        "com.google.android.projection.proto.Protos$NavigationStatusService$InstrumentClusterType",
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "androidauto.NavigationStatus.nextTurn": {
+      "method": "navigationNextTurnCallback",
+      "params": [
+        "java.lang.String",
+        "int",
+        "int",
+        "byte[]",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.NavigationStatus.nextTurnDistance": {
+      "method": "navigationNextTurnDistanceCallback",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.NavigationStatus.receiver": {
+      "field": "mGalReceiver",
+      "type": "com.google.android.projection.protocol.GalReceiver",
+      "static": false
+    },
+    "androidauto.NavigationStatus.status": {
+      "method": "navigationStatusCallback",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.PhoneStatus": {
+      "class": "com.google.android.projection.protocol.PhoneStatus"
+    },
+    "androidauto.PhoneStatus.phoneStatusCallback": {
+      "method": "phoneStatusCallback",
+      "params": [
+        "byte[]"
+      ],
+      "ret": "int",
+      "static": false
+    },
+    "androidauto.Receiver": {
+      "class": "com.google.android.projection.protocol.GalReceiver"
+    },
+    "androidauto.Receiver.destroy": {
+      "method": "destroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.Receiver.focusNative": {
+      "field": "NAVIGATION_FOCUS_STATE_NATIVE",
+      "type": "int",
+      "static": true
+    },
+    "androidauto.Receiver.sendNavigationFocus": {
+      "method": "sendNavigationFocusState",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.ReceiverService": {
+      "class": "com.google.android.projection.service.GalReceiverService"
+    },
+    "androidauto.ReceiverService.connectWirelessSession": {
+      "method": "connectWirelessSession",
+      "params": [
+        "java.lang.String"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.ReceiverService.connectionManager": {
+      "field": "mConnectionManager",
+      "type": "com.google.android.projection.service.GalConnectionManager",
+      "static": false
+    },
+    "androidauto.ReceiverService.disconnected": {
+      "method": "onDisconnected",
+      "params": [
+        "int",
+        "boolean",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.ReceiverService.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.ReceiverService.wirelessExplorer": {
+      "field": "mWirelessExplorer",
+      "type": "com.google.android.projection.protocol.WirelessExplorer",
+      "static": false
+    },
+    "androidauto.SensorSource": {
+      "class": "com.google.android.projection.protocol.SensorSource"
+    },
+    "androidauto.SensorSource.init": {
+      "method": "init",
+      "params": [
+        "int",
+        "long",
+        "int[]",
+        "int",
+        "int[]",
+        "int[]"
+      ],
+      "ret": "boolean",
+      "static": false
+    },
+    "androidauto.SensorSource.reportDiagnostics": {
+      "method": "nativeReportDiagnosticsData",
+      "params": [
+        "byte[]"
+      ],
+      "ret": "int",
+      "static": false
+    },
+    "androidauto.SensorSource.reportDrivingStatusData": {
+      "method": "reportDrivingStatusData",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportEnvironmentData": {
+      "method": "reportEnvironmentData",
+      "params": [
+        "float",
+        "float"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportFuelData": {
+      "method": "reportFuelData",
+      "params": [
+        "int",
+        "int",
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportGearData": {
+      "method": "reportGearData",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportHvacData": {
+      "method": "reportHvacData",
+      "params": [
+        "float",
+        "float"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportLocation": {
+      "method": "reportLocation",
+      "params": [
+        "android.location.Location"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportNightModeData": {
+      "method": "reportNightModeData",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportOdometerData": {
+      "method": "reportOdometerData",
+      "params": [
+        "double"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.reportParkingBrakeData": {
+      "method": "reportParkingBrakeData",
+      "params": [
+        "boolean"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.shutdown": {
+      "method": "shutdown",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.SensorSource.speed": {
+      "field": "SENSOR_TYPE_SPEED",
+      "type": "int",
+      "static": true
+    },
+    "androidauto.VideoSink": {
+      "class": "com.google.android.projection.protocol.VideoSink"
+    },
+    "androidauto.VideoSink.nearest": {
+      "method": "nearestVideoConfiguration",
+      "params": [
+        "int",
+        "int",
+        "int",
+        "int",
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "androidauto.WirelessExplorer": {
+      "class": "com.google.android.projection.protocol.WirelessExplorer"
+    },
+    "androidauto.WirelessExplorer.connectedDevice": {
+      "method": "getConnectedDevice",
+      "params": [],
+      "ret": "java.lang.String",
+      "static": false
+    }
+  }
+}

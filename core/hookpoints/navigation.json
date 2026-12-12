@@ -1,0 +1,113 @@
+{
+  "app": "navigation",
+  "package": "com.mnsoft.navi",
+  "files": [
+    "/system/app/HKMC_Navi_ExSL.odex"
+  ],
+  "points": [
+    {
+      "id": "navigation.NaviService",
+      "kind": "class",
+      "find": {
+        "name": "com.mnsoft.navi.NaviService"
+      },
+      "about": "the car navigation's service"
+    },
+    {
+      "id": "navigation.NaviService.onCreate",
+      "kind": "method",
+      "of": "navigation.NaviService",
+      "find": {
+        "name": "onCreate",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "navigation.NaviService.onStartCommand",
+      "kind": "method",
+      "of": "navigation.NaviService",
+      "find": {
+        "name": "onStartCommand",
+        "params": [
+          "android.content.Intent",
+          "int",
+          "int"
+        ],
+        "ret": "int"
+      }
+    },
+    {
+      "id": "navigation.NaviService.onDestroy",
+      "kind": "method",
+      "of": "navigation.NaviService",
+      "find": {
+        "name": "onDestroy",
+        "params": [],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "navigation.InterfaceService",
+      "kind": "class",
+      "find": {
+        "name": "com.mnsoft.navi.InterfaceService"
+      },
+      "about": "the navigation's binder interface for other apps"
+    },
+    {
+      "id": "navigation.InterfaceService.onBind",
+      "kind": "method",
+      "of": "navigation.InterfaceService",
+      "find": {
+        "name": "onBind",
+        "params": [
+          "android.content.Intent"
+        ],
+        "ret": "android.os.IBinder"
+      }
+    },
+    {
+      "id": "navigation.OpenApiReceiver",
+      "kind": "class",
+      "find": {
+        "name": "com.mnsoft.navi.message.NaviOpenAPIRecevier"
+      },
+      "about": "the navigation's open API broadcasts (destinations and searches from other apps)"
+    },
+    {
+      "id": "navigation.OpenApiReceiver.onReceive",
+      "kind": "method",
+      "of": "navigation.OpenApiReceiver",
+      "find": {
+        "name": "onReceive",
+        "params": [
+          "android.content.Context",
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      }
+    },
+    {
+      "id": "navigation.EvReceiver",
+      "kind": "class",
+      "find": {
+        "name": "com.mnsoft.navi.message.NaviEVReceiver"
+      },
+      "about": "EV broadcasts to the navigation (range, charging stations)"
+    },
+    {
+      "id": "navigation.EvReceiver.onReceive",
+      "kind": "method",
+      "of": "navigation.EvReceiver",
+      "find": {
+        "name": "onReceive",
+        "params": [
+          "android.content.Context",
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      }
+    }
+  ]
+}

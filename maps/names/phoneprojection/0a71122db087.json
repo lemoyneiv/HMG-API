@@ -1,0 +1,46 @@
+{
+  "app": "phoneprojection",
+  "name_set": "0a71122db087",
+  "files": [
+    "/system/app/PhoneProjection.odex"
+  ],
+  "points": {
+    "phoneprojection.DeviceStatusReceiver": {
+      "class": "com.daudio.app.phoneprojection.receiver.DeviceStatusReceiver"
+    },
+    "phoneprojection.DeviceStatusReceiver.onReceive": {
+      "method": "onReceive",
+      "params": [
+        "android.content.Context",
+        "android.content.Intent"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.PhoneProjectionService": {
+      "class": "com.daudio.app.phoneprojection.service.PhoneProjectionService"
+    },
+    "phoneprojection.PhoneProjectionService.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.PhoneProjectionService.onDestroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "phoneprojection.PhoneProjectionService.onStartCommand": {
+      "method": "onStartCommand",
+      "params": [
+        "android.content.Intent",
+        "int",
+        "int"
+      ],
+      "ret": "int",
+      "static": false
+    }
+  }
+}

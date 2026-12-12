@@ -7,11 +7,11 @@ Takes about 10 minutes. Park the car and keep it on (the head unit restarts once
 | You have | Use | Steps |
 |---|---|---|
 | Nothing installed, no computer | `hmgapi-<version>-usb.zip` | [USB stick](#usb-stick) |
-| NEMESIS | `hmgapi-<version>-nemesis.zip` | [NEMESIS](#nemesis) |
-| A computer with adb | `hmgapi-<version>-adb.zip` | [adb](#adb) |
+| NEMESIS | uninstall it first | [Moving from NEMESIS](#moving-from-nemesis) |
+| HMG-API already, and a computer with adb | `hmgapi-<version>-adb.zip` | [adb](#adb) |
 
-All three install the same thing, and [uninstalling](Uninstalling) puts every file
-back exactly as it was.
+Both install the same thing, and [uninstalling](Uninstalling) puts every file back
+exactly as it was.
 
 **Put the car in P first, and keep it there until the install is done and the head unit
 has restarted.** Shifting into reverse while an install runs can cut it off half done.
@@ -30,35 +30,27 @@ Uninstalling always runs, so you can always get back to stock.
 
 What happened is written to `HMGAPI/install.log` on the stick.
 
-## NEMESIS
+## Moving from NEMESIS
 
-Needs NEMESIS 1.16 or newer (update NEMESIS first if Manager has no Package Store).
+HMG-API isn't installed alongside NEMESIS: the two take different approaches to the
+same core files. On a unit with NEMESIS, the USB stick stops before changing anything
+and says so.
 
-1. Unzip `hmgapi-<version>-nemesis.zip` onto the top level of a USB stick (FAT32 or
-   exFAT): the stick gets `NEMESIS.data`, a `packages` folder and a README. Nothing
-   else NEMESIS-related on the stick.
-2. Plug it in once Android is up. NEMESIS Manager opens its Package Store on the
-   stick's list: HMG-API and the mods it comes with. Install **HMG-API**, and any mods
-   you want (a mod on its own installs HMG-API first).
-3. Restart the head unit when it says so, and take the stick out.
+**NEMESIS only (no HMG-API yet):**
 
-Updating through NEMESIS later keeps your mods.
+1. In **NEMESIS Manager**, uninstall NEMESIS (**Wipe NEMESIS**).
+2. Restart the head unit.
+3. Install HMG-API with the [USB stick](#usb-stick).
 
-**HMG-API and NEMESIS show the same thing.** However you install HMG-API or a mod
-(the app, adb, a USB stick or NEMESIS), NEMESIS 1.16 or newer lists it in My Packages,
-and removing it anywhere takes it off there too. HMG-API always does the work; a
-check after every install and uninstall, and at each start, fixes anything that
-doesn't match. To run it by hand: `adb shell hmgapid engine nemesis-sync`.
+**HMG-API 1.x and NEMESIS together:** update HMG-API first (the USB stick or the app's
+**Check USB updates**, as before; units that already have HMG-API still get updates).
+Then uninstall NEMESIS in NEMESIS Manager (**Wipe NEMESIS**) and restart. HMG-API and
+its mods stay installed, including mods you installed through NEMESIS: they were
+HMG-API mods all along, and only their NEMESIS listings go. Update HMG-API before the
+wipe: an older HMG-API is uninstalled along with NEMESIS.
 
-**Packages HMG-API can't be installed with.** NEMESIS refuses to install HMG-API (or
-one of its mods) while a package that changes the same files is installed, and the
-other way round. Uninstall that package in NEMESIS Manager first:
-
-| Package | Can't be installed with |
-|---|---|
-| HMG-API | HMG Leafia Plus (`wireless.carplay.aa`), `carplay.session`, `voicehandler.vr-gates` (the last two until we know they don't clash) |
-| Wireless CarPlay + Android Auto (mod) | NEMESIS's Wireless Projection (`wireless.projection`) and Projection TBT (`projection.tbt`) |
-| adb (mod) | NEMESIS's ADB over TCP (`adb.tcp`) |
+**A mod you only have as a NEMESIS package download:** see
+[Installing and removing mods](Installing-and-removing-mods#a-mod-you-have-as-a-nemesis-package).
 
 ## adb
 
@@ -72,15 +64,18 @@ cd hmgapi-<version>-adb
 ./hmgapi-adb.sh install
 ```
 
-Then restart the head unit. The first install needs root from NEMESIS.
+Then restart the head unit. This updates or uninstalls an HMG-API that's already
+installed (it uses HMG-API's own root); a first install is the [USB stick](#usb-stick)'s.
 
 ## After installing
 
+After the first restart, the HMG-API app opens once by itself (with the car in P), so
+you can see its status.
+
 **No HMG-API tile in the app menu?** The tile and the ★ choice are added by HMG-API's
-hooks, so a car without a hook map yet doesn't get them. Open the app from **NEMESIS
-Manager → My Packages → HMG-API → Launch** instead, or over adb:
-`adb shell "hmgapid sh 'sh /data/hmgapi/open.sh'"`. Both install the app first if it's
-missing.
+hooks, so a car without a hook map yet doesn't get them. Over adb, open the app with
+`adb shell "hmgapid sh 'sh /data/hmgapi/open.sh'"` (it installs the app first if it's
+missing).
 
 Open **HMG-API** from the app menu (or put it on a ★ key). The bar at the top says
 whether HMG-API's hooks are on for your car:

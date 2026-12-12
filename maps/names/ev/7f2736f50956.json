@@ -1,0 +1,70 @@
+{
+  "app": "ev",
+  "name_set": "7f2736f50956",
+  "files": [
+    "/system/app/HKMC_TAppEV3.odex"
+  ],
+  "points": {
+    "ev.ConditioningPage": {
+      "class": "com.hkmc.daudio.app.ev3.ui.ev_settings.n"
+    },
+    "ev.ConditioningPage.checkBox": {
+      "field": "eT",
+      "type": "android.widget.CheckBox",
+      "static": false
+    },
+    "ev.ConditioningPage.new": {
+      "ctor": [
+        "android.content.Context",
+        "android.view.View",
+        "android.os.Handler",
+        "com.hkmc.media.MicomAudioManager"
+      ]
+    },
+    "ev.ConditioningPage.setVisibility": {
+      "method": "setVisibility",
+      "params": [
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
+    "ev.EvService": {
+      "class": "com.hkmc.daudio.app.ev3.service.EV_Service"
+    },
+    "ev.EvService.onCreate": {
+      "method": "onCreate",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "ev.EvService.onDestroy": {
+      "method": "onDestroy",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "ev.EvSettingActivity": {
+      "class": "com.hkmc.daudio.app.ev3.EvSettingActivity"
+    },
+    "ev.EvSettingActivity.onResume": {
+      "method": "onResume",
+      "params": [],
+      "ret": "void",
+      "static": false
+    },
+    "ev.Page": {
+      "class": "com.hkmc.daudio.app.ev3.ui.d"
+    },
+    "ev.Page.context": {
+      "field": "mContext",
+      "type": "android.content.Context",
+      "static": false
+    },
+    "ev.Page.view": {
+      "field": "bl",
+      "type": "android.view.View",
+      "static": false
+    }
+  }
+}

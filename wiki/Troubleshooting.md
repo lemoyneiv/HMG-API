@@ -86,20 +86,20 @@ those are skipped. See [Uninstalling](Uninstalling).
 ## The HMG-API app isn't there, or there's no tile for it
 
 - **No tile, no ★ choice:** those come from HMG-API's hooks, which need your car's hook
-  map. Open the app from **NEMESIS Manager → My Packages → HMG-API → Launch**, or over
-  adb: `adb shell "hmgapid sh 'sh /data/hmgapi/open.sh'"`.
+  map. After an install or update the app opens once by itself at the first restart
+  (with the car in P), so installing the same release again with the USB stick opens it
+  (your mods stay). Over adb: `adb shell "hmgapid sh 'sh /data/hmgapi/open.sh'"`.
 - **The app didn't install** (a message says so; `/data/hmgapi/install.log` has the
-  reason): restart the head unit and HMG-API tries again, or use **Launch** above,
-  which installs it first and then opens it.
+  reason): restart the head unit and HMG-API tries again. The adb command above also
+  installs it first and then opens it.
 
 ## After a firmware update: "HMG-API's system files are gone", or uninstall fails
 
 A firmware update (Navigation Updater, or an update over the air) puts the head unit's
 system files back to stock. HMG-API's own files and the mods' changes to system files
-go with it; HMG-API's data (mods, settings) stays. If NEMESIS is gone too, install it
-again first, or use the USB stick route.
+go with it; HMG-API's data (mods, settings) stays.
 
-- **To keep using HMG-API:** install it again, any route. It notices the update, drops
+- **To keep using HMG-API:** install it again with the USB stick. It notices the update, drops
   its backups of the old firmware and starts from the new firmware's files; your mods
   apply again on them (each one's own checks say if it supports the new firmware).
 - **To remove it:** uninstall it as usual ([Uninstalling](Uninstalling)).
@@ -177,14 +177,14 @@ A stick in the port can make the head unit start wired Android Auto and refuse
 wireless until it times out. Take the stick out; if it stays stuck, restart the head
 unit.
 
-## NEMESIS Manager shows hmgapi/boot as "stopped"
+## NEMESIS Manager shows hmgapi/boot as "stopped" (HMG-API 1.x)
 
 That's normal. `hmgapi/boot` (Services) starts HMG-API when NEMESIS starts, then
 exits; HMG-API keeps running in its own daemon. Start and Stop there change
 nothing: HMG-API starts once per restart, from whichever comes first, this or its
 own boot hook.
 
-## NEMESIS says "daemon not running" for a minute or two after a restart
+## NEMESIS says "daemon not running" for a minute or two after a restart (HMG-API 1.x)
 
 That was HMG-API 1.0.0 and 1.0.1 holding up NEMESIS's start. Update HMG-API to
 1.0.2 or newer.

@@ -1,0 +1,63 @@
+{
+  "app": "themesettings",
+  "name_set": "67585931d827",
+  "files": [
+    "/system/app/ThemeSettings.odex"
+  ],
+  "points": {
+    "themesettings.SplitItem": {
+      "class": "com.android.themesettings.splitscreensettings.SplitScreenItem"
+    },
+    "themesettings.SplitItem.new": {
+      "ctor": [
+        "int",
+        "java.lang.String",
+        "boolean"
+      ]
+    },
+    "themesettings.SplitItem.type": {
+      "method": "gk",
+      "params": [],
+      "ret": "int",
+      "static": false
+    },
+    "themesettings.SplitItems": {
+      "class": "com.android.themesettings.splitscreensettings.e"
+    },
+    "themesettings.SplitItems.available": {
+      "method": "a",
+      "params": [
+        "int",
+        "android.content.Context"
+      ],
+      "ret": "boolean",
+      "static": true
+    },
+    "themesettings.SplitItems.make": {
+      "method": "a",
+      "params": [
+        "android.content.Context",
+        "java.util.LinkedHashMap"
+      ],
+      "ret": "java.util.ArrayList",
+      "static": true
+    },
+    "themesettings.SplitItems.stringId": {
+      "method": "s",
+      "params": [
+        "int"
+      ],
+      "ret": "int",
+      "static": true
+    },
+    "themesettings.SplitItems.viewName": {
+      "method": "d",
+      "params": [
+        "android.content.Context",
+        "int"
+      ],
+      "ret": "java.lang.String",
+      "static": true
+    }
+  }
+}

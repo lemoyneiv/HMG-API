@@ -37,7 +37,7 @@ body:
       label: How you installed HMG-API
       options:
         - USB stick (Engineering Mode → DSP → Update OTA)
-        - NEMESIS
+        - NEMESIS (HMG-API 1.x)
         - adb
   - type: input
     id: version

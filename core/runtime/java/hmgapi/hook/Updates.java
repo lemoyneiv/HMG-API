@@ -91,9 +91,9 @@ final class Updates {
                 p.setThrowable(new ConnectException("HMG-API: over-the-air updates are off"));
             }
         };
-        if (!Points.needAll("updates block", "framework.io_bridge.connect", "framework.io_bridge.connect_timeout")) return;
-        Points.hook(null, "framework.io_bridge.connect", block);
-        Points.hook(null, "framework.io_bridge.connect_timeout", block);
+        if (!Points.needAll("updates block", "framework.IoBridge.connect", "framework.IoBridge.connectTimeout")) return;
+        Points.hook(null, "framework.IoBridge.connect", block);
+        Points.hook(null, "framework.IoBridge.connectTimeout", block);
         HmgApi.i("updates: OTA client network blocked in " + app.processName);
     }
 

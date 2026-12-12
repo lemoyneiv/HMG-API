@@ -213,7 +213,7 @@ public final class SiteFind {
             long imm = hw2 & 0xfff;
             return new long[] { 4, ((o + 4) & ~3L) + (((hw1 >> 7) & 1) == 1 ? imm : -imm) };
         }
-        if ((hw1 & 0xfe5f) == 0xe85f) {   // ldrd literal
+        if ((hw1 & 0xfe5f) == 0xe85f && (hw1 & 0x0120) != 0) {   // ldrd literal (P:W 00 is tbb/tbh and ldrex)
             long imm = (hw2 & 0xff) * 4L;
             return new long[] { 4, ((o + 4) & ~3L) + (((hw1 >> 7) & 1) == 1 ? imm : -imm) };
         }

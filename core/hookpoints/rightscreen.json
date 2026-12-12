@@ -1,0 +1,290 @@
+{
+  "app": "rightscreen",
+  "package": "com.mobis.splitscreen.right",
+  "files": [
+    "/system/app/RightScreenHome.odex"
+  ],
+  "patterns": {
+    "test_slot": {
+      "in": "com.mobis.splitscreen.right.SplitScreenHome",
+      "regex": "invoke-static \\{\\}, Lcom/mobis/splitscreen/right/(?P<gate>[\\w/]+);->(?P<gate_m>\\w+)\\(\\)Z\\nmove-result v0\\nif-eqz v0, :cond_\\w+\\niget-object v0, p0, Lcom/mobis/splitscreen/right/SplitScreenHome;->(?P<test_f>\\w+):Lcom/mobis/splitscreen/right/(?P<test>subviewExample/\\w+);\\ngoto(/16)? :goto_\\w+"
+    },
+    "av_off_view": {
+      "in": "com.mobis.splitscreen.right.SplitScreenHome",
+      "regex": "const-string v\\d+, \" avOff\\(\\) AvOff View Osd Show\"\\n(?:.*\\n){1,3}?iget-object v(\\d+), p0, Lcom/mobis/splitscreen/right/SplitScreenHome;->\\w+:Lcom/mobis/splitscreen/right/(?P<view>\\w+);\\nif-eqz v\\1, :cond_\\w+\\niget-object v\\d+, p0, [^\\n]+\\ninvoke-virtual \\{v\\d+, v\\d+\\}, Lcom/mobis/splitscreen/right/(?P=view);->(?P<show>\\w+)\\(Z\\)V\\niget-object v\\d+, p0, [^\\n]+\\ninvoke-virtual \\{v\\d+\\}, Lcom/mobis/splitscreen/right/(?P=view);->(?P<refresh>\\w+)\\(\\)V"
+    }
+  },
+  "points": [
+    {
+      "id": "rightscreen.Home",
+      "kind": "class",
+      "find": {
+        "name": "com.mobis.splitscreen.right.SplitScreenHome"
+      },
+      "about": "the right-hand split-screen panel (a persistent system service drawing its own window)"
+    },
+    {
+      "id": "rightscreen.Page",
+      "kind": "class",
+      "find": {
+        "package": "com.mobis.splitscreen.right",
+        "fields": [
+          {
+            "name": "viewId",
+            "type": "int"
+          },
+          {
+            "name": "mView",
+            "type": "android.view.View"
+          },
+          {
+            "name": "mContext",
+            "type": "android.content.Context"
+          },
+          {
+            "name": "mHandler",
+            "type": "android.os.Handler"
+          }
+        ],
+        "methods": [
+          {
+            "name": "getView",
+            "params": [],
+            "ret": "android.view.View"
+          }
+        ]
+      },
+      "about": "base class of every panel page"
+    },
+    {
+      "id": "rightscreen.Page.viewId",
+      "kind": "field",
+      "of": "rightscreen.Page",
+      "find": {
+        "name": "viewId",
+        "type": "int"
+      }
+    },
+    {
+      "id": "rightscreen.Page.view",
+      "kind": "field",
+      "of": "rightscreen.Page",
+      "find": {
+        "name": "mView",
+        "type": "android.view.View"
+      }
+    },
+    {
+      "id": "rightscreen.Page.context",
+      "kind": "field",
+      "of": "rightscreen.Page",
+      "find": {
+        "name": "mContext",
+        "type": "android.content.Context"
+      }
+    },
+    {
+      "id": "rightscreen.Page.handler",
+      "kind": "field",
+      "of": "rightscreen.Page",
+      "find": {
+        "name": "mHandler",
+        "type": "android.os.Handler"
+      }
+    },
+    {
+      "id": "rightscreen.Home.pageForId",
+      "kind": "method",
+      "of": "rightscreen.Home",
+      "find": {
+        "params": [
+          "int"
+        ],
+        "ret": "@rightscreen.Page",
+        "strings": [
+          ">>>>>> getSplitScreenViewFromId is not matched viewId = "
+        ]
+      },
+      "about": "the page for a view id"
+    },
+    {
+      "id": "rightscreen.Home.buildViews",
+      "kind": "method",
+      "of": "rightscreen.Home",
+      "find": {
+        "params": [
+          "int",
+          "boolean",
+          "int"
+        ],
+        "ret": "void",
+        "code": "const/16 v\\d+, 0x16\\niget-object v\\d+, p0, Lcom/mobis/splitscreen/right/SplitScreenHome;->\\w+:Lcom/mobis/splitscreen/right/subviewExample/"
+      },
+      "about": "builds the panel's view list by id (slot 22 is the test page's)"
+    },
+    {
+      "id": "rightscreen.TestPage",
+      "kind": "class",
+      "find": {
+        "pattern": "test_slot",
+        "class_group": "test",
+        "package": "com.mobis.splitscreen.right"
+      },
+      "about": "Mobis' unused test page (slot 22, getView returns null): HMG-API's page"
+    },
+    {
+      "id": "rightscreen.TestPage.getView",
+      "kind": "method",
+      "of": "rightscreen.TestPage",
+      "find": {
+        "name": "getView",
+        "params": [],
+        "ret": "android.view.View"
+      }
+    },
+    {
+      "id": "rightscreen.Home.testPage",
+      "kind": "field",
+      "of": "rightscreen.Home",
+      "find": {
+        "pattern": "test_slot",
+        "group": "test_f",
+        "type": "@rightscreen.TestPage"
+      },
+      "about": "never set by stock code"
+    },
+    {
+      "id": "rightscreen.TestGate",
+      "kind": "class",
+      "find": {
+        "pattern": "test_slot",
+        "class_group": "gate",
+        "package": "com.mobis.splitscreen.right"
+      }
+    },
+    {
+      "id": "rightscreen.TestGate.on",
+      "kind": "method",
+      "of": "rightscreen.TestGate",
+      "find": {
+        "pattern": "test_slot",
+        "group": "gate_m",
+        "params": [],
+        "ret": "boolean",
+        "static": true,
+        "site": {
+          "in": "com.mobis.splitscreen.right.SplitScreenHome",
+          "next": [
+            "move-result",
+            "if-eqz",
+            "iget-object",
+            "goto"
+          ]
+        }
+      },
+      "about": "Mobis' test switch for slot 22 (always off on a car; HMG-API answers true only inside page_for_id and build_views)"
+    },
+    {
+      "id": "rightscreen.SplitScreenService",
+      "kind": "class",
+      "find": {
+        "package": "com.mobis.splitscreen.right",
+        "super": "android.app.Service",
+        "methods": [
+          {
+            "name": "canShowSSOsd",
+            "params": [
+              "boolean",
+              "boolean",
+              "boolean"
+            ],
+            "ret": "boolean"
+          }
+        ]
+      },
+      "about": "the panel's service (rightscreen.Home extends it); other apps ask it, through its binder, whether the panel shows their OSD popups"
+    },
+    {
+      "id": "rightscreen.SplitScreenService.canShowSsOsd",
+      "kind": "method",
+      "of": "rightscreen.SplitScreenService",
+      "find": {
+        "name": "canShowSSOsd",
+        "params": [
+          "boolean",
+          "boolean",
+          "boolean"
+        ],
+        "ret": "boolean"
+      },
+      "about": "canShowSSOsd(), canShowSSOsdWithoutVR(), canShowSSOsdWithDispOff() and the binder stub all end here; false: the asking app shows its own popup (track change, volume) or none"
+    },
+    {
+      "id": "rightscreen.AvOffView",
+      "kind": "class",
+      "find": {
+        "pattern": "av_off_view",
+        "class_group": "view",
+        "package": "com.mobis.splitscreen.right"
+      },
+      "about": "the panel's \"Media off\" page (SplitScreenViewAvOff)"
+    },
+    {
+      "id": "rightscreen.AvOffView.show",
+      "kind": "method",
+      "of": "rightscreen.AvOffView",
+      "find": {
+        "pattern": "av_off_view",
+        "group": "show",
+        "params": [
+          "boolean"
+        ],
+        "ret": "void"
+      },
+      "about": "called only when AV goes off (with true)"
+    },
+    {
+      "id": "rightscreen.AvOffView.refresh",
+      "kind": "method",
+      "of": "rightscreen.AvOffView",
+      "find": {
+        "pattern": "av_off_view",
+        "group": "refresh",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "called only right after show"
+    },
+    {
+      "id": "rightscreen.SplitScreenService.setButtonShow",
+      "kind": "method",
+      "of": "rightscreen.SplitScreenService",
+      "find": {
+        "params": [
+          "boolean",
+          "boolean"
+        ],
+        "ret": "boolean",
+        "strings": [
+          "setButtonShow isOn = "
+        ]
+      },
+      "about": "shows or hides the panel's button (tab)"
+    },
+    {
+      "id": "rightscreen.SplitScreenService.setSplitScreenShow",
+      "kind": "method",
+      "of": "rightscreen.SplitScreenService",
+      "find": {
+        "params": [
+          "boolean"
+        ],
+        "ret": "void",
+        "strings": [
+          "setSplitSeenShow mbToggle : "
+        ]
+      },
+      "about": "shows or hides the panel"
+    }
+  ]
+}

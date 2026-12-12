@@ -1,0 +1,43 @@
+# The fast tier (tools/test-all.sh --fast, what contributors run) on macOS, so it keeps working
+# there: BSD sed/grep/find, bash 3.2, /bin/sh with xpg_echo. Called by ci.yml after every push to
+# main and the release branches, weekly and on demand. On a PR only with the `macos` label: macOS
+# runners are scarce, and the check isn't required (a macOS-only failure gets a follow-up).
+name: macOS
+
+on:
+  workflow_call:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fast-macos:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
+    runs-on: macos-15
+    timeout-minutes: 30   # the fast tier takes ~2 min; a hung run ends (a queued job is ended by GitHub)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Fast tier
+        shell: bash   # bash: -o pipefail, so a failing test fails the step through the tee
+        run: |
+          pip install --require-hashes -r tools/requirements.txt
+          tools/test-all.sh --fast | tee "$RUNNER_TEMP/tests.txt"
+          { echo '### Fast tier (macOS)'; echo '```'; grep -E '^(ok|skip|FAIL) |^[0-9]+ ok' "$RUNNER_TEMP/tests.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

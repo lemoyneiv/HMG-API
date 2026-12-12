@@ -1,0 +1,110 @@
+# Opens a catalogue pull request for each entry whose repo has a newer final release
+# (tools/catalog.py updates): the entry written again from that release's zip, as add
+# does. A bump of one entry is merged by the Catalogue auto-merge once the Catalogue
+# check passes; anything else (a changed name, a new repo for the key) waits for a
+# maintainer. Head units read the catalogue from main, so a merged bump reaches owners
+# on their next catalogue check: no HMG-API release is needed.
+#
+# Hourly, from main. One branch per version (catalog-update/<id>-<version>): a version
+# whose branch exists, open or closed by a maintainer, isn't opened again; a newer
+# version closes the older one's pull request. The pull request is the Open-HMG
+# catalogue app's (vars.CATALOG_APP_CLIENT_ID, secrets.CATALOG_APP_PRIVATE_KEY), so the
+# Catalogue check runs on it: one opened with GITHUB_TOKEN starts no workflows.
+name: Catalogue updates
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: catalog-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'Open-HMG/HMG-API'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Newer releases
+        id: updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/catalog.py updates > "$RUNNER_TEMP/updates.txt"
+          cat "$RUNNER_TEMP/updates.txt"
+          { echo '```'; cat "$RUNNER_TEMP/updates.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$RUNNER_TEMP/updates.txt" ]; then echo "any=1" >> "$GITHUB_OUTPUT"; fi
+
+      # catalog.py handles zips from other people's repos: it runs here, before the app token exists,
+      # and the step that holds the token runs only git and gh (review #423)
+      - name: Write each one
+        id: written
+        if: steps.updates.outputs.any
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          : > "$RUNNER_TEMP/written.txt"
+          while read -r id old new url <&3; do   # fd 3: nothing in the loop can eat the list
+            case "$id $old $new" in *[!a-z0-9.\ -]*) echo "odd line: $id $old $new"; continue ;; esac
+            git checkout -q -f origin/main && git clean -fdq catalog maps   # nothing left over from the mod before
+            branch="catalog-update/$id-$new"
+            if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then echo "$id $new: $branch is there already"; continue; fi
+            git checkout -q -B "$branch" origin/main
+            if ! python3 tools/catalog.py updates --apply "$id"; then echo "$id $new: not written"; continue; fi
+            git add -A catalog maps
+            git commit -qm "Catalogue: $id $new" -m "From $url (tools/catalog.py updates)."
+            printf '%s %s %s %s\n' "$id" "$old" "$new" "$url" >> "$RUNNER_TEMP/written.txt"
+          done 3< "$RUNNER_TEMP/updates.txt"
+          git checkout -q -f origin/main
+          if [ -s "$RUNNER_TEMP/written.txt" ]; then echo "any=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        if: steps.written.outputs.any
+        with:
+          client-id: ${{ vars.CATALOG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CATALOG_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: A pull request for each
+        if: steps.app.outputs.token
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          while read -r id old new url <&3; do
+            branch="catalog-update/$id-$new"
+            git push -q "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/heads/$branch:refs/heads/$branch"
+            # this mod's older version PRs: catalog-update/<this id>-<x.y.z> exactly (not <id>-2's)
+            GH_TOKEN=$APP_TOKEN gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --json number,headRefName \
+                --jq '.[] | "\(.number) \(.headRefName)"' | while read -r n ref; do
+              [ "$ref" != "$branch" ] || continue
+              v=${ref#catalog-update/$id-}
+              [ "$v" != "$ref" ] || continue
+              case "$v" in *[!0-9.]*|.*|*.|*..*) continue ;; *.*.*) ;; *) continue ;; esac
+              GH_TOKEN=$APP_TOKEN gh pr close "$n" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "Replaced by $id $new."
+            done
+            printf '%s\n' "$id $old to $new, from its own repo's release: $url" "" \
+              "Opened by the Catalogue updates workflow (\`tools/catalog.py updates\`). If it only bumps the version, the Catalogue auto-merge merges it once the Catalogue check passes; otherwise it waits for a maintainer." \
+              > "$RUNNER_TEMP/body.md"
+            GH_TOKEN=$APP_TOKEN gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+              --title "Catalogue: $id $new" --body-file "$RUNNER_TEMP/body.md"
+          done 3< "$RUNNER_TEMP/written.txt"

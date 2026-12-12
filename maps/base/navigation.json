@@ -1,0 +1,62 @@
+{
+  "navigation.EvReceiver": {
+    "class": "com.mnsoft.navi.message.NaviEVReceiver"
+  },
+  "navigation.EvReceiver.onReceive": {
+    "method": "onReceive",
+    "params": [
+      "android.content.Context",
+      "android.content.Intent"
+    ],
+    "ret": "void",
+    "static": false
+  },
+  "navigation.InterfaceService": {
+    "class": "com.mnsoft.navi.InterfaceService"
+  },
+  "navigation.InterfaceService.onBind": {
+    "method": "onBind",
+    "params": [
+      "android.content.Intent"
+    ],
+    "ret": "android.os.IBinder",
+    "static": false
+  },
+  "navigation.NaviService": {
+    "class": "com.mnsoft.navi.NaviService"
+  },
+  "navigation.NaviService.onCreate": {
+    "method": "onCreate",
+    "params": [],
+    "ret": "void",
+    "static": false
+  },
+  "navigation.NaviService.onDestroy": {
+    "method": "onDestroy",
+    "params": [],
+    "ret": "void",
+    "static": false
+  },
+  "navigation.NaviService.onStartCommand": {
+    "method": "onStartCommand",
+    "params": [
+      "android.content.Intent",
+      "int",
+      "int"
+    ],
+    "ret": "int",
+    "static": false
+  },
+  "navigation.OpenApiReceiver": {
+    "class": "com.mnsoft.navi.message.NaviOpenAPIRecevier"
+  },
+  "navigation.OpenApiReceiver.onReceive": {
+    "method": "onReceive",
+    "params": [
+      "android.content.Context",
+      "android.content.Intent"
+    ],
+    "ret": "void",
+    "static": false
+  }
+}

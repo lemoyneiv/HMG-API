@@ -1,0 +1,126 @@
+{
+  "app": "systemui",
+  "package": "com.android.systemui",
+  "files": [
+    "/system/priv-app/SystemUI.odex"
+  ],
+  "patterns": {
+    "consent_root": {
+      "in": "@systemui.ConsentScreen",
+      "regex": "const-string v\\d+, \"ConsentScreen addView Timing\"\\n(?:.*\\n){1,4}?iget-object v\\d+, p0, L[\\w/]+;->\\w+:Landroid/view/WindowManagerImpl;\\nif-eqz v\\d+, :cond_\\w+\\niget-object v\\d+, p0, L[\\w/]+;->(?P<root>\\w+):Landroid/view/ViewGroup;"
+    }
+  },
+  "points": [
+    {
+      "id": "systemui.ConsentScreen",
+      "kind": "class",
+      "find": {
+        "package": "com.android.systemui.consentscreen",
+        "strings": [
+          "confirm() : ConsentScreen is going to close"
+        ]
+      },
+      "about": "the start-up screen (agreement, driver profiles, Confirm) SystemUI shows after power-on; the rear camera's windows stay above it"
+    },
+    {
+      "id": "systemui.ConsentScreen.init",
+      "kind": "method",
+      "of": "systemui.ConsentScreen",
+      "find": {
+        "name": "init",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "builds the screen and adds its window",
+      "allow": "observe"
+    },
+    {
+      "id": "systemui.ConsentScreen.confirm",
+      "kind": "method",
+      "of": "systemui.ConsentScreen",
+      "find": {
+        "name": "confirm",
+        "params": [],
+        "ret": "void"
+      },
+      "about": "closes the screen with the profile chosen. To close it early (an owner who has read it), a mod calls it through Points.call once canClose answers true: canClose keeps the stock checks (no early camera, not in reverse, profile known), so the camera is never covered",
+      "allow": "observe"
+    },
+    {
+      "id": "systemui.ConsentScreen.canClose",
+      "kind": "method",
+      "of": "systemui.ConsentScreen",
+      "find": {
+        "params": [],
+        "ret": "boolean",
+        "strings": [
+          "mScreenEnabled : "
+        ]
+      },
+      "about": "what the stock 10 s timer asks before confirming: screen enabled, no early camera, not in reverse, power on or a call, ACC, no language dialog, update view or valet, profile known",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "systemui.ConsentScreen.windowParams",
+      "kind": "method",
+      "of": "systemui.ConsentScreen",
+      "find": {
+        "params": [],
+        "ret": "android.view.WindowManager$LayoutParams",
+        "strings": [
+          "ConsentScreen"
+        ]
+      },
+      "about": "its window's layout params (type 2033); init calls it right before adding the window, with the container already built",
+      "allow": "observe",
+      "safety": [
+        "camera"
+      ]
+    },
+    {
+      "id": "systemui.ConsentScreen.container",
+      "kind": "field",
+      "of": "systemui.ConsentScreen",
+      "find": {
+        "pattern": "consent_root",
+        "group": "root",
+        "type": "android.view.ViewGroup"
+      },
+      "about": "the root view added to the window (mConsentContainer); null once the screen has closed"
+    },
+    {
+      "id": "systemui.ConsentReceiver",
+      "kind": "class",
+      "find": {
+        "package": "com.android.systemui.consentscreen",
+        "super": "android.content.BroadcastReceiver",
+        "ctors": [
+          [
+            "@systemui.ConsentScreen"
+          ]
+        ],
+        "strings": [
+          "com.mobis.intent.action.HIDE_CONSENT_SCREEN"
+        ]
+      },
+      "about": "the screen's broadcasts; HIDE_CONSENT_SCREEN confirms at once, without the timer's checks"
+    },
+    {
+      "id": "systemui.ConsentReceiver.onReceive",
+      "kind": "method",
+      "of": "systemui.ConsentReceiver",
+      "find": {
+        "name": "onReceive",
+        "params": [
+          "android.content.Context",
+          "android.content.Intent"
+        ],
+        "ret": "void"
+      },
+      "allow": "change"
+    }
+  ]
+}
