@@ -48,6 +48,19 @@ REP=$(ls $D/public/reports/*.json 2>/dev/null | head -1)
 [ -n "$REP" ] && check "the Car Report lists them (for a maintainer to make official)" '["test.a.flag", "test.a.later"]' \
     "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["map"]["mapped_here"]))' "$REP")"
 
+# a catalogue file damaged on the unit (#470: all zero bytes): map-car names it and says how to put
+# it back, and the Car Report says map-car didn't run (it said "null hook point(s) found")
+mkdir -p $D/maps/catalogue; head -c 64 /dev/zero > $D/maps/catalogue/test.json
+eng map-car --local
+has "a damaged catalogue file: map-car says how to put it back" "is damaged, install HMG-API again to put it back" "$out"
+has "... and names it" "catalogue/test.json (JSON: " "$out"
+rm -f $D/public/reports/*; eng report
+has "... the report says map-car didn't run, and what to do" "map-car: didn't run, a hook point catalogue file is damaged, install HMG-API again to put it back: " "$out"
+hasnt "... not \"null\" points" "null hook point" "$out"
+hasnt "... without the exception's class name" "IllegalArgumentException" "$out"
+has "... the issue link too" "Found+on+this+car%3A+didn%27t+run%2C+a+hook+point+catalogue+file+is+damaged%2C+install+HMG-API+again" "$out"
+rm -r $D/maps/catalogue $D/public/reports
+
 mkdir -p $D/mods/watch $D/mods/change
 printf '{"id": "watch", "name": "W", "version": "1.0.0", "hmgapi": ">=1.0.0", "hooks": {"jar": "h.jar", "entry": "h.H", "points": {"test.a.flag": "observe"}}}\n' > $D/mods/watch/mod.json
 printf '{"id": "change", "name": "C", "version": "1.0.0", "hmgapi": ">=1.0.0", "hooks": {"jar": "h.jar", "entry": "h.H", "points": {"test.a.later": "change"}}}\n' > $D/mods/change/mod.json

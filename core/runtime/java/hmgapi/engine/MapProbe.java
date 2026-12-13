@@ -97,7 +97,18 @@ public final class MapProbe {
         Set<String> out = new java.util.HashSet<String>();
         File[] cats = dir.listFiles();
         if (cats == null) return out;
-        for (File f : cats) if (f.getName().endsWith(".json")) collectStrings(Json.parse(Engine.read(f)), out);
+        for (File f : cats) {
+            if (!f.getName().endsWith(".json")) continue;
+            Object o;
+            try {
+                o = Json.parse(Engine.read(f));
+            } catch (IllegalArgumentException x) {   // a file the install checked, damaged since (#470: all zero bytes)
+                // the advice first: the Car Report's summary keeps only the start
+                throw new IllegalArgumentException("a hook point catalogue file is damaged, install HMG-API again to put it back: "
+                        + f.getPath() + " (" + x.getMessage() + ")", x);
+            }
+            collectStrings(o, out);
+        }
         return out;
     }
 

@@ -421,9 +421,14 @@ if [ -d "$P/maps" ]; then
     while read m f; do
         [ "$(sum "$D/maps.new/${f#maps/}")" = "$m" ] || fail "hook map file $f is damaged (copy the payload again)"
     done < "$P/MAPS.md5"
+    # on storage before the old maps go: the md5 check above reads the copies back from memory, so
+    # it passes before they're written out, and a unit that lost power in the next half minute
+    # could keep a map file of all zeros (#470: every map-car failed on it until a reinstall)
+    sync
     rm -r "$D/maps" 2>/dev/null
     mv "$D/maps.new" "$D/maps" || fail "put the hook maps in place"
     chmod -R 700 "$D/maps" 2>/dev/null
+    sync   # the swap too
     log "hook maps: $(grep -c car.json "$P/MAPS.md5") car(s)"
 fi
 
