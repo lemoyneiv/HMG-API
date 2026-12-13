@@ -271,25 +271,32 @@ static void lnum(line_t *l, sl v)
 }
 
 /* ---------------- log ---------------- */
+/* hmgapid.log: LOG_MAX, then .1 (the old .1 goes). One far past the cap grew before it had one
+ * (older releases never rotated it): emptied, not kept as .1, so /data gets the room back now.
+ * Returns that old size, 0 otherwise. */
+static long long log_room(void)
+{
+    unsigned long long st[16], st1[16];
+    if (x_stat64(LOGFILE ".1", st1) == 0 && (long long)st1[6] > 2LL * LOG_MAX) x_unlink(LOGFILE ".1");
+    if (x_stat64(LOGFILE, st) != 0 || (long long)st[6] < LOG_MAX) return 0;   /* st_size at 48 */
+    if ((long long)st[6] > 2LL * LOG_MAX) { x_unlink(LOGFILE); return (long long)st[6]; }
+    x_rename(LOGFILE, LOGFILE ".1");
+    return 0;
+}
+
 static void logline(const char *a, const char *b, sl n1, const char *c)
 {
-    unsigned long long st[16];
-    int trunc = 0;
     line_t l; sl fd;
+    long long big = log_room();
     l.n = 0; l.b[0] = 0;
+    if (big) { lput(&l, "[hmgapid] this log was "); lnum(&l, (sl)(big >> 10)); lput(&l, " KB: emptied\n"); }
     lnum(&l, x_walltime()); lput(&l, " ");
     lput(&l, a);
     if (b) { lput(&l, " "); lput(&l, b); }
     if (n1 != -1) { lput(&l, " "); lnum(&l, n1); }
     if (c) { lput(&l, " "); lput(&l, c); }
     lput(&l, "\n");
-    if (x_stat64(LOGFILE, st) == 0 && (long long)st[6] >= LOG_MAX) {
-        long long sz = (long long)st[6];
-        if (x_stat64(LOGFILE ".1", st) == 0 && (long long)st[6] > 2LL * LOG_MAX) x_unlink(LOGFILE ".1");
-        if (sz > 2LL * LOG_MAX) trunc = O_TRUNC;
-        else x_rename(LOGFILE, LOGFILE ".1");
-    }
-    fd = x_open(LOGFILE, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | trunc, 0600);
+    fd = x_open(LOGFILE, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (fd < 0) return;
     wall((int)fd, l.b, l.n);
     x_close(fd);
@@ -2320,6 +2327,19 @@ static int handle(int fd, int whoami, int argc, char **argv)
 
 static char req[MAX_REQ + MAX_ARGS];
 
+/* Requests that only read, answered: not in hmgapid.log. Keepers and mods poll them every few
+ * seconds (home Wi-Fi's "vehicle parked"/"power"), which filled the log with nothing and wrote the
+ * flash for it. A refusal or a failure is still logged. */
+static int quiet_op(const char *op, int code)
+{
+    static const char *const reads[] = { "version", "whoami", "vehicle", "setting-get", "log", "service-log", "micom-log", 0 };
+    int i;
+    if (seq(op, "ping")) return 1;
+    if (code != 0) return 0;
+    for (i = 0; reads[i]; i++) if (seq(op, reads[i])) return 1;
+    return 0;
+}
+
 static void serve(int fd)
 {
     struct ucred cr;
@@ -2342,7 +2362,7 @@ static void serve(int fd)
     x_alarm(0);
     whoami = who(cr.uid, cr.pid);
     code = handle(fd, whoami, (int)argc, argv);
-    if (!seq(argv[0], "ping")) {   /* "<time> uid <n> (<who>) <op> -> <code>" */
+    if (!quiet_op(argv[0], code)) {   /* "<time> uid <n> (<who>) <op> -> <code>" */
         line_t l; l.n = 0; l.b[0] = 0;
         lnum(&l, cr.uid);
         lput(&l, whoami == WHO_ROOT ? " (root) " : whoami == WHO_APP ? " (app) " : " (other) ");

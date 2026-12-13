@@ -35,7 +35,9 @@ If it was sorted wrong, say so in the issue and a maintainer will reopen it.
 adb pull /data/hmgapi/public/reports/
 ```
 
-That copies every report HMG-API made into a `reports` folder on your computer.
+That copies the reports HMG-API keeps (the newest 5 Car Reports and 3 problem logs; a new
+one removes the oldest) into a `reports` folder on your computer. The copies on a USB stick
+are never removed.
 
 The USB port works for one or the other: while adb over USB is on, the port is in
 computer mode and doesn't read sticks.

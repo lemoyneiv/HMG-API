@@ -191,6 +191,17 @@ f=$(cat "$D"/public/reports/problem-*.txt)
 has "dumps off: said so" "crash dumps: not included" "$f"
 hasnt "dumps off: no dump" "CarPlayAudio  >>>" "$f"
 
+# public/reports keeps the newest 3 problem logs (each up to 16 MB); Car Reports aren't counted
+P=$D/public/reports
+for i in 1 2 3; do echo old > $P/problem-zzev-usa-260507-2026010$i-1200.txt; touch -d "2026-01-0$i 12:00" $P/problem-zzev-usa-260507-2026010$i-1200.txt; done
+echo car > $P/car-report-zzev-usa-260507-20260101-1200.json; touch -d "2026-01-01" $P/car-report-zzev-usa-260507-20260101-1200.json
+out=$(HMGAPI_ROOT=$R HMGAPI_HOST=1 HMGAPI_TEST_ANY_CAR=1 java -cp "$CP" hmgapi.engine.Engine problem record --no-log 2>&1)
+check "the newest 3 problem logs kept" 3 "$(ls $P/problem-*.txt | wc -l | tr -d ' ')"
+check "... the oldest two went" "no no yes" "$([ -e $P/problem-zzev-usa-260507-20260101-1200.txt ] && echo yes || echo no) $([ -e $P/problem-zzev-usa-260507-20260102-1200.txt ] && echo yes || echo no) $([ -e $P/problem-zzev-usa-260507-20260103-1200.txt ] && echo yes || echo no)"
+has "... said" "removed: 2 older problem log(s) (the newest 3 are kept)" "$out"
+check "... a Car Report isn't a problem log" yes "$([ -e $P/car-report-zzev-usa-260507-20260101-1200.json ] && echo yes || echo no)"
+rm -f $P/car-report-*
+
 # the engine lock (one run at a time: another run holds it here) holds up neither a recording nor its stop
 mkdir -p "$D/state"
 python3 -I -c 'import fcntl,sys,time; f=open(sys.argv[1],"a+"); fcntl.lockf(f,fcntl.LOCK_EX); time.sleep(40)' "$D/state/engine.lock" &

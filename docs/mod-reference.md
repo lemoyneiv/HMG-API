@@ -61,7 +61,8 @@ service-start|stop|restart <name>` and read their output with `hmgapid service-l
 <name>`.
 
 hmgapid keeps a service's log at 256 KB, then `.1`, while it runs, and keeps at most
-256 KB of its output a minute (a line in the log says how much it left out). A service
+256 KB of its output a minute (a line in the log says how much it left out). Removing the
+mod deletes its services' logs and their `HMGAPI_DATA` folders; its settings stay. A service
 runs at a low priority (nice 10, the lowest best-effort I/O priority) unless it asks for
 `"priority": "normal"`; ask only for work the driver waits on. In safe mode (the wiki's
 Troubleshooting page) no mod's service runs, `"boot"` ones included.

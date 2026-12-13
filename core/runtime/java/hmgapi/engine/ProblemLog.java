@@ -45,9 +45,9 @@ import java.util.regex.Pattern;
  *  - --no-log: no logcat recording, the rest is collected at once (a problem that already happened).
  *
  * Stops on "engine problem stop" (state/problem.stop), after --seconds (default and most
- * MAX_SECONDS), or at MAX_BYTES of kept lines. Writes public/reports/problem-*.txt (and
- * "HMG-API reports" on USB sticks with --usb); prints "problem: <name>", "kept: ...",
- * "usb: ..." lines.
+ * MAX_SECONDS), or at MAX_BYTES of kept lines. Writes public/reports/problem-*.txt, keeping
+ * the newest KEEP_PROBLEMS there (and "HMG-API reports" on USB sticks with --usb); prints
+ * "problem: <name>", "kept: ...", "usb: ..." lines.
  */
 final class ProblemLog {
     private ProblemLog() {}
@@ -59,6 +59,8 @@ final class ProblemLog {
     static final int MAX_REPORTS = 10;
     static final int MAX_REPORT_LINES = 150;
     static final int MAX_KERNEL = 256 << 10;
+    /** problem logs kept in public/reports (each up to MAX_BYTES and more); a new one deletes the oldest past this */
+    static final int KEEP_PROBLEMS = 3;
     /** dropbox entries kept with --crash-reports: crashes, freezes, watchdog, native crashes */
     static final Pattern DROPBOX = Pattern.compile("^((system_server|system_app|data_app)_(crash|anr|wtf|native_crash)|system_server_watchdog|SYSTEM_TOMBSTONE)@(\\d+)\\.txt(\\.gz)?$");
 
@@ -235,6 +237,8 @@ final class ProblemLog {
         e.out.add("problem: " + name);
         e.out.add(record ? "kept: " + counts[1] + " of " + counts[0] + " log lines, " + took + " s, ended by " + why : "kept: no log lines (collected only)");
         e.out.add("saved: " + f.getPath());
+        int pruned = Report.prune(dir, "problem-", KEEP_PROBLEMS);
+        if (pruned > 0) e.out.add("removed: " + pruned + " older problem log(s) (the newest " + KEEP_PROBLEMS + " are kept)");
         if (usb) {
             boolean any = false;
             for (String u : Report.USB) {

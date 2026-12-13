@@ -84,7 +84,12 @@ mkdir -p $R/data/hmgapi/dalvik-cache/demo $R/data/hmgapi/dalvik-cache/other-mod
 echo old > $R/data/hmgapi/dalvik-cache/hooks.dex
 echo demo > $R/data/hmgapi/dalvik-cache/demo/hooks.dex
 echo other > $R/data/hmgapi/dalvik-cache/other-mod/hooks.dex
+mkdir -p $R/data/hmgapi/logs/demo $R/data/hmgapi/run/demo/svc/dalvik-cache $R/data/hmgapi/logs/hmgapi $R/data/hmgapi/run/other-mod
+echo out > $R/data/hmgapi/logs/demo/svc.log; echo data > $R/data/hmgapi/run/demo/svc/state
+echo own > $R/data/hmgapi/logs/hmgapi/log.log; echo theirs > $R/data/hmgapi/run/other-mod/x
 eng remove demo; check "remove" 0 $rc
+check "... its service logs and data gone" "no no" "$([ -e $R/data/hmgapi/logs/demo ] && echo yes || echo no) $([ -e $R/data/hmgapi/run/demo ] && echo yes || echo no)"
+check "... HMG-API's and another mod's stay" "own theirs" "$(cat $R/data/hmgapi/logs/hmgapi/log.log) $(cat $R/data/hmgapi/run/other-mod/x)"
 check "removed" no "$([ -d $R/data/hmgapi/mods/demo ] && echo yes || echo no)"
 check "settings stay after remove" '{"x": 1}' "$(cat $R/data/hmgapi/settings/demo.json)"
 check "obsolete shared DEX removed" no "$([ -e $R/data/hmgapi/dalvik-cache/hooks.dex ] && echo yes || echo no)"

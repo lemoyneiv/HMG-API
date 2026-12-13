@@ -229,12 +229,16 @@ final class Packages {
             return 1;
         }
         Engine.rm(installed);
+        // its services' logs and their data folders (hmgapid's logs/<id>, run/<id>): nothing reads them
+        // once it's gone, and they'd stay on /data for good. Its settings stay (the owner's choices).
+        Engine.rm(new File(e.data, "logs/" + id));
+        Engine.rm(new File(e.data, "run/" + id));
         File cache = new File(e.data, "dalvik-cache");
         DexCacheCleanup.removeObsoleteShared(cache);
         DexCacheCleanup.removeMod(cache, id);
         ignoreSystem(e, id, false);
         LiveState.publish(e);
-        e.out.add("removed " + id + " (its settings stay in /data/hmgapi/settings); run `engine apply` to put its files back to stock");
+        e.out.add("removed " + id + " with its logs and service data (its settings stay in /data/hmgapi/settings); run `engine apply` to put its files back to stock");
         return 0;
     }
 

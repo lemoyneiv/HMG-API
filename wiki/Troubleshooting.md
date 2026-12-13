@@ -74,8 +74,9 @@ of output a minute, and its own log the same way. Releases before 1.1.0 only che
 when its service started, so a service that logged in a loop could fill `/data`. Stop it
 (`adb shell "hmgapid disable <id>"`, or safe mode), then empty its log:
 `adb shell "hmgapid sh ': > /data/hmgapi/logs/<id>/<name>.log; rm -f /data/hmgapi/logs/<id>/*.1'"`.
-Car Reports and problem logs are in `/data/hmgapi/public/reports/`; `adb pull` them first if
-you still need them.
+Car Reports and problem logs are in `/data/hmgapi/public/reports/` (the newest 5 and 3 are
+kept); `adb pull` them first if you still need them. `hmgapid.log` grew without a limit
+before 2.0; 2.0 keeps it at 256 KB (and a `.1`), and empties one that grew past that.
 
 **Back to stock.** Uninstall over adb, no screen needed: `./hmgapi-adb.sh uninstall` from
 the adb zip, or what it runs: `adb shell "hmgapid sh 'sh /data/hmgapi/uninstall.sh'"`.

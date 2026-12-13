@@ -23,7 +23,7 @@ A service's output comes to the daemon through a pipe, so its log is capped whil
 
 **Boot.** `hmgapid boot` is the boot hook's only line (`install-recovery.sh`, `qb_runtime.sh`) and what HMG-API's NEMESIS service runs. It returns at once, so the boot script goes straight on to NEMESIS's start. A detached child (own session, none of the caller's fds) starts the daemon if none runs (the zygote wrapper usually started it already) and, if it's the first call this boot, runs `/data/hmgapi/boot.sh` (HMG-API's boot steps: binds, the app's installer, `hook-check.sh`, the NEMESIS sync, `engine recover`; output in `boot.log`). The lock is `/dev/.hmgapi-boot`, made with `O_EXCL` on tmpfs (gone at every boot). So whichever trigger comes first runs the boot steps, and the others do nothing.
 
-Abstract socket `@hmgapid` (no file permissions involved; the bind is also the single-instance lock). Request `LFD1` + argc + length-prefixed args; response frames `O` (output, streamed) and `X` (exit code). Log: `/data/hmgapi/hmgapid.log`.
+Abstract socket `@hmgapid` (no file permissions involved; the bind is also the single-instance lock). Request `LFD1` + argc + length-prefixed args; response frames `O` (output, streamed) and `X` (exit code). Log: `/data/hmgapi/hmgapid.log` (256 KB, then `.1`): each request and its exit code, except `ping` and reads that succeed (`version`, `whoami`, `vehicle`, `setting-get`, `log`, `service-log`, `micom-log`).
 
 Started from NEMESIS's daemon (`native/su.c`, `util.c`); what reviewing it turned up and how hmgapid differs:
 

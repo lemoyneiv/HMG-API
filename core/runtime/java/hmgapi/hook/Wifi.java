@@ -22,7 +22,7 @@ public final class Wifi {
     private Wifi() {}
 
     static final File HOME = new File("/data/hmgapi/public/wifi.json");
-    static final long HOME_FRESH_MS = 60_000;   // the keeper rewrites it every few seconds
+    static final long HOME_FRESH_MS = 60_000;   // the keeper rewrites it on a change, else every 20 s
 
     /**
      * The projection AP up for a phone attaching now. True when it's up or was started, false

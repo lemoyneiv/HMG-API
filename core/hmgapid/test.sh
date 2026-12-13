@@ -323,14 +323,20 @@ rm "$L/SAFE"
 waitfor '[ "$(lst spam late)" = running ]' || true
 check "safe mode off: mods' services start again" "running running" "$(lst spam late) $(lst spam quiet)"
 has "... logged" "safe mode off" "$(cat "$L/hmgapid.log")"
-# hmgapid.log itself: an old oversized file (> 2 * LOG_MAX) is reclaimed, and a full one rotates to .1
-head -c 65536 /dev/zero > "$L/hmgapid.log"; head -c 65536 /dev/zero > "$L/hmgapid.log.1"
-run logs services >/dev/null
-check "oversized pre-cap hmgapid.log reclaimed" yes "$([ "$(wc -c < "$L/hmgapid.log" | tr -d ' ')" -lt 1024 ] && echo yes || echo no)"
-check "... and oversized hmgapid.log.1 removed" no "$([ -e "$L/hmgapid.log.1" ] && echo yes || echo no)"
-python3 -c 'print("1700000000 filler error line\n" * 600, end="")' > "$L/hmgapid.log"
-run logs services >/dev/null
-check "full hmgapid.log rotated to hmgapid.log.1" yes "$([ -s "$L/hmgapid.log.1" ] && [ "$(wc -c < "$L/hmgapid.log" | tr -d ' ')" -lt 1024 ] && echo yes || echo no)"
+# hmgapid's own log: answered reads aren't in it (keepers poll them), a failed one is; LOG_MAX, then .1
+echo "$(code logs version) $(code logs whoami) $(code logs setting-get hmgapi)" > "$T/reads.rc"
+check "hmgapid.log: reads answered" "0 0 0" "$(cat "$T/reads.rc")"
+check "... and left out of it (keepers poll them)" "" "$(grep -E ' (version|whoami|setting-get) ->' "$L/hmgapid.log" || true)"
+code logs vehicle speed >/dev/null   # no vehicle service: 69
+has "... a failed one logged" "vehicle -> 69" "$(cat "$L/hmgapid.log")"
+rm -f "$L/hmgapid.log.1"; head -c 16384 /dev/zero | tr '\0' x >> "$L/hmgapid.log"
+code logs services >/dev/null
+check "... full: moved to .1" yes "$(grep -q xxxx "$L/hmgapid.log.1" 2>/dev/null && echo yes || echo no)"
+check "... the new line in a fresh one" "yes no" "$(grep -q 'services ->' "$L/hmgapid.log" && echo yes || echo no) $(grep -q xxxx "$L/hmgapid.log" && echo yes || echo no)"
+rm "$L/hmgapid.log.1"; head -c 65536 /dev/zero | tr '\0' x > "$L/hmgapid.log"
+code logs services >/dev/null
+check "... grown far past the cap (older releases): emptied, not kept as .1" "no" "$([ -e "$L/hmgapid.log.1" ] && echo yes || echo no)"
+check "... saying so" "[hmgapid] this log was 64 KB: emptied" "$(head -1 "$L/hmgapid.log")"
 pkill -f "$T/logs/" 2>/dev/null || true
 
 # --- a mod's own app (its uid is an app an enabled mod declared)
