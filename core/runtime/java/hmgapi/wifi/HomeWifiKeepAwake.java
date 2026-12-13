@@ -48,15 +48,24 @@ public final class HomeWifiKeepAwake {
         public final int remainingSec;
         public final long updatedAtElapsedMs;
         public final boolean flushingFinalSync;
+        public final boolean delegatedPlatformControl;
+        public final boolean sleepRequested;
 
         public PeerLease(String bootId, boolean active, boolean unlimited, boolean cutBy12v,
                          long expiresAtElapsedMs, int remainingSec, long updatedAtElapsedMs) {
-            this(bootId, active, unlimited, cutBy12v, expiresAtElapsedMs, remainingSec, updatedAtElapsedMs, false);
+            this(bootId, active, unlimited, cutBy12v, expiresAtElapsedMs, remainingSec, updatedAtElapsedMs, false, false, false);
         }
 
         public PeerLease(String bootId, boolean active, boolean unlimited, boolean cutBy12v,
                          long expiresAtElapsedMs, int remainingSec, long updatedAtElapsedMs,
                          boolean flushingFinalSync) {
+            this(bootId, active, unlimited, cutBy12v, expiresAtElapsedMs, remainingSec, updatedAtElapsedMs,
+                    flushingFinalSync, false, false);
+        }
+
+        public PeerLease(String bootId, boolean active, boolean unlimited, boolean cutBy12v,
+                         long expiresAtElapsedMs, int remainingSec, long updatedAtElapsedMs,
+                         boolean flushingFinalSync, boolean delegatedPlatformControl, boolean sleepRequested) {
             this.bootId = bootId == null ? "" : bootId.trim();
             this.active = active;
             this.unlimited = unlimited;
@@ -65,10 +74,12 @@ public final class HomeWifiKeepAwake {
             this.remainingSec = remainingSec;
             this.updatedAtElapsedMs = updatedAtElapsedMs;
             this.flushingFinalSync = flushingFinalSync;
+            this.delegatedPlatformControl = delegatedPlatformControl;
+            this.sleepRequested = sleepRequested;
         }
 
         public boolean isFreshAndActive(String curBootId, long nowElapsedMs) {
-            if (!active || cutBy12v) return false;
+            if (!active || cutBy12v || sleepRequested) return false;
             if (curBootId != null && !curBootId.isEmpty() && !bootId.isEmpty() && !curBootId.equals(bootId)) {
                 return false;
             }
@@ -79,6 +90,14 @@ public final class HomeWifiKeepAwake {
                 return false;
             }
             return true;
+        }
+
+        public boolean isFreshSleepRequest(String curBootId, long nowElapsedMs) {
+            if (!sleepRequested) return false;
+            if (curBootId != null && !curBootId.isEmpty() && !bootId.isEmpty() && !curBootId.equals(bootId)) {
+                return false;
+            }
+            return updatedAtElapsedMs <= 0L || Math.abs(nowElapsedMs - updatedAtElapsedMs) <= PEER_FRESH_MS;
         }
     }
 
@@ -337,6 +356,12 @@ public final class HomeWifiKeepAwake {
         String uCode = normalizeUnpluggedCode(rawUnpluggedCode);
         String pCode = normalizePluggedCode(rawPluggedCode);
         String chosenCode = effectivePlugged ? pCode : uCode;
+
+        if (peer != null && peer.isFreshSleepRequest(curBootId, nowElapsedMs)) {
+            timerExpiredThisPark = true;
+            return new Verdict(false, false, false, false, false, awayTimedOut, chosenCode, 0, 0L, false, false, 0L);
+        }
+
         long ownDurMs = durationMsForCode(chosenCode, effectivePlugged);
 
         boolean ownConfigured = !"off".equals(chosenCode);
@@ -365,7 +390,7 @@ public final class HomeWifiKeepAwake {
             }
         }
 
-        // OpenLink's keep-awake lease always takes precedence when active!
+        // OpenLink / HomeAssistant peer keep-awake lease extends holdPower when active!
         boolean peerActive = peer != null && peer.isFreshAndActive(curBootId, nowElapsedMs);
         boolean peerUnlimited = peerActive && peer.unlimited;
         long peerExpiresAt = (peerActive && !peerUnlimited) ? peer.expiresAtElapsedMs : 0L;
@@ -390,7 +415,7 @@ public final class HomeWifiKeepAwake {
 
         // Stay in client Wi-Fi if:
         //  - Not timed out away from home, AND
-        //  - Either effective keep-awake (own at-home keep-awake, or OpenLink peer precedence) is active, OR
+        //  - Either effective keep-awake (own at-home keep-awake, or peer lease) is active, OR
         //    own keep-awake is "off" during the initial <= 2m home-check window while MICOM is still in stock ADM
         boolean stayClient = !awayTimedOut && (effectiveHoldPower || (!ownConfigured && !timerExpiredThisPark));
         boolean extendedByPeer = !ownActive && peerActive;
@@ -489,6 +514,7 @@ public final class HomeWifiKeepAwake {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("bootId", bootId == null ? "" : bootId);
         m.put("active", Boolean.valueOf(v != null && v.ownHoldPower));
+        m.put("effectiveActive", Boolean.valueOf(v != null && v.holdPower));
         m.put("unlimited", Boolean.valueOf(v != null && v.ownUnlimited));
         m.put("cutBy12vFloor", Boolean.valueOf(v != null && v.cutBy12v));
         m.put("pluggedIn", Boolean.valueOf(veh != null && veh.pluggedIn));
@@ -510,13 +536,16 @@ public final class HomeWifiKeepAwake {
             boolean unlimited = Boolean.TRUE.equals(m.get("unlimited"));
             boolean cut = Boolean.TRUE.equals(m.get("cutBy12vFloor"));
             boolean flushing = Boolean.TRUE.equals(m.get("flushingFinalSync"));
+            boolean delegated = Boolean.TRUE.equals(m.get("delegatedPlatformControl"))
+                    || "hmgapi-homeassistant".equals(m.get("peer"));
+            boolean sleepReq = Boolean.TRUE.equals(m.get("sleepRequested"));
             long exp = m.get("expiresAtElapsedMs") instanceof Number
                     ? ((Number) m.get("expiresAtElapsedMs")).longValue() : 0L;
             int rem = m.get("remainingSec") instanceof Number
                     ? ((Number) m.get("remainingSec")).intValue() : 0;
             long upd = m.get("updatedAtElapsedMs") instanceof Number
                     ? ((Number) m.get("updatedAtElapsedMs")).longValue() : 0L;
-            return new PeerLease(boot, active, unlimited, cut, exp, rem, upd, flushing);
+            return new PeerLease(boot, active, unlimited, cut, exp, rem, upd, flushing, delegated, sleepReq);
         } catch (Exception e) {
             return null;
         }

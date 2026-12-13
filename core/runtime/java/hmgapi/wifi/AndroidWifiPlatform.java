@@ -50,6 +50,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private static final String VEHICLE_SOCK = "hmgapi-vehicle";
     private static final long PWRKEEP_REFRESH_MS = 30000L;
     private static final long STANDALONE_PROJ_UNMUTE_MS = 20000L;
+    private static final long STANDALONE_REBLANK_COOLDOWN_MS = 5000L;
     private static final File STANDALONE_BL_MARKER = new File("/dev/.hmgapi-wifi-bl");
     private static final File PROJECTION_RESUME_FILE = new File("/data/hmgapi/public/projection-resume.json");
     private static final File BT_STANDBY_RESTORE_MARKER = new File("/data/hmgapi/public/bt-standby-restore");
@@ -86,6 +87,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private int standaloneFallbackMode = -1;
     private final Map<String, Integer> savedBacklight = new LinkedHashMap<String, Integer>();
     private long lastPwrKeepAssertMs = 0L;
+    private long lastStandaloneBlankBinderMs = 0L;
     private String lastPwrKeepWaitSig = "";
     private volatile int liveMicomIgn = -1;
     private volatile int liveMicomDoorsClosed = -1;
@@ -653,6 +655,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public void stopClientWifiOnly() {
+        router.guardClientWlanEgress(false);
         try {
             if (wifiManager != null) {
                 wifiManager.setWifiEnabled(false);
@@ -718,7 +721,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                     if (darkActive) parkedDarkEntered = true;
                     lastPwrKeepAssertMs = now;
                 }
-            } else if (darkActive && !isPeerOpenLinkHoldingPower()) {
+            } else if (darkActive && !isPeerManagingOwnHardware()) {
                 enforceStandaloneDarkBlankingQuietly();
             }
         } else {
@@ -728,7 +731,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             if (pwrKeepHeld) {
                 pwrKeepHeld = false;
                 lastPwrKeepAssertMs = 0L;
-                if (!isPeerOpenLinkHoldingPower()) {
+                if (!isPeerManagingOwnHardware()) {
                     String stopDetail = releaseMicomPwrKeepWhenReady(wasDark, 0);
                     recordPlatformFlight("PWRKEEP_STOP", "peerHold=false " + stopDetail, true);
                     log("Released parked MICOM PwrKeep(1) (" + stopDetail + ")");
@@ -740,15 +743,24 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
     }
 
-    private boolean isPeerOpenLinkHoldingPower() {
+    private HomeWifiKeepAwake.PeerLease readActivePeerLease() {
         try {
-            if (!peerOpenLinkLeaseFile.isFile()) return false;
+            if (!peerOpenLinkLeaseFile.isFile()) return null;
             HomeWifiKeepAwake.PeerLease peer = HomeWifiKeepAwake.parsePeerLeaseJson(
                     HomeWifiStore.readText(peerOpenLinkLeaseFile));
-            return peer != null && peer.isFreshAndActive(bootId(), elapsedRealtimeMs());
+            return (peer != null && peer.isFreshAndActive(bootId(), elapsedRealtimeMs())) ? peer : null;
         } catch (Throwable ignored) {
-            return false;
+            return null;
         }
+    }
+
+    private boolean isPeerOpenLinkHoldingPower() {
+        return readActivePeerLease() != null;
+    }
+
+    private boolean isPeerManagingOwnHardware() {
+        HomeWifiKeepAwake.PeerLease peer = readActivePeerLease();
+        return peer != null && !peer.delegatedPlatformControl;
     }
 
     private static Object getMicomBinder(String serviceName, String preferredStubClassName) {
@@ -835,12 +847,23 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 return false;
             }
 
+            if (prepOff || pwrSt == 7 || pwrSt == 255) {
+                pwrKeepHeld = false;
+                lastPwrKeepAssertMs = 0L;
+                String sig = "system_off|" + stateSummary;
+                if (!sig.equals(lastPwrKeepWaitSig)) {
+                    lastPwrKeepWaitSig = sig;
+                    recordPlatformFlight("PWRKEEP_SKIP_OFF", "reason=system_off " + stateSummary, true);
+                }
+                return false;
+            }
+
             // Latch requestPwrKeepStart(1) immediately in ADM (pwrSt==2) BEFORE MICOM transitions
             // to DELAY_MODE (pwrSt==6, which has an unstoppable 180s hardware cutoff).
             pwr.getClass().getMethod("requestPwrKeepStart", int.class).invoke(pwr, Integer.valueOf(1));
 
             boolean peerHold = isPeerOpenLinkHoldingPower();
-            if (darkSessionActive && !peerHold) {
+            if (darkSessionActive && !isPeerManagingOwnHardware()) {
                 enforceStandaloneDarkBlankingQuietly();
             }
             lastPwrKeepWaitSig = "";
@@ -900,7 +923,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             if (pwr != null) {
                 Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
                 int pwrSt = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
-                if (pwrSt == 0 || pwrSt == 1) return;
+                if (pwrSt == 0 || pwrSt == 1 || pwrSt == 7 || pwrSt == 255) return;
                 if (!standaloneDarkBlanked) {
                     standalonePreMode = readDirectMicomMode();
                     boolean avWasOff = false;
@@ -918,18 +941,39 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                         }
                     }
                 }
-                try { pwr.getClass().getMethod("setScreenOn", boolean.class).invoke(pwr, Boolean.FALSE); } catch (Throwable ignored) {}
+            }
+
+            Object bsSvc = getMicomBinder("com.hkmc.micom.blackscreen", "com.hkmc.power.IBlackScreenService$Stub");
+            boolean bsShown = false;
+            if (bsSvc != null) {
                 try {
-                    pwr.getClass().getMethod("requestLcdControl", boolean.class, boolean.class, boolean.class, boolean.class)
-                            .invoke(pwr, Boolean.FALSE, Boolean.FALSE, Boolean.FALSE, Boolean.FALSE);
+                    bsShown = Boolean.TRUE.equals(bsSvc.getClass().getMethod("isBlackScreenShown").invoke(bsSvc));
                 } catch (Throwable ignored) {}
             }
-            Object bsSvc = getMicomBinder("com.hkmc.micom.blackscreen", "com.hkmc.power.IBlackScreenService$Stub");
-            if (bsSvc != null) {
-                // Omit showBlackScreen() so Mobis never launches the Clock Screen Saver widget
-                try { bsSvc.getClass().getMethod("screenOff").invoke(bsSvc); } catch (Throwable ignored) {}
+            boolean anyBacklightLit = isAnyBacklightLit();
+            long now = elapsedRealtimeMs();
+            boolean needBinderBlank = !standaloneDarkBlanked
+                    || ((!bsShown || anyBacklightLit)
+                            && (now - lastStandaloneBlankBinderMs) >= STANDALONE_REBLANK_COOLDOWN_MS);
+
+            if (needBinderBlank) {
+                if (pwr != null) {
+                    try { pwr.getClass().getMethod("setScreenOn", boolean.class).invoke(pwr, Boolean.FALSE); } catch (Throwable ignored) {}
+                    try {
+                        pwr.getClass().getMethod("requestLcdControl", boolean.class, boolean.class, boolean.class, boolean.class)
+                                .invoke(pwr, Boolean.FALSE, Boolean.FALSE, Boolean.FALSE, Boolean.FALSE);
+                    } catch (Throwable ignored) {}
+                }
+                if (bsSvc != null && !bsShown) {
+                    // Omit showBlackScreen() so Mobis never launches the Clock Screen Saver widget,
+                    // and never call screenOff() when bsShown is already true (stops 1.7s SCREEN_OFF broadcast storm).
+                    try { bsSvc.getClass().getMethod("screenOff").invoke(bsSvc); } catch (Throwable ignored) {}
+                }
+                lastStandaloneBlankBinderMs = now;
             }
-            blankSysfsBacklightStandalone();
+            if (!standaloneDarkBlanked || anyBacklightLit) {
+                blankSysfsBacklightStandalone();
+            }
             standaloneDarkBlanked = true;
         } catch (Throwable ignored) {
         }
@@ -981,6 +1025,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private void restoreStandaloneDarkIfNeeded() {
         if (!standaloneDarkBlanked && !STANDALONE_BL_MARKER.isFile()) return;
         standaloneDarkBlanked = false;
+        lastStandaloneBlankBinderMs = 0L;
         restoreSysfsBacklightStandalone();
         try {
             Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
@@ -1021,7 +1066,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         if (STANDALONE_BL_MARKER.isFile() && isOn) {
             restoreStandaloneDarkIfNeeded();
         }
-        if (BT_STANDBY_RESTORE_MARKER.isFile() && isOn && !isPeerOpenLinkHoldingPower()) {
+        if (BT_STANDBY_RESTORE_MARKER.isFile() && isOn && !isPeerManagingOwnHardware()) {
             try {
                 String raw = HomeWifiStore.readText(BT_STANDBY_RESTORE_MARKER).trim();
                 String curBoot = bootId();
@@ -1049,6 +1094,15 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    private static boolean isAnyBacklightLit() {
+        List<File> dirs = findBacklightDirs();
+        for (int i = 0; i < dirs.size(); i++) {
+            int cur = readSysfsIntQuietly(new File(dirs.get(i), "brightness"), 0);
+            if (cur > 0) return true;
+        }
+        return false;
     }
 
     private synchronized void blankSysfsBacklightStandalone() {
@@ -1171,7 +1225,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                     handler.postDelayed(new Runnable() {
                         @Override
                         public void run() {
-                            if (pwrKeepHeld || isPeerOpenLinkHoldingPower()) return;
+                            if (pwrKeepHeld || isPeerManagingOwnHardware()) return;
                             releaseMicomPwrKeepWhenReady(false, attempt + 1);
                         }
                     }, 300L);
@@ -1194,6 +1248,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public boolean restoreSoftAp(int mode) {
+        router.guardClientWlanEgress(false);
         if (getWifiState() == WIFI_STATE_DISABLED
                 && getSoftApState() == AP_STATE_ENABLED
                 && getSoftApMode() == mode) {
@@ -1312,6 +1367,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public boolean setWifiEnabled(boolean enabled) {
+        router.guardClientWlanEgress(enabled);
         if (wifiManager != null) {
             try {
                 return wifiManager.setWifiEnabled(enabled);

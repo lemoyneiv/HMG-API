@@ -267,7 +267,7 @@ javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$CP" \
     core/runtime/java/hmgapi/wifi/HomeWifiRouter.java \
     core/runtime/java/hmgapi/wifi/HomeWifiController.java \
     core/runtime/test/hmgapi/wifi/HomeWifiControllerTest.java
-FW=$F/fw PATH=$F/bin:$PATH java -cp "$CP" hmgapi.wifi.HomeWifiControllerTest || fail=1
+HMGAPI_ROOT=$R HMGAPI_PACKAGES=$F/packages.list FW=$F/fw PATH=$F/bin:$PATH java -cp "$CP" hmgapi.wifi.HomeWifiControllerTest || fail=1
 
 done=1
 [ $fail = 0 ] && echo "all home Wi-Fi checks passed"

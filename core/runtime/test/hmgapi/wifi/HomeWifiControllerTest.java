@@ -57,6 +57,7 @@ public final class HomeWifiControllerTest {
         testDoorWakeSquashedProjectionSoftApRestoredOnIgOn();
         testDriverEntryGraceProjectionPreStartAndBootSoftApSelfHeal();
         testRemoteClimateIgnitionGuardAndTcuWakeClassification();
+        testHomeAssistantDelegatedPeerLeaseAndSleepRequest();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1080,6 +1081,23 @@ public final class HomeWifiControllerTest {
         checkTrue("Mod service UDP DNS DNAT installed", homedns.contains("-m owner --gid-owner 2951 -p udp --dport 53 -j DNAT --to-destination 10.10.10.100"));
         checkTrue("Mod service TCP DNS DNAT installed", homedns.contains("-m owner --gid-owner 2951 -p tcp --dport 53 -j DNAT --to-destination 10.10.10.100"));
 
+        String manglePost = HomeWifiStore.readText(new File(fw, "4/mangle/POSTROUTING"));
+        checkTrue("mangle POSTROUTING jumps wlan0 egress to HMGAPI_HOMEWLAN",
+                manglePost.contains("-o wlan0 -j HMGAPI_HOMEWLAN"));
+        String homewlan = HomeWifiStore.readText(new File(fw, "4/mangle/HMGAPI_HOMEWLAN"));
+        checkTrue("HMGAPI_HOMEWLAN allows RFC1918 LAN CIDRs",
+                homewlan.contains("-d 10.0.0.0/8 -j ACCEPT")
+                        && homewlan.contains("-d 172.16.0.0/12 -j ACCEPT")
+                        && homewlan.contains("-d 192.168.0.0/16 -j ACCEPT"));
+        checkTrue("HMGAPI_HOMEWLAN allows Home Wi-Fi mark 0x2951 and gid 2951",
+                homewlan.contains("-m mark --mark 0x2951 -j ACCEPT")
+                        && homewlan.contains("-m owner --gid-owner 2951 -j ACCEPT"));
+        checkTrue("HMGAPI_HOMEWLAN allows registered HMG-API mod app UIDs",
+                homewlan.contains("-m owner --uid-owner 10091 -j ACCEPT")
+                        && homewlan.contains("-m owner --uid-owner 10072 -j ACCEPT"));
+        checkTrue("HMGAPI_HOMEWLAN ends with -j DROP to block non-HMG-API WAN checks",
+                homewlan.trim().endsWith("-j DROP"));
+
         // Verify HomeWifiRouter ADB over TCP firewall, source-IP policy rule 906, and volatile property lifecycle
         boolean adbUp = router.setAdbOverWifi(true, "10.4.0.22", false);
         checkTrue("HomeWifiRouter.setAdbOverWifi(true) succeeds", adbUp);
@@ -1138,6 +1156,9 @@ public final class HomeWifiControllerTest {
         String routesAfter = HomeWifiStore.readText(new File(fw, "ip4.route"));
         checkTrue("Table 95 flushed on routeDown", !routesAfter.contains("table 95"));
         checkTrue("HMGAPI_HOMEADB chain removed on routeDown", !new File(fw, "4/filter/HMGAPI_HOMEADB").exists());
+        checkTrue("HMGAPI_HOMEWLAN chain removed on routeDown", !new File(fw, "4/mangle/HMGAPI_HOMEWLAN").exists());
+        checkTrue("mangle POSTROUTING jump to HMGAPI_HOMEWLAN removed on routeDown",
+                !HomeWifiStore.readText(new File(fw, "4/mangle/POSTROUTING")).contains("HMGAPI_HOMEWLAN"));
         String rulesAfter = HomeWifiStore.readText(new File(fw, "ip4.rule"));
         checkTrue("ip rule 904 removed on routeDown", !rulesAfter.contains("904:"));
         checkTrue("ip rule 906 removed on routeDown", !rulesAfter.contains("906:"));
@@ -1451,6 +1472,79 @@ public final class HomeWifiControllerTest {
             checkTrue("Same-boot process restart in delay_mode still logs UNEXPECTED_POWER_CUT",
                     pubAfterSameBoot.contains("UNEXPECTED_POWER_CUT")
                             && pubAfterSameBoot.contains("outcome=PROC_RESTART_SAME_BOOT"));
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testHomeAssistantDelegatedPeerLeaseAndSleepRequest() throws Exception {
+        File root = Files.createTempDirectory("hw-ha-peer").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("GarageHA", "garage-ha-secret", true, "[WPA2-PSK-CCMP][ESS]", true);
+            // Owner disabled Home Wi-Fi's own timer ("off"), relying on Home Assistant's 15m peer lease
+            store.setKeepAwakePolicy("off", "off");
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-ha-1";
+            plat.nowMs = 20000L;
+
+            String haJson = "{\"bootId\":\"boot-ha-1\",\"peer\":\"hmgapi-homeassistant\","
+                    + "\"delegatedPlatformControl\":true,\"sleepRequested\":false,"
+                    + "\"active\":true,\"unlimited\":false,\"cutBy12vFloor\":false,\"flushingFinalSync\":false,"
+                    + "\"expiresAtElapsedMs\":" + (plat.nowMs + 900000L)
+                    + ",\"remainingSec\":900,\"updatedAtElapsedMs\":" + plat.nowMs + "}\n";
+            HomeWifiKeepAwake.PeerLease parsed = HomeWifiKeepAwake.parsePeerLeaseJson(haJson);
+            checkTrue("HA peer lease parses delegatedPlatformControl=true",
+                    parsed != null && parsed.delegatedPlatformControl && !parsed.sleepRequested);
+            checkTrue("HA peer lease is fresh and active", parsed.isFreshAndActive("boot-ha-1", plat.nowMs));
+
+            HomeWifiKeepAwake.PeerLease legacyOl = HomeWifiKeepAwake.parsePeerLeaseJson(
+                    "{\"bootId\":\"boot-ha-1\",\"active\":true,\"unlimited\":false,\"cutBy12vFloor\":false,"
+                            + "\"expiresAtElapsedMs\":999999,\"remainingSec\":900,\"updatedAtElapsedMs\":20000}\n");
+            checkTrue("Legacy OpenLink lease keeps delegatedPlatformControl=false",
+                    legacyOl != null && !legacyOl.delegatedPlatformControl);
+
+            File peerFile = new File(root, "data/hmgapi/public/openlink-keepawake.json");
+            peerFile.getParentFile().mkdirs();
+            Files.write(peerFile.toPath(), haJson.getBytes("UTF-8"));
+
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 89, false);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+
+            int ip = ipToInt(192, 168, 10, 42);
+            int gw = ipToInt(192, 168, 10, 1);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, 10, "GarageHA", "aa:bb:cc:dd:ee:42",
+                    -54, 5180, ip, ip, gw, ipToInt(255, 255, 255, 0), gw, 0);
+            ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+            ctl.tickVehicleAndHealth();
+
+            checkTrue("HA peer lease holds parked power when Home Wi-Fi own code is off", plat.holdParkedPower);
+            Map<String, Object> ownKa = Json.object(HomeWifiStore.readText(new File(root, "data/hmgapi/public/keepawake.json")));
+            check("keepawake.json reports own active=false when own code is off", Boolean.FALSE, ownKa.get("active"));
+            check("keepawake.json reports effectiveActive=true while HA peer lease holds power",
+                    Boolean.TRUE, ownKa.get("effectiveActive"));
+
+            // Now owner triggers Sleep Now in Home Assistant (even if Home Wi-Fi's own timer was 30m!):
+            store.setKeepAwakePolicy("30m", "plugged");
+            plat.nowMs += 5000L;
+            String sleepJson = "{\"bootId\":\"boot-ha-1\",\"peer\":\"hmgapi-homeassistant\","
+                    + "\"delegatedPlatformControl\":true,\"sleepRequested\":true,"
+                    + "\"active\":false,\"unlimited\":false,\"cutBy12vFloor\":false,\"flushingFinalSync\":false,"
+                    + "\"expiresAtElapsedMs\":0,\"remainingSec\":0,\"updatedAtElapsedMs\":" + plat.nowMs + "}\n";
+            Files.write(peerFile.toPath(), sleepJson.getBytes("UTF-8"));
+            ctl.tickVehicleAndHealth();
+
+            checkTrue("HA sleepRequested=true immediately releases parked power and Wi-Fi lock",
+                    !plat.holdParkedPower && !plat.holdWifiLock);
+            check("HA sleepRequested=true transitions controller to sleep phase",
+                    "sleep", Json.object(ctl.statusJson()).get("phase"));
+            Map<String, Object> sleepKa = Json.object(HomeWifiStore.readText(new File(root, "data/hmgapi/public/keepawake.json")));
+            check("keepawake.json reports effectiveActive=false after sleepRequested",
+                    Boolean.FALSE, sleepKa.get("effectiveActive"));
         } finally {
             deleteRec(root);
         }

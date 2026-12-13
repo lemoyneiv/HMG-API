@@ -18,10 +18,12 @@ public final class HomeWifiRouter {
     public static final String IFACE = "wlan0";
     public static final int TABLE = 95;
     public static final int HOME_GID = 2951;
+    public static final String HOME_MARK_HEX = "0x2951";
     public static final int HOME_SOURCE_PRIO = 904;
     public static final int ADB_PORT = 5555;
     public static final int ADB_SOURCE_PRIO = 906;
     public static final String CHAIN_HOMEADB = "HMGAPI_HOMEADB";
+    public static final String CHAIN_HOMEWLAN = "HMGAPI_HOMEWLAN";
     /**
      * Single-space {@code <domains>} argument for Android 4.4 {@code /system/bin/ndc}: KitKat's
      * {@code ndc.c} only quotes arguments containing {@code ' '} ({@code strchr(arg, ' ')}), so an
@@ -39,12 +41,14 @@ public final class HomeWifiRouter {
     private String activeAppliedSignature = "";
     private String activeSourceRuleIp = "";
     private String activeAdbIp = "";
+    private String activeWlanGuardSig = "";
     private final Object adbdLock = new Object();
     private boolean desiredAdbTcp = false;
     private Thread pendingAdbThread = null;
     private final Set<String> activeDnsHostRoutes = new LinkedHashSet<String>();
 
     public synchronized boolean routeUp(String ip, String gatewayHint, String dns1Hint, String dns2Hint) {
+        guardClientWlanEgress(true);
         String gw = validIpv4(gatewayHint) ? gatewayHint : null;
         String routesRaw = execOut("ip", "route", "show", "dev", IFACE);
         List<String> subnets = new ArrayList<String>();
@@ -219,6 +223,7 @@ public final class HomeWifiRouter {
 
     public synchronized void routeDown() {
         setAdbOverWifi(false, "", false);
+        guardClientWlanEgress(false);
         String srcPrio = String.valueOf(HOME_SOURCE_PRIO);
         for (int i = 0; i < 4; i++) {
             if (execCode("ip", "rule", "del", "priority", srcPrio) != 0) break;
@@ -232,6 +237,110 @@ public final class HomeWifiRouter {
         activeAppliedSignature = "";
         java.io.File lf = new java.io.File("/data/hmgapi/wifi/lease");
         if (lf.isFile()) lf.delete();
+    }
+
+    /**
+     * Guards {@code wlan0} egress in {@code mangle POSTROUTING} ({@link #CHAIN_HOMEWLAN}) while
+     * station Wi-Fi is active (including the initial DHCP window before {@link #routeUp} moves
+     * {@code wlan0}'s default route out of the {@code main} table into {@code table 95}).
+     *
+     * <p>Allows all local/private/CGNAT/multicast/broadcast LAN subnets, DHCP, Wireless ADB
+     * ({@code :5555}), core system/root/shell/wifi/dhcp UIDs, {@code 0x2951} marked packets,
+     * {@code gid 2951} Home Wi-Fi mod services, and registered HMG-API mod app UIDs, while
+     * dropping opportunistic WAN checks from non-HMG-API third-party apps (e.g. {@code com.nemesis.manager}
+     * {@code UpdateService}). Removed cleanly whenever client Wi-Fi stops or Projection SoftAP resumes.</p>
+     */
+    public synchronized void guardClientWlanEgress(boolean enable) {
+        if (!enable) {
+            activeWlanGuardSig = "";
+            if (execCode("iptables", "-t", "mangle", "-S", CHAIN_HOMEWLAN) == 0) {
+                for (int i = 0; i < 4; i++) {
+                    if (execCode("iptables", "-t", "mangle", "-D", "POSTROUTING",
+                            "-o", IFACE, "-j", CHAIN_HOMEWLAN) != 0) {
+                        break;
+                    }
+                }
+                execCode("iptables", "-t", "mangle", "-F", CHAIN_HOMEWLAN);
+                execCode("iptables", "-t", "mangle", "-X", CHAIN_HOMEWLAN);
+            }
+            return;
+        }
+
+        List<String> modUids = resolveRegisteredHmgApiModUids();
+        StringBuilder sigSb = new StringBuilder("up");
+        for (int i = 0; i < modUids.size(); i++) {
+            sigSb.append(',').append(modUids.get(i));
+        }
+        String sig = sigSb.toString();
+        boolean jumpPresent = execCode("iptables", "-t", "mangle", "-C", "POSTROUTING",
+                "-o", IFACE, "-j", CHAIN_HOMEWLAN) == 0;
+        if (jumpPresent && sig.equals(activeWlanGuardSig)) {
+            return;
+        }
+
+        execCode("iptables", "-t", "mangle", "-N", CHAIN_HOMEWLAN);
+        execCode("iptables", "-t", "mangle", "-F", CHAIN_HOMEWLAN);
+        for (String lanCidr : new String[] {
+                "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                "169.254.0.0/16", "224.0.0.0/4", "255.255.255.255/32" }) {
+            execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-d", lanCidr, "-j", "ACCEPT");
+        }
+        execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-p", "udp", "--dport", "67:68", "-j", "ACCEPT");
+        execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-p", "tcp", "--sport", String.valueOf(ADB_PORT), "-j", "ACCEPT");
+        execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-m", "mark", "--mark", HOME_MARK_HEX, "-j", "ACCEPT");
+        execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-m", "owner", "--gid-owner", String.valueOf(HOME_GID), "-j", "ACCEPT");
+        for (String sysUid : new String[] { "0", "1000", "1010", "1014", "1051", "2000" }) {
+            execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-m", "owner", "--uid-owner", sysUid, "-j", "ACCEPT");
+        }
+        for (int i = 0; i < modUids.size(); i++) {
+            execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN,
+                    "-m", "owner", "--uid-owner", modUids.get(i), "-j", "ACCEPT");
+        }
+        execCode("iptables", "-t", "mangle", "-A", CHAIN_HOMEWLAN, "-j", "DROP");
+
+        if (!jumpPresent) {
+            execCode("iptables", "-t", "mangle", "-A", "POSTROUTING", "-o", IFACE, "-j", CHAIN_HOMEWLAN);
+        }
+        activeWlanGuardSig = sig;
+    }
+
+    static List<String> resolveRegisteredHmgApiModUids() {
+        Set<String> pkgs = new LinkedHashSet<String>();
+        String rootEnv = System.getenv("HMGAPI_ROOT");
+        String rootPrefix = (rootEnv != null && !rootEnv.isEmpty()) ? rootEnv : "";
+        java.io.File appsTxt = new java.io.File(rootPrefix + "/data/hmgapi/state/apps.txt");
+        if (appsTxt.isFile()) {
+            try {
+                for (String line : HomeWifiStore.readText(appsTxt).split("\n")) {
+                    String t = line.trim();
+                    if (t.isEmpty()) continue;
+                    int sp = t.indexOf(' ');
+                    String pkg = (sp > 0 ? t.substring(0, sp) : t).trim();
+                    if (!pkg.isEmpty()) pkgs.add(pkg);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (pkgs.isEmpty()) return new ArrayList<String>(0);
+
+        String pkgListEnv = System.getenv("HMGAPI_PACKAGES");
+        java.io.File pkgList = new java.io.File(
+                (pkgListEnv != null && !pkgListEnv.isEmpty()) ? pkgListEnv : (rootPrefix + "/data/system/packages.list"));
+        Set<String> uids = new LinkedHashSet<String>();
+        if (pkgList.isFile()) {
+            try {
+                for (String line : HomeWifiStore.readText(pkgList).split("\n")) {
+                    String t = line.trim();
+                    if (t.isEmpty()) continue;
+                    String[] parts = t.split("\\s+");
+                    if (parts.length >= 2 && pkgs.contains(parts[0]) && parts[1].matches("[0-9]+")) {
+                        uids.add(parts[1]);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new ArrayList<String>(uids);
     }
 
     /**
