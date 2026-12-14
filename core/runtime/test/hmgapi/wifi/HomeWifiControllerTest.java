@@ -58,6 +58,8 @@ public final class HomeWifiControllerTest {
         testDriverEntryGraceProjectionPreStartAndBootSoftApSelfHeal();
         testRemoteClimateIgnitionGuardAndTcuWakeClassification();
         testHomeAssistantDelegatedPeerLeaseAndSleepRequest();
+        testManualParkScanPowerOffKeepsAdmPreLatchContinuously();
+        testDisallowedDashcamContentionDuringFastConnectAndScan();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1554,6 +1556,123 @@ public final class HomeWifiControllerTest {
             Map<String, Object> sleepKa = Json.object(HomeWifiStore.readText(new File(root, "data/hmgapi/public/keepawake.json")));
             check("keepawake.json reports effectiveActive=false after sleepRequested",
                     Boolean.FALSE, sleepKa.get("effectiveActive"));
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testManualParkScanPowerOffKeepsAdmPreLatchContinuously() throws Exception {
+        File root = Files.createTempDirectory("hw-manual-park-off").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.setKeepAwakePolicy("1h", "plugged");
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 93, false, 1, 0);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+
+            // 1. User taps "Scan & Connect Now" while READY in Park, then joins & connects WorkNet (10.32.47.5)
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            ctl.handleCommand(Arrays.asList("connect", "WorkNet", "work-secret-99"));
+            int ip = ipToInt(10, 32, 47, 5);
+            int gw = ipToInt(10, 32, 47, 1);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, plat.lastEnabledNetId, "WorkNet", "aa:bb:cc:dd:ee:05",
+                    -48, 2427, ip, ip, gw, ipToInt(255, 255, 255, 0), gw, 0);
+            ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+            check("Connected to WorkNet in manual Park session", "connected", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("No parked power hold while car is ON", !plat.holdParkedPower);
+
+            // 2. User presses Power Off -> MICOM transitions ACC_ON (0) -> ADM (2) while doorsClosed=1 (offLong == false!)
+            plat.nowMs += 5000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", false, true, false, false, 93, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+
+            checkTrue("Manual Park handoff on IG_OFF immediately preserves ADM pre-latch power hold (zero PWRKEEP_STOP dip)",
+                    plat.holdParkedPower && plat.holdWifiLock);
+            check("Manual flag cleared cleanly on IG_OFF handoff",
+                    Boolean.FALSE, Json.object(ctl.statusJson()).get("manual"));
+            check("Connected phase preserved without reconnect glitch on IG_OFF",
+                    "connected", Json.object(ctl.statusJson()).get("phase"));
+
+            // 3. Driver opens door 2s later -> offLong becomes true and 1h keep-awake verdict takes over seamlessly
+            plat.nowMs += 2000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", false, true, false, false, 93, false, 0, 0);
+            ctl.tickVehicleAndHealth();
+            checkTrue("1h parked keep-awake continues holding power seamlessly on door open",
+                    plat.holdParkedPower && plat.holdWifiLock);
+            checkTrue("1h remainingSec populated on door open",
+                    ((Number) Json.object(ctl.statusJson()).get("keepAwakeRemainingSec")).intValue() > 3500);
+
+            // 4. Also verify direct 'connect SavedNet' from standby while READY in Park sets manualStartedWhilePowerOn
+            plat.nowMs += 5000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 93, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+            check("IG_ON restores standby", "standby", Json.object(ctl.statusJson()).get("phase"));
+
+            ctl.handleCommand(Arrays.asList("connect", "WorkNet"));
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            check("Direct connect in Park sets manual=true",
+                    Boolean.TRUE, Json.object(ctl.statusJson()).get("manual"));
+            plat.nowMs += 2000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", false, true, false, false, 93, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+            check("Direct connect in Park clears manual=false on IG_OFF handoff",
+                    Boolean.FALSE, Json.object(ctl.statusJson()).get("manual"));
+            checkTrue("Direct connect in Park holds ADM pre-latch power on IG_OFF",
+                    plat.holdParkedPower);
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testDisallowedDashcamContentionDuringFastConnectAndScan() throws Exception {
+        File root = Files.createTempDirectory("hw-dashcam-contention").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("HomeNet", "home-pass-123", true, "[WPA2-PSK-CCMP][ESS]", true);
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            int dashcamId = plat.upsertWifiNetwork("JsKiaEV6FITCAMX", "12345678", false, "[WPA2-PSK-CCMP][ESS]", true);
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 93, false, 1, 0);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+
+            // Start "Live Wi-Fi scan in Park" while away from HomeNet -> kicks off fast=true connect to HomeNet
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            check("Initial fast-connect targets HomeNet", "connecting", Json.object(ctl.statusJson()).get("phase"));
+
+            // Simulate fitcamx-gen5w background service forcing association to dashcam AP (SupState.COMPLETED)
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, dashcamId, "JsKiaEV6FITCAMX", "11:22:33:44:55:66",
+                    -42, 2437, 0, 0, 0, 0, 0, 0);
+            int beforeDisc = plat.disconnectCalls;
+
+            // 1. Association watchdog at +5.5s must evict COMPLETED dashcam via disconnect + settle (not no-op reconnect!)
+            plat.nowMs += 5500L;
+            plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+            checkTrue("Assoc watchdog disconnects disallowed COMPLETED dashcam AP",
+                    plat.disconnectCalls > beforeDisc && plat.disabledInRamIds.contains(Integer.valueOf(dashcamId)));
+            checkTrue("Assoc watchdog schedules ASSOC_SETTLE after evicting dashcam AP",
+                    plat.timers.containsKey(HomeWifiController.TAG_ASSOC_SETTLE));
+
+            // 2. Fast-connect fallback at +8s must NOT be fooled by SupState.COMPLETED on disallowed dashcam AP:
+            //    must drop out of fast=true immediately into scanning instead of burning 25s of ASSOC_RETRY!
+            int beforeFastDisc = plat.disconnectCalls;
+            plat.nowMs += 2500L;
+            plat.fireTimer(HomeWifiController.TAG_FAST_FALLBACK);
+            checkTrue("TAG_FAST_FALLBACK evicts disallowed dashcam AP",
+                    plat.disconnectCalls > beforeFastDisc);
+            check("TAG_FAST_FALLBACK yields immediately to scanning phase at +8s",
+                    "scanning", Json.object(ctl.statusJson()).get("phase"));
+
+            // 3. While sitting in scanning phase typing a password, maintainActiveSession evicts background dashcam hijack
+            int beforeHealthDisc = plat.disconnectCalls;
+            ctl.tickVehicleAndHealth();
+            checkTrue("Active scanning health tick evicts background dashcam association",
+                    plat.disconnectCalls > beforeHealthDisc);
         } finally {
             deleteRec(root);
         }

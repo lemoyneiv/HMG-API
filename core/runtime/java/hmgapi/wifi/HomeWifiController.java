@@ -474,7 +474,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 recordFlight("KEEPAWAKE_VERDICT", kaMsg, kaMsg, true);
             }
         } else if (!veh.isPowerOn()) {
-            lastKeepAwakeVerdict = new HomeWifiKeepAwake.Verdict(false, true, false, false, false, "off", 0, 0L);
+            boolean preLatch = !inDriverEntryGrace
+                    && shouldPreLatchAdmPower(veh, curBoot, nowElapsed, hasHomeProfile);
+            lastKeepAwakeVerdict = new HomeWifiKeepAwake.Verdict(
+                    preLatch, true, false, false, false, "off", 0, 0L);
         }
 
         if (sessionActive) {
@@ -1157,7 +1160,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
                     synchronized (HomeWifiController.this) {
                         if (!sessionActive || !isConnectingToTarget || !isFastConnecting || isPollingDhcp) return;
                         WifiPlatform.ConnectionSnapshot s = platform.getConnectionSnapshot();
-                        if (isHandshakeInFlight(s.supState) && s.supState != WifiPlatform.SupState.ASSOCIATING) {
+                        if (isDisallowedActiveSnapshot(s)) {
+                            if (s.netId != -1) platform.disableNetworkInRam(s.netId);
+                            platform.disconnect();
+                        } else if (isHandshakeInFlight(s.supState) && s.supState != WifiPlatform.SupState.ASSOCIATING) {
                             return;
                         }
                         isFastConnecting = false;
@@ -1174,6 +1180,12 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 }
             });
         }
+    }
+
+    private boolean isDisallowedActiveSnapshot(WifiPlatform.ConnectionSnapshot snap) {
+        return snap != null
+                && !WifiSecurity.isPlaceholderSsid(snap.ssid)
+                && !isAllowedForHomeWifi(snap.ssid);
     }
 
     private static boolean isHandshakeInFlight(WifiPlatform.SupState st) {
@@ -1199,14 +1211,17 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private void onAssocWatchdogFired() {
         if (!sessionActive || !isConnectingToTarget || isPollingDhcp) return;
         WifiPlatform.ConnectionSnapshot cur = platform.getConnectionSnapshot();
-        if (cur.supState == WifiPlatform.SupState.COMPLETED && isAllowedForHomeWifi(cur.ssid)) {
-            startDhcpLeasePoll(cur.ssid);
-            return;
-        }
-        if (cur.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
-                || cur.supState == WifiPlatform.SupState.GROUP_HANDSHAKE) {
-            scheduleAssocWatchdog(3500L);
-            return;
+        boolean disallowedActive = isDisallowedActiveSnapshot(cur);
+        if (!disallowedActive) {
+            if (cur.supState == WifiPlatform.SupState.COMPLETED && isAllowedForHomeWifi(cur.ssid)) {
+                startDhcpLeasePoll(cur.ssid);
+                return;
+            }
+            if (cur.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
+                    || cur.supState == WifiPlatform.SupState.GROUP_HANDSHAKE) {
+                scheduleAssocWatchdog(3500L);
+                return;
+            }
         }
 
         if (assocRetryCount >= MAX_ASSOC_RETRIES) {
@@ -1240,9 +1255,13 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 "attempt=" + assocRetryCount + "/" + MAX_ASSOC_RETRIES + " supState=" + cur.supState,
                 false);
         detail = "Retrying Wi-Fi association (" + assocRetryCount + "/" + MAX_ASSOC_RETRIES + ")…";
-        if (cur.supState == WifiPlatform.SupState.ASSOCIATING
+        if (disallowedActive
+                || cur.supState == WifiPlatform.SupState.ASSOCIATING
                 || cur.supState == WifiPlatform.SupState.ASSOCIATED
                 || cur.supState == WifiPlatform.SupState.AUTHENTICATING) {
+            if (disallowedActive && cur.netId != -1) {
+                platform.disableNetworkInRam(cur.netId);
+            }
             platform.disconnect();
             platform.scheduleDelayed(TAG_ASSOC_SETTLE, ASSOC_SETTLE_MS, new Runnable() {
                 @Override
@@ -1724,6 +1743,16 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 reclaimFromSoftApHijack("health_wifi_off");
                 return;
             }
+            if (!"connected".equals(phase) && !isPollingDhcp) {
+                WifiPlatform.ConnectionSnapshot snap = platform.getConnectionSnapshot();
+                if (isDisallowedActiveSnapshot(snap)
+                        && snap.supState != WifiPlatform.SupState.DISCONNECTED
+                        && snap.supState != WifiPlatform.SupState.INACTIVE
+                        && snap.supState != WifiPlatform.SupState.SCANNING) {
+                    if (snap.netId != -1) platform.disableNetworkInRam(snap.netId);
+                    platform.disconnect();
+                }
+            }
         }
         if ("connected".equals(phase)) {
             WifiPlatform.ConnectionSnapshot snap = platform.getConnectionSnapshot();
@@ -2054,6 +2083,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             if (!veh.isPowerOn() || veh.gearPark) {
                 if (veh.isPowerOn()) {
                     manualActive = true;
+                    manualStartedWhilePowerOn = true;
                     manualDeadlineMs = 0L;
                 }
                 enterClientSession("Connect to selected network");
