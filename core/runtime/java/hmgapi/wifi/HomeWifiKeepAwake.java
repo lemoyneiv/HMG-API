@@ -517,6 +517,7 @@ public final class HomeWifiKeepAwake {
         m.put("effectiveActive", Boolean.valueOf(v != null && v.holdPower));
         m.put("unlimited", Boolean.valueOf(v != null && v.ownUnlimited));
         m.put("cutBy12vFloor", Boolean.valueOf(v != null && v.cutBy12v));
+        m.put("awayFromHome", Boolean.valueOf(v != null && v.awayFromHome));
         m.put("pluggedIn", Boolean.valueOf(veh != null && veh.pluggedIn));
         m.put("charging", Boolean.valueOf(veh != null && veh.charging));
         m.put("bat12vSoc", Integer.valueOf(veh != null ? veh.bat12vSoc : -1));

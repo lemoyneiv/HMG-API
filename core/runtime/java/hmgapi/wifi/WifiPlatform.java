@@ -128,11 +128,20 @@ public interface WifiPlatform {
      * Returns true when direct BCM ignition=1 should promote MICOM power to "on" ~1s ahead of
      * IMicomPowerService. Locked/closed delay_mode (parked Remote Climate) stays parked until
      * a door is unlocked or opened, or IMicomPowerService transitions to ACC_ON (0).
+     *
+     * During ACC_ON (0) -> ADM (2) power-off, IMicomPowerService flips to ADM (2) up to ~1s
+     * before IBCMService.getIGNStatus() drops 1 -> 0; sawIgnOffSincePowerOn prevents promoting
+     * ADM back to "on" until ignition has actually dropped to 0 at least once since leaving ACC_ON.
      */
     static boolean shouldPromoteIgnitionToPowerOn(String power, boolean directIgnOn, int doorsLocked, int doorsClosed) {
+        return shouldPromoteIgnitionToPowerOn(power, directIgnOn, doorsLocked, doorsClosed, true);
+    }
+
+    static boolean shouldPromoteIgnitionToPowerOn(String power, boolean directIgnOn, int doorsLocked, int doorsClosed,
+                                                  boolean sawIgnOffSincePowerOn) {
         if (!directIgnOn || power == null) return false;
         if ("adm".equalsIgnoreCase(power)) {
-            return true;
+            return sawIgnOffSincePowerOn;
         }
         if ("delay_mode".equalsIgnoreCase(power) || "system_ready".equalsIgnoreCase(power)) {
             return doorsLocked == 0 || doorsClosed == 0;

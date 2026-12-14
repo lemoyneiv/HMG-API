@@ -51,6 +51,7 @@ public final class HomeWifiDaemon {
         store.importLegacyWpaSupplicantIfNeeded(new File(rootDir, "data/misc/wifi/wpa_supplicant.conf"));
 
         final AndroidWifiPlatform platform = new AndroidWifiPlatform(sysCtx, mainHandler);
+        platform.setStore(store);
         platform.setFlightLog(store.flightLog());
         final HomeWifiController controller = new HomeWifiController(store, platform);
 

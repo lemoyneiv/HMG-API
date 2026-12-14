@@ -121,6 +121,8 @@ public final class Hub {
             parking.doors[3] = rr;
             if (!java.util.Arrays.equals(was, parking.doors)) System.out.println("vehicle: doors open " + drv + " " + pas + " " + rl + " " + rr);
             step();
+            readAt.remove("doors.closed");
+            readAt.remove("parked");
         }
     }
 
@@ -130,6 +132,14 @@ public final class Hub {
             if (status != parking.power) System.out.println("vehicle: power " + Parking.powerName(status) + " (" + status + ")");
             parking.power = status;
             step();
+            String pName = Parking.powerName(status);
+            if (pName != null) {
+                values.put("power", pName);
+                readAt.put("power", android.os.SystemClock.elapsedRealtime());
+            } else {
+                readAt.remove("power");
+            }
+            readAt.remove("parked");
         }
     }
 

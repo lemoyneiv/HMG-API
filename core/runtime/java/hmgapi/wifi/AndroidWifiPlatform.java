@@ -72,14 +72,16 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private final Map<String, Runnable> scheduled = new HashMap<String, Runnable>();
 
     private volatile Events eventListener;
+    private volatile HomeWifiStore store;
     private volatile HomeWifiFlightLog flightLog;
+    private final Object pwrKeepLock = new Object();
     private boolean receiverRegistered = false;
     private WifiConfiguration savedApConfig = null;
     private WifiManager.WifiLock wifiLock = null;
     private PowerManager.WakeLock cpuWakeLock = null;
     private boolean wifiLockRecorded = false;
     private boolean wakeLockRecorded = false;
-    private boolean pwrKeepHeld = false;
+    private volatile boolean pwrKeepHeld = false;
     private boolean parkedDarkEntered = false;
     private boolean standaloneDarkBlanked = false;
     private boolean standaloneMutedAv = false;
@@ -89,7 +91,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private long lastPwrKeepAssertMs = 0L;
     private long lastStandaloneBlankBinderMs = 0L;
     private String lastPwrKeepWaitSig = "";
+    private volatile int liveMicomPwrSt = -1;
     private volatile int liveMicomIgn = -1;
+    private volatile boolean sawIgnOffWhileNotOn = true;
     private volatile int liveMicomDoorsClosed = -1;
     private volatile int liveMicomDoorsLocked = -1;
     private volatile VehicleSnapshot lastGoodVehicle = null;
@@ -98,6 +102,14 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private final File peerOpenLinkLeaseFile = new File("/data/hmgapi/public/openlink-keepawake.json");
 
     private final Runnable vehiclePushWakeRunnable = new Runnable() {
+        @Override
+        public void run() {
+            Events ev = eventListener;
+            if (ev != null) ev.onVehicleSignalChanged();
+        }
+    };
+
+    private final Runnable vehiclePushWakeFollowUpRunnable = new Runnable() {
         @Override
         public void run() {
             Events ev = eventListener;
@@ -266,10 +278,55 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         handler.post(vehiclePushWakeRunnable);
     }
 
+    private void triggerVehiclePushWakeWithFollowUp() {
+        triggerVehiclePushWake();
+        handler.removeCallbacks(vehiclePushWakeFollowUpRunnable);
+        handler.postDelayed(vehiclePushWakeFollowUpRunnable, 150L);
+    }
+
+    private boolean shouldFastPreLatchAdm() {
+        VehicleSnapshot prev = lastGoodVehicle;
+        if (prev != null) {
+            if (prev.saver12v) return false;
+            int floor = prev.pluggedIn ? HomeWifiKeepAwake.MIN_12V_PLUGGED_IDLE : HomeWifiKeepAwake.MIN_12V_UNPLUGGED;
+            if (!prev.charging && prev.bat12vSoc >= 0 && prev.bat12vSoc < floor) return false;
+        }
+        if (isPeerOpenLinkHoldingPower()) return true;
+        HomeWifiStore st = this.store;
+        if (st == null || !st.hasUsableHomeProfile()) return false;
+        boolean plugged = prev != null && prev.pluggedIn;
+        String code = plugged
+                ? HomeWifiKeepAwake.normalizePluggedCode(st.getKeepAwakePlugged())
+                : HomeWifiKeepAwake.normalizeUnpluggedCode(st.getKeepAwakeUnplugged());
+        return !"off".equals(code);
+    }
+
+    private void fastPreLatchAdmOnBinderCallback(Object pwrSvc) {
+        if (pwrSvc == null) return;
+        synchronized (pwrKeepLock) {
+            if (pwrKeepHeld || !shouldFastPreLatchAdm()) return;
+            try {
+                boolean prepOff = false;
+                try {
+                    prepOff = Boolean.TRUE.equals(pwrSvc.getClass().getMethod("isPreparingSystemOff").invoke(pwrSvc));
+                } catch (Throwable ignored) {
+                }
+                if (prepOff) return;
+                pwrSvc.getClass().getMethod("requestPwrKeepStart", int.class).invoke(pwrSvc, Integer.valueOf(1));
+                pwrKeepHeld = true;
+                lastPwrKeepAssertMs = elapsedRealtimeMs();
+                lastPwrKeepWaitSig = "";
+                recordPlatformFlight("PWRKEEP_PRELATCH", "pwrSt=2 via=onPowerStatusChanged", false);
+                log("Fast-pre-latched MICOM PwrKeep(1) on ADM callback");
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private void ensureMicomVehiclePushListeners() {
         if (micomPwrListener == null) {
             try {
-                Object svc = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
+                final Object svc = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
                 if (svc != null) {
                     final String desc = "com.hkmc.power.IMicomPowerStatusListener";
                     Class<?> ifaceCls = Class.forName(desc);
@@ -285,7 +342,22 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                                 if (reply != null) reply.writeString(desc);
                                 return true;
                             }
-                            if (code == txChanged || code == txPrepOff || code == txSysOff) {
+                            if (code == txChanged) {
+                                try {
+                                    data.enforceInterface(desc);
+                                    if (data.dataAvail() >= 4) {
+                                        int pSt = data.readInt();
+                                        liveMicomPwrSt = pSt;
+                                        if (pSt == 0) {
+                                            sawIgnOffWhileNotOn = false;
+                                        } else if (pSt == 2) {
+                                            fastPreLatchAdmOnBinderCallback(svc);
+                                        }
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                                triggerVehiclePushWakeWithFollowUp();
+                            } else if (code == txPrepOff || code == txSysOff) {
                                 triggerVehiclePushWake();
                             }
                             if (reply != null) answerMicomBinderSafe(data, reply);
@@ -351,7 +423,12 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                                     data.enforceInterface(desc);
                                     if (data.dataAvail() >= 4) {
                                         int ign = data.readInt();
-                                        if (ign == 0 || ign == 1) liveMicomIgn = ign;
+                                        if (ign == 0 || ign == 1) {
+                                            liveMicomIgn = ign;
+                                            if (ign == 0 && liveMicomPwrSt != 0) {
+                                                sawIgnOffWhileNotOn = true;
+                                            }
+                                        }
                                     }
                                     triggerVehiclePushWake();
                                 } else if (code == txAcc) {
@@ -384,16 +461,21 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 if (ign instanceof Boolean) {
                     boolean on = ((Boolean) ign).booleanValue();
                     liveMicomIgn = on ? 1 : 0;
+                    if (!on && liveMicomPwrSt != 0) sawIgnOffWhileNotOn = true;
                     return on;
                 }
                 if (ign instanceof Number) {
                     int v = ((Number) ign).intValue();
-                    if (v == 0 || v == 1) liveMicomIgn = v;
+                    if (v == 0 || v == 1) {
+                        liveMicomIgn = v;
+                        if (v == 0 && liveMicomPwrSt != 0) sawIgnOffWhileNotOn = true;
+                    }
                     return v == 1;
                 }
             }
         } catch (Throwable ignored) {
         }
+        if (liveMicomIgn == 0 && liveMicomPwrSt != 0) sawIgnOffWhileNotOn = true;
         return liveMicomIgn == 1;
     }
 
@@ -464,19 +546,22 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             if (liveMicomDoorsClosed == 0 || (doorsClosed < 0 && liveMicomDoorsClosed >= 0)) {
                 doorsClosed = liveMicomDoorsClosed;
             }
-            if (power.isEmpty()) {
-                power = readDirectMicomPowerNameFallback();
+            String directPower = readDirectMicomPowerName();
+            if (!directPower.isEmpty()) {
+                // Always prefer uncached IMicomPowerService.getPowerStatus() over @hmgapi-vehicle's
+                // 500ms freshness cache so ACC_ON (0) -> ADM (2) is observed with 0ms latency.
+                power = directPower;
             }
             // On Gen5W, BCM.onIgnitionChanged(1) arrives ~1.0s before IMicomPowerService transitions
-            // power from "adm" (2) to "on" (0). Promoting power="on" immediately on ign==1 prevents
-            // misclassifying the car as still parked away-from-home and restores Mode 2 SoftAP right away,
-            // while keeping locked/closed delay_mode (parked Remote Climate) in parked standby.
+            // power from "adm" (2) to "on" (0). Promoting power="on" immediately on ign==1 (once ign
+            // has dropped to 0 at least once since leaving ACC_ON) restores Mode 2 SoftAP right away,
+            // while never promoting "adm" back to "on" during ACC_ON -> ADM power-off lag.
             if ((liveMicomIgn == 1
                     || "adm".equalsIgnoreCase(power)
                     || "delay_mode".equalsIgnoreCase(power)
                     || "system_ready".equalsIgnoreCase(power))
                     && WifiPlatform.shouldPromoteIgnitionToPowerOn(
-                            power, isDirectMicomIgnitionOn(), liveMicomDoorsLocked, doorsClosed)) {
+                            power, isDirectMicomIgnitionOn(), liveMicomDoorsLocked, doorsClosed, sawIgnOffWhileNotOn)) {
                 power = "on";
                 parked = false;
             }
@@ -489,11 +574,11 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             return snap;
         } catch (Exception e) {
             VehicleSnapshot prev = lastGoodVehicle;
-            String directPower = readDirectMicomPowerNameFallback();
+            String directPower = readDirectMicomPowerName();
             int fallbackDoorsClosed = liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : (prev != null ? prev.doorsClosed : -1);
             int fallbackDoorsLocked = liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : (prev != null ? prev.doorsLocked : -1);
             if (WifiPlatform.shouldPromoteIgnitionToPowerOn(
-                    directPower, isDirectMicomIgnitionOn(), fallbackDoorsLocked, fallbackDoorsClosed)) {
+                    directPower, isDirectMicomIgnitionOn(), fallbackDoorsLocked, fallbackDoorsClosed, sawIgnOffWhileNotOn)) {
                 directPower = "on";
             }
             if (!directPower.isEmpty()) {
@@ -528,21 +613,41 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
     }
 
+    private String readDirectMicomPowerName() {
+        try {
+            Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
+            if (pwr == null) return "";
+            Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
+            int p = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
+            if (p >= 0) {
+                liveMicomPwrSt = p;
+                if (p == 0) sawIgnOffWhileNotOn = false;
+            }
+            return micomPowerCodeToName(p);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static String micomPowerCodeToName(int p) {
+        switch (p) {
+            case 0: return "on";
+            case 1: return "logic_on";
+            case 2: return "adm";
+            case 6: return "delay_mode";
+            case 7: return "preparing_off";
+            case 255: return "off";
+            default: return "";
+        }
+    }
+
     private static String readDirectMicomPowerNameFallback() {
         try {
             Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
             if (pwr == null) return "";
             Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
             int p = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
-            switch (p) {
-                case 0: return "on";
-                case 1: return "logic_on";
-                case 2: return "adm";
-                case 6: return "delay_mode";
-                case 7: return "preparing_off";
-                case 255: return "off";
-                default: return "";
-            }
+            return micomPowerCodeToName(p);
         } catch (Throwable ignored) {
             return "";
         }
@@ -666,6 +771,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
     }
 
+    public void setStore(HomeWifiStore store) {
+        this.store = store;
+    }
+
     public void setFlightLog(HomeWifiFlightLog log) {
         this.flightLog = log;
     }
@@ -707,37 +816,39 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             wakeLockRecorded = wakeNow;
             recordPlatformFlight("OS_LOCKS", "wifiLock=" + wifiNow + " wakeLock=" + wakeNow, true);
         }
-        if (holdParkedPower) {
-            long now = elapsedRealtimeMs();
-            boolean darkActive = holdWifiLock || parkedDarkEntered; // false = ADM RAP pre-latch while seated; true = parked dark session
-            boolean enteringDark = darkActive && !parkedDarkEntered;
-            if (!pwrKeepHeld || enteringDark || (now - lastPwrKeepAssertMs) >= PWRKEEP_REFRESH_MS) {
-                boolean isRefresh = pwrKeepHeld && !enteringDark;
-                if (assertMicomPwrKeepDarkSafe(isRefresh, darkActive)) {
-                    if (!pwrKeepHeld) {
-                        log("Acquired MICOM PwrKeep(1) (" + (darkActive ? "parked dark" : "ADM pre-latch") + ")");
+        synchronized (pwrKeepLock) {
+            if (holdParkedPower) {
+                long now = elapsedRealtimeMs();
+                boolean darkActive = holdWifiLock || parkedDarkEntered; // false = ADM RAP pre-latch while seated; true = parked dark session
+                boolean enteringDark = darkActive && !parkedDarkEntered;
+                if (!pwrKeepHeld || enteringDark || (now - lastPwrKeepAssertMs) >= PWRKEEP_REFRESH_MS) {
+                    boolean isRefresh = pwrKeepHeld && !enteringDark;
+                    if (assertMicomPwrKeepDarkSafe(isRefresh, darkActive)) {
+                        if (!pwrKeepHeld) {
+                            log("Acquired MICOM PwrKeep(1) (" + (darkActive ? "parked dark" : "ADM pre-latch") + ")");
+                        }
+                        pwrKeepHeld = true;
+                        if (darkActive) parkedDarkEntered = true;
+                        lastPwrKeepAssertMs = now;
                     }
-                    pwrKeepHeld = true;
-                    if (darkActive) parkedDarkEntered = true;
-                    lastPwrKeepAssertMs = now;
+                } else if (darkActive && !isPeerManagingOwnHardware()) {
+                    enforceStandaloneDarkBlankingQuietly();
                 }
-            } else if (darkActive && !isPeerManagingOwnHardware()) {
-                enforceStandaloneDarkBlankingQuietly();
-            }
-        } else {
-            lastPwrKeepWaitSig = "";
-            boolean wasDark = parkedDarkEntered;
-            parkedDarkEntered = false;
-            if (pwrKeepHeld) {
-                pwrKeepHeld = false;
-                lastPwrKeepAssertMs = 0L;
-                if (!isPeerManagingOwnHardware()) {
-                    String stopDetail = releaseMicomPwrKeepWhenReady(wasDark, 0);
-                    recordPlatformFlight("PWRKEEP_STOP", "peerHold=false " + stopDetail, true);
-                    log("Released parked MICOM PwrKeep(1) (" + stopDetail + ")");
-                } else {
-                    recordPlatformFlight("PWRKEEP_DEFER_PEER", "peerHold=true", true);
-                    log("Deferred MICOM PwrKeepStop(1) to active OpenLink lease");
+            } else {
+                lastPwrKeepWaitSig = "";
+                boolean wasDark = parkedDarkEntered;
+                parkedDarkEntered = false;
+                if (pwrKeepHeld) {
+                    pwrKeepHeld = false;
+                    lastPwrKeepAssertMs = 0L;
+                    if (!isPeerManagingOwnHardware()) {
+                        String stopDetail = releaseMicomPwrKeepWhenReady(wasDark, 0);
+                        recordPlatformFlight("PWRKEEP_STOP", "peerHold=false " + stopDetail, true);
+                        log("Released parked MICOM PwrKeep(1) (" + stopDetail + ")");
+                    } else {
+                        recordPlatformFlight("PWRKEEP_DEFER_PEER", "peerHold=true", true);
+                        log("Deferred MICOM PwrKeepStop(1) to active OpenLink lease");
+                    }
                 }
             }
         }
@@ -820,6 +931,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 } catch (Throwable ignored) {
                 }
             }
+            if (!ignOn && pwrSt != 0) {
+                sawIgnOffWhileNotOn = true;
+            }
 
             boolean avOff = false;
             try {
@@ -838,7 +952,11 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             String stateSummary = "pwrSt=" + pwrSt + " admSt=" + admSt + " prepOff=" + prepOff
                     + " ign=" + ignOn + " avOff=" + avOff + " bs=" + bsShown + " dark=" + darkSessionActive;
 
-            if (pwrSt == 0 || ignOn) {
+            // Allow seated ADM (pwrSt==2, !darkSessionActive, !sawIgnOffWhileNotOn) pre-latch even while
+            // IBCMService.getIGNStatus() is still dropping 1 -> 0 immediately after pressing Power OFF.
+            boolean blockOnIgn = (pwrSt == 0)
+                    || (ignOn && (darkSessionActive || pwrSt != 2 || sawIgnOffWhileNotOn));
+            if (blockOnIgn) {
                 String sig = "ign_active|" + stateSummary;
                 if (!sig.equals(lastPwrKeepWaitSig)) {
                     lastPwrKeepWaitSig = sig;

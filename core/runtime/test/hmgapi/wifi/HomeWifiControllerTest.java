@@ -1301,6 +1301,10 @@ public final class HomeWifiControllerTest {
                     plat.wifiState == WifiPlatform.WIFI_STATE_DISABLED && !plat.holdParkedPower);
             check("Silent delay_mode wake enters sleep phase",
                     "sleep", Json.object(ctl.statusJson()).get("phase"));
+            Map<String, Object> silentKa = Json.object(
+                    HomeWifiStore.readText(new File(root, "data/hmgapi/public/keepawake.json")));
+            check("Silent delay_mode wake publishes awayFromHome=true in keepawake.json for peer mods",
+                    Boolean.TRUE, silentKa.get("awayFromHome"));
         } finally {
             deleteRec(root);
         }
@@ -1435,9 +1439,14 @@ public final class HomeWifiControllerTest {
     }
 
     private static void testRemoteClimateIgnitionGuardAndTcuWakeClassification() throws Exception {
-        // 1. Ignition promotion guard: ADM always promotes on ign=1, locked/closed delay_mode stays parked
-        checkTrue("ADM promotes ign=1 to power=on even with doors locked",
-                WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 1, 1));
+        // 1. Ignition promotion guard: ADM promotes ign=1 ONLY after ign has dropped to 0 since leaving power=on,
+        //    so ACC_ON (0) -> ADM (2) power-off never mis-promotes back to "on" while BCM getIGNStatus() lags!
+        checkTrue("ADM does NOT promote lagging ign=1 during ACC_ON -> ADM power-off (sawIgnOffSincePowerOn=false)",
+                !WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 1, 1, false)
+                        && !WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 0, 0, false));
+        checkTrue("ADM promotes ign=1 to power=on once ign dropped to 0 while parked (sawIgnOffSincePowerOn=true)",
+                WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 1, 1, true)
+                        && WifiPlatform.shouldPromoteIgnitionToPowerOn("adm", true, 1, 1));
         checkTrue("Locked+closed delay_mode (Remote Climate) does NOT promote ign=1 to power=on",
                 !WifiPlatform.shouldPromoteIgnitionToPowerOn("delay_mode", true, 1, 1));
         checkTrue("Cold-boot delay_mode with unknown lock state does NOT prematurely promote ign=1",
