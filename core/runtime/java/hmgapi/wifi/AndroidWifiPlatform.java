@@ -75,6 +75,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private volatile HomeWifiStore store;
     private volatile HomeWifiFlightLog flightLog;
     private final Object pwrKeepLock = new Object();
+    private final Object apTransitionLock = new Object();
+    private long apTransitionGen = 0L;
+    private Thread pendingApRestoreThread = null;
     private boolean receiverRegistered = false;
     private WifiConfiguration savedApConfig = null;
     private WifiManager.WifiLock wifiLock = null;
@@ -229,6 +232,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     public void close() {
         setSessionLocks(false, false);
         router.awaitPendingAdbTransition(1500L);
+        awaitPendingApRestore(3000L);
         if (context != null && receiverRegistered) {
             try {
                 context.unregisterReceiver(wifiReceiver);
@@ -241,6 +245,38 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 handler.removeCallbacks(r);
             }
             scheduled.clear();
+        }
+    }
+
+    private void cancelPendingApRestore() {
+        Thread prev;
+        synchronized (apTransitionLock) {
+            apTransitionGen++;
+            prev = pendingApRestoreThread;
+            pendingApRestoreThread = null;
+        }
+        if (prev != null && prev != Thread.currentThread()) {
+            prev.interrupt();
+        }
+    }
+
+    private boolean isApTransitionCurrent(long gen) {
+        synchronized (apTransitionLock) {
+            return apTransitionGen == gen;
+        }
+    }
+
+    private void awaitPendingApRestore(long timeoutMs) {
+        Thread t;
+        synchronized (apTransitionLock) {
+            t = pendingApRestoreThread;
+        }
+        if (t != null && t != Thread.currentThread()) {
+            try {
+                t.join(Math.max(1L, timeoutMs));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -746,6 +782,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public boolean disableSoftAp(int currentMode) {
+        cancelPendingApRestore();
         if (savedApConfig == null) {
             captureSoftApConfig();
         }
@@ -760,6 +797,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public void stopClientWifiOnly() {
+        cancelPendingApRestore();
         router.guardClientWlanEgress(false);
         try {
             if (wifiManager != null) {
@@ -1365,12 +1403,15 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     }
 
     @Override
-    public boolean restoreSoftAp(int mode) {
+    public boolean restoreSoftAp(final int mode) {
         router.guardClientWlanEgress(false);
         if (getWifiState() == WIFI_STATE_DISABLED
                 && getSoftApState() == AP_STATE_ENABLED
                 && getSoftApMode() == mode) {
             return true;
+        }
+        if (savedApConfig == null) {
+            captureSoftApConfig();
         }
         if (getWifiState() != WIFI_STATE_DISABLED) {
             try {
@@ -1379,26 +1420,70 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 } else if (iWifiManager != null) {
                     iWifiManager.getClass().getMethod("setWifiEnabled", boolean.class).invoke(iWifiManager, false);
                 }
-                for (int t = 0; t < 24; t++) {
-                    if (getWifiState() == WIFI_STATE_DISABLED) break;
-                    Thread.sleep(150);
-                }
             } catch (Throwable ignored) {
             }
         }
+        final long myGen;
+        Thread prev;
+        Thread worker;
+        synchronized (apTransitionLock) {
+            myGen = ++apTransitionGen;
+            prev = pendingApRestoreThread;
+            worker = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        restoreSoftApBlocking(mode, myGen);
+                    } finally {
+                        synchronized (apTransitionLock) {
+                            if (pendingApRestoreThread == Thread.currentThread()) {
+                                pendingApRestoreThread = null;
+                            }
+                        }
+                    }
+                }
+            }, "homewifi-ap-restore");
+            worker.setDaemon(true);
+            pendingApRestoreThread = worker;
+        }
+        if (prev != null && prev != Thread.currentThread()) {
+            prev.interrupt();
+        }
+        worker.start();
+        return true;
+    }
+
+    private boolean restoreSoftApBlocking(int mode, long gen) {
+        if (!isApTransitionCurrent(gen)) return false;
+        if (getWifiState() != WIFI_STATE_DISABLED) {
+            try {
+                for (int t = 0; t < 24; t++) {
+                    if (!isApTransitionCurrent(gen)) return false;
+                    if (getWifiState() == WIFI_STATE_DISABLED) break;
+                    Thread.sleep(150);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        if (!isApTransitionCurrent(gen)) return false;
         if (getSoftApState() == AP_STATE_ENABLED && getSoftApMode() == mode) {
             return true;
         }
         if (getSoftApState() == AP_STATE_DISABLING) {
             try {
                 for (int t = 0; t < 24; t++) {
+                    if (!isApTransitionCurrent(gen)) return false;
                     if (getSoftApState() != AP_STATE_DISABLING) break;
                     Thread.sleep(150);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                return false;
             }
         }
+        if (!isApTransitionCurrent(gen)) return false;
 
         boolean ok = false;
         if (mode == 2) {
@@ -1407,6 +1492,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             if (ok) {
                 try {
                     for (int t = 0; t < 6; t++) {
+                        if (!isApTransitionCurrent(gen)) return false;
                         int st = getSoftApState();
                         if (st == AP_STATE_ENABLED) return true;
                         if (st == AP_STATE_ENABLING) break;
@@ -1414,8 +1500,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    return false;
                 }
             }
+            if (!isApTransitionCurrent(gen)) return false;
             if (getSoftApState() != AP_STATE_ENABLED && getSoftApState() != AP_STATE_ENABLING) {
                 if (savedApConfig == null) captureSoftApConfig();
                 WifiConfiguration conf = savedApConfig;
@@ -1434,11 +1522,13 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
         try {
             for (int t = 0; t < 26; t++) {
+                if (!isApTransitionCurrent(gen)) return false;
                 if (getSoftApState() == AP_STATE_ENABLED) return true;
                 Thread.sleep(150);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            return false;
         }
         return ok;
     }
@@ -1485,6 +1575,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
 
     @Override
     public boolean setWifiEnabled(boolean enabled) {
+        if (enabled) {
+            cancelPendingApRestore();
+        }
         router.guardClientWlanEgress(enabled);
         if (wifiManager != null) {
             try {

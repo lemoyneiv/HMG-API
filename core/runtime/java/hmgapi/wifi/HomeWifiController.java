@@ -1085,10 +1085,14 @@ public final class HomeWifiController implements WifiPlatform.Events {
     }
 
     private void connectToProfile(String ssid, boolean fastPath) {
-        connectToProfile(ssid, fastPath, false);
+        connectToProfile(ssid, fastPath, false, false);
     }
 
     private void connectToProfile(String ssid, boolean fastPath, boolean forceCredUpdate) {
+        connectToProfile(ssid, fastPath, forceCredUpdate, false);
+    }
+
+    private void connectToProfile(String ssid, boolean fastPath, boolean forceCredUpdate, boolean forceReconnect) {
         String clean = WifiSecurity.cleanSsid(ssid);
         HomeWifiStore.Profile p = store.findProfile(clean);
         HomeWifiStore.SeenNetwork sr = findScan(clean);
@@ -1126,10 +1130,18 @@ public final class HomeWifiController implements WifiPlatform.Events {
         handshakeDropCount = 0;
 
         WifiPlatform.ConnectionSnapshot cur = platform.getConnectionSnapshot();
-        boolean alreadyAssociating = clean.equalsIgnoreCase(cur.ssid) && isHandshakeInFlight(cur.supState);
+        boolean alreadyAssociating = !forceReconnect
+                && clean.equalsIgnoreCase(cur.ssid)
+                && isHandshakeInFlight(cur.supState);
         if (!alreadyAssociating) {
+            boolean unwedgeInFlight = isHandshakeInFlight(cur.supState)
+                    && (cur.supState != WifiPlatform.SupState.COMPLETED || !clean.equalsIgnoreCase(cur.ssid));
+            if (unwedgeInFlight) {
+                platform.disconnect();
+            }
             platform.enableOnlyNetwork(netId);
-            if (cur.supState == WifiPlatform.SupState.DISCONNECTED
+            if (unwedgeInFlight
+                    || cur.supState == WifiPlatform.SupState.DISCONNECTED
                     || cur.supState == WifiPlatform.SupState.INACTIVE
                     || cur.supState == WifiPlatform.SupState.DORMANT
                     || cur.supState == WifiPlatform.SupState.SCANNING) {
@@ -1751,6 +1763,18 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         && snap.supState != WifiPlatform.SupState.SCANNING) {
                     if (snap.netId != -1) platform.disableNetworkInRam(snap.netId);
                     platform.disconnect();
+                } else if (snap.supState == WifiPlatform.SupState.COMPLETED
+                        && !WifiSecurity.isPlaceholderSsid(snap.ssid)
+                        && isAllowedForHomeWifi(snap.ssid)) {
+                    startDhcpLeasePoll(snap.ssid);
+                    return;
+                } else if (!isConnectingToTarget && isHandshakeInFlight(snap.supState)) {
+                    String cand = !WifiSecurity.isPlaceholderSsid(snap.ssid)
+                            ? snap.ssid
+                            : (pinnedSsid != null ? pinnedSsid : (targetSsid == null ? "" : targetSsid));
+                    if (!cand.isEmpty() && isAllowedForHomeWifi(cand)) {
+                        adoptInFlightAssociation(cand, snap, false);
+                    }
                 }
             }
         }
@@ -1768,8 +1792,15 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 connectedSsid = "";
                 connectedIp = "";
                 connectedGateway = "";
-                phase = "scanning";
                 store.writePublicStatus("searching", 0, 0);
+                if (isHandshakeInFlight(snap.supState)) {
+                    String roamSsid = !WifiSecurity.isPlaceholderSsid(snap.ssid) ? snap.ssid : lostSsid;
+                    if (!roamSsid.isEmpty() && isAllowedForHomeWifi(roamSsid)
+                            && adoptInFlightAssociation(roamSsid, snap, true)) {
+                        return;
+                    }
+                }
+                phase = "scanning";
                 startScanLoop();
                 platform.startScan();
                 updateScanningStatus();
@@ -1791,6 +1822,36 @@ public final class HomeWifiController implements WifiPlatform.Events {
             detail = buildConnectedDetail();
             store.writePublicStatus("up", connectedRssi, connectedFreq);
         }
+    }
+
+    private boolean adoptInFlightAssociation(String rawSsid, WifiPlatform.ConnectionSnapshot snap, boolean isReconnect) {
+        String clean = WifiSecurity.cleanSsid(rawSsid);
+        if (clean.isEmpty()) return false;
+        int netId = snap.netId;
+        if (netId == -1) {
+            WifiPlatform.ConfiguredNet cnet = findConfiguredNet(clean);
+            if (cnet != null) netId = cnet.netId;
+        }
+        if (netId == -1) return false;
+        stopScanLoop();
+        targetSsid = clean;
+        targetNetId = netId;
+        isConnectingToTarget = true;
+        isFastConnecting = false;
+        connectStartMs = platform.elapsedRealtimeMs();
+        assocRetryCount = 0;
+        authErrorCount = 0;
+        handshakeSeen = snap.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
+                || snap.supState == WifiPlatform.SupState.GROUP_HANDSHAKE;
+        handshakeDropCount = 0;
+        phase = handshakeSeen
+                || snap.supState == WifiPlatform.SupState.ASSOCIATED
+                || snap.supState == WifiPlatform.SupState.AUTHENTICATING
+                ? "authenticating" : "connecting";
+        headline = (isReconnect ? "Reconnecting to " : "Connecting to ") + clean + "…";
+        detail = isReconnect ? "Re-associating with access point…" : "Associating with access point…";
+        scheduleAssocWatchdog(ASSOC_WATCHDOG_MS);
+        return true;
     }
 
     private String buildConnectedDetail() {
@@ -1999,7 +2060,26 @@ public final class HomeWifiController implements WifiPlatform.Events {
             return new CmdResult(2, "Enter 1 to 240 minutes, or 0 for no time limit while in Park.\n");
         }
         if (sessionActive && explicitScan) {
+            pausedAutoLower.clear();
             if (platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED) {
+                if (!"connected".equals(phase) && !isPollingDhcp) {
+                    WifiPlatform.ConnectionSnapshot snap = platform.getConnectionSnapshot();
+                    if (snap.supState == WifiPlatform.SupState.COMPLETED
+                            && !WifiSecurity.isPlaceholderSsid(snap.ssid)
+                            && isAllowedForHomeWifi(snap.ssid)) {
+                        startDhcpLeasePoll(snap.ssid);
+                        return new CmdResult(0, "Connected to \"" + snap.ssid + "\"; obtaining IP address…\n");
+                    }
+                    if (snap.supState == WifiPlatform.SupState.ASSOCIATING
+                            && (!isConnectingToTarget || platform.elapsedRealtimeMs() - connectStartMs >= 2000L)) {
+                        isConnectingToTarget = false;
+                        isFastConnecting = false;
+                        platform.cancelScheduled(TAG_ASSOC_WATCHDOG);
+                        platform.cancelScheduled(TAG_ASSOC_SETTLE);
+                        platform.disconnect();
+                        updateScanningStatus();
+                    }
+                }
                 scanCount++;
                 platform.startScan();
             }
@@ -2058,7 +2138,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         platform.upsertWifiNetwork(p.ssid, p.psk, p.open, p.capabilities, hasExplicitPsk);
                     }
                     if (!"connected".equals(phase) && !isConnectingToTarget) {
-                        connectToProfile(clean, false, hasExplicitPsk);
+                        connectToProfile(clean, false, hasExplicitPsk, false);
                     }
                 }
                 return new CmdResult(0, "Saved \"" + clean + "\" for Home Wi-Fi.\n");
@@ -2073,7 +2153,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         connectedSsid = "";
                         connectedIp = "";
                     }
-                    connectToProfile(clean, false, hasExplicitPsk);
+                    connectToProfile(clean, false, hasExplicitPsk, true);
                 }
                 return new CmdResult(0, "Connecting to \"" + clean + "\"…\n");
             }

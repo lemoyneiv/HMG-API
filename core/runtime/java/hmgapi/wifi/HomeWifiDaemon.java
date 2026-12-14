@@ -125,7 +125,7 @@ public final class HomeWifiDaemon {
 
     private static void handleClient(LocalSocket client, HomeWifiController controller) {
         try {
-            client.setSoTimeout(5000);
+            client.setSoTimeout(8000);
             Credentials cred = client.getPeerCredentials();
             if (cred == null || cred.getUid() != 0) {
                 writeResponse(client.getOutputStream(), 13, "not allowed\n");

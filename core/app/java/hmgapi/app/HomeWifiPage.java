@@ -24,7 +24,9 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Settings > Home Wi-Fi: live connection status, interactive Park scanning & tap-to-connect,
@@ -33,6 +35,7 @@ import java.util.Set;
  */
 final class HomeWifiPage {
     private static final long POLL_INTERVAL_MS = 1500L;
+    private static final Map<String, String> MOD_NAME_CACHE = new ConcurrentHashMap<String, String>();
 
     final MainActivity a;
     final LinearLayout page;
@@ -54,6 +57,9 @@ final class HomeWifiPage {
     LinearLayout cellular;
 
     boolean pollInFlight = false;
+    boolean refreshQueued = false;
+    boolean actionInFlight = false;
+    String pendingActionLabel = "";
     boolean adbToggleInFlight = false;
     String lastControlsSig = "";
     String lastSavedSig = "";
@@ -223,7 +229,12 @@ final class HomeWifiPage {
 
         refreshNow();
         startLivePoll();
-        loadCellular();
+        page.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isPageVisible()) loadCellular();
+            }
+        }, 150L);
     }
 
     private boolean isPageVisible() {
@@ -247,8 +258,12 @@ final class HomeWifiPage {
     }
 
     void refreshNow() {
-        if (pollInFlight) return;
+        if (pollInFlight) {
+            refreshQueued = true;
+            return;
+        }
         pollInFlight = true;
+        refreshQueued = false;
         new Ui.Job<Hmgapid.Result>() {
             @Override
             Hmgapid.Result work() throws Exception {
@@ -258,12 +273,12 @@ final class HomeWifiPage {
             @Override
             void done(Hmgapid.Result r, Exception e) {
                 pollInFlight = false;
+                boolean runQueued = refreshQueued;
+                refreshQueued = false;
                 if (!isPageVisible()) return;
                 if (e != null) {
                     renderOfflineState("Cannot reach HMG-API service", Hmgapid.unreachable(e), false);
-                    return;
-                }
-                if (r.code != 0) {
+                } else if (r.code != 0) {
                     String msg = r.output.trim();
                     boolean unapplied = msg.toLowerCase().contains("isn't applied yet");
                     boolean isOff = msg.toLowerCase().contains("is off");
@@ -278,14 +293,17 @@ final class HomeWifiPage {
                     } else {
                         renderOfflineState("Home Wi-Fi unavailable", msg, false);
                     }
-                    return;
+                } else {
+                    try {
+                        JSONObject st = new JSONObject(r.output);
+                        lastStatus = st;
+                        renderLiveStatus(st);
+                    } catch (Exception parseErr) {
+                        renderOfflineState("Status unavailable", r.output.trim(), false);
+                    }
                 }
-                try {
-                    JSONObject st = new JSONObject(r.output);
-                    lastStatus = st;
-                    renderLiveStatus(st);
-                } catch (Exception parseErr) {
-                    renderOfflineState("Status unavailable", r.output.trim(), false);
+                if (runQueued && isPageVisible()) {
+                    refreshNow();
                 }
             }
         }.start(a);
@@ -342,9 +360,16 @@ final class HomeWifiPage {
         boolean active = st.optBoolean("active", false);
 
         int pillColor = Ui.GREY;
-        if ("connected".equals(phase)) pillColor = Ui.GREEN;
-        else if ("auth_failed".equals(phase) || "dhcp_timeout".equals(phase)) pillColor = Ui.ERROR;
-        else if (active) pillColor = Ui.WARN;
+        if (actionInFlight && !pendingActionLabel.isEmpty()) {
+            headline = pendingActionLabel;
+            pillColor = Ui.WARN;
+        } else if ("connected".equals(phase)) {
+            pillColor = Ui.GREEN;
+        } else if ("auth_failed".equals(phase) || "dhcp_timeout".equals(phase)) {
+            pillColor = Ui.ERROR;
+        } else if (active) {
+            pillColor = Ui.WARN;
+        }
 
         statusPillHolder.removeAllViews();
         Ui.pill(statusPillHolder, headline, pillColor);
@@ -565,7 +590,7 @@ final class HomeWifiPage {
     }
 
     private void renderControls(boolean active) {
-        String sig = active ? "active" : "standby";
+        String sig = (active ? "active" : "standby") + (actionInFlight ? "|busy" : "");
         if (sig.equals(lastControlsSig)) return;
         lastControlsSig = sig;
         controlsHolder.removeAllViews();
@@ -575,12 +600,13 @@ final class HomeWifiPage {
             LinearLayout btnRow = Ui.row(a);
             controlsHolder.addView(btnRow);
 
-            Ui.button(btnRow, "Scan & Connect Now", true, new View.OnClickListener() {
+            Button scanBtn = Ui.button(btnRow, actionInFlight ? "Working…" : "Scan & Connect Now", !actionInFlight, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     runWifiAction("scan", "0", null, false);
                 }
             });
+            scanBtn.setEnabled(!actionInFlight);
             Ui.button(btnRow, "Session Log", false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -594,19 +620,21 @@ final class HomeWifiPage {
         } else {
             LinearLayout btnRow = Ui.row(a);
             controlsHolder.addView(btnRow);
-            Ui.button(btnRow, "Rescan Networks", true, new View.OnClickListener() {
+            Button rescanBtn = Ui.button(btnRow, "Rescan Networks", !actionInFlight, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Toast.makeText(a, "Scanning for nearby Wi-Fi networks…", Toast.LENGTH_SHORT).show();
                     runWifiAction("scan", "0", null, true);
                 }
             });
-            Ui.button(btnRow, "Disconnect & Resume CarPlay / AA", false, new View.OnClickListener() {
+            rescanBtn.setEnabled(!actionInFlight);
+            Button backBtn = Ui.button(btnRow, "Disconnect & Resume CarPlay / AA", false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     runWifiAction("back", null, null, true);
                 }
             });
+            backBtn.setEnabled(!actionInFlight);
             Ui.button(btnRow, "Session Log", false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1119,7 +1147,28 @@ final class HomeWifiPage {
         }.start(a);
     }
 
+    private static String pendingLabelForAction(String verb, String arg1) {
+        if ("connect".equals(verb) && arg1 != null && !arg1.isEmpty()) return "Connecting to " + arg1 + "…";
+        if ("join".equals(verb) && arg1 != null && !arg1.isEmpty()) return "Saving " + arg1 + "…";
+        if ("back".equals(verb)) return "Disconnecting Home Wi-Fi…";
+        if ("scan".equals(verb) || "now".equals(verb)) return "Scanning for Wi-Fi networks…";
+        if ("forget".equals(verb) && arg1 != null && !arg1.isEmpty()) return "Removing " + arg1 + "…";
+        return "";
+    }
+
     private void runWifiAction(final String verb, final String arg1, final String pskOrNull, final boolean quietToastOnSuccess) {
+        String lbl = pendingLabelForAction(verb, arg1);
+        if (!lbl.isEmpty()) {
+            actionInFlight = true;
+            pendingActionLabel = lbl;
+            if (statusPillHolder != null) {
+                statusPillHolder.removeAllViews();
+                Ui.pill(statusPillHolder, lbl, Ui.WARN);
+            }
+            if (lastStatus != null && controlsHolder != null) {
+                renderControls(lastStatus.optBoolean("active", false));
+            }
+        }
         new Ui.Job<Hmgapid.Result>() {
             @Override
             Hmgapid.Result work() throws Exception {
@@ -1130,6 +1179,9 @@ final class HomeWifiPage {
 
             @Override
             void done(Hmgapid.Result r, Exception e) {
+                actionInFlight = false;
+                pendingActionLabel = "";
+                lastControlsSig = "";
                 lastSavedSig = "";
                 lastNearbySig = "";
                 refreshNow();
@@ -1191,11 +1243,17 @@ final class HomeWifiPage {
                     if (w.length < 2) continue;
                     String id = w[0];
                     boolean enabled = "enabled".equals(w[1].trim());
-                    String name = id;
-                    try {
-                        Hmgapid.Result jf = Hmgapid.call("mod-file", id, "mod.json");
-                        if (jf.code == 0) name = new JSONObject(jf.output).optString("name", id);
-                    } catch (Exception ignored) {
+                    String name = MOD_NAME_CACHE.get(id);
+                    if (name == null) {
+                        name = id;
+                        try {
+                            Hmgapid.Result jf = Hmgapid.call("mod-file", id, "mod.json");
+                            if (jf.code == 0) {
+                                name = new JSONObject(jf.output).optString("name", id);
+                                MOD_NAME_CACHE.put(id, name);
+                            }
+                        } catch (Exception ignored) {
+                        }
                     }
                     seen.add(id);
                     rows.add(new String[] { id, name, enabled ? name : name + " (disabled)", allowed.contains(id) ? "1" : "0" });

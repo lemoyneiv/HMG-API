@@ -2096,7 +2096,7 @@ static int op_wifi_sock(int fd, int argc, char **argv)
     static char wbuf[4096];
     struct sun wa;
     int walen = sockaddr_of(&wa, WIFI_SOCK), i;
-    struct { sl sec, usec; } tv = { 3, 0 };
+    struct { sl sec, usec; } tv = { 8, 0 };
     u8 hdr[8], lenb[4];
     u32 code, rem;
     sl s = x_socket(1, 1 | 02000000, 0);

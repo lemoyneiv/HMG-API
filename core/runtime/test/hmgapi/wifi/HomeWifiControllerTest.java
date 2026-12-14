@@ -60,6 +60,7 @@ public final class HomeWifiControllerTest {
         testHomeAssistantDelegatedPeerLeaseAndSleepRequest();
         testManualParkScanPowerOffKeepsAdmPreLatchContinuously();
         testDisallowedDashcamContentionDuringFastConnectAndScan();
+        testHotspotRoamAssociatingWatchdogAndManualUnwedge();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1673,6 +1674,96 @@ public final class HomeWifiControllerTest {
             ctl.tickVehicleAndHealth();
             checkTrue("Active scanning health tick evicts background dashcam association",
                     plat.disconnectCalls > beforeHealthDisc);
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testHotspotRoamAssociatingWatchdogAndManualUnwedge() throws Exception {
+        File root = Files.createTempDirectory("hwifi-roam").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("PhoneHotspot", "hotspotpass123", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.recordConnectedNow("PhoneHotspot", 1700000100L);
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+
+            // 1. Start manual Park scan and connect on 5 GHz (5220 MHz)
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            plat.softApActive = false;
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            plat.wifiState = WifiPlatform.WIFI_STATE_ENABLED;
+            ctl.onWifiStateChanged(WifiPlatform.WIFI_STATE_ENABLED);
+
+            int hotspotNetId = plat.lastEnabledNetId;
+            int ip = ipToInt(10, 32, 47, 5);
+            int gw = ipToInt(10, 32, 47, 1);
+            int dns = ipToInt(8, 8, 8, 8);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, hotspotNetId, "PhoneHotspot", "aa:bb:cc:dd:ee:01",
+                    -43, 5220, ip, ip, gw, dns, 0, 144);
+            ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+            check("Initial 5 GHz hotspot connection established", "connected", Json.object(ctl.statusJson()).get("phase"));
+
+            // 2. Hotspot band-steers 5220 -> 2417 MHz, putting bcmdhd into ASSOCIATING without DISCONNECTED
+            plat.nowMs += 19000L;
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.ASSOCIATING, hotspotNetId, "PhoneHotspot", "aa:bb:cc:dd:ee:02",
+                    -40, 2417, 0, 0, 0, 0, 0, 0);
+            ctl.tickVehicleAndHealth();
+            check("LINK_LOST with sup=ASSOCIATING transitions to tracked connecting phase",
+                    "connecting", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("LINK_LOST with sup=ASSOCIATING arms TAG_ASSOC_WATCHDOG",
+                    plat.timers.containsKey(HomeWifiController.TAG_ASSOC_WATCHDOG));
+
+            // 3. bcmdhd wedges in ASSOCIATING -> TAG_ASSOC_WATCHDOG fires, disconnects, settles, and reconnects on 2.4 GHz
+            int beforeDisc = plat.disconnectCalls;
+            int beforeRec = plat.reconnectCalls;
+            plat.nowMs += 5000L;
+            plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+            checkTrue("Watchdog disconnects wedged bcmdhd roam", plat.disconnectCalls > beforeDisc);
+            checkTrue("Watchdog schedules ASSOC_SETTLE", plat.timers.containsKey(HomeWifiController.TAG_ASSOC_SETTLE));
+            plat.nowMs += 500L;
+            plat.fireTimer(HomeWifiController.TAG_ASSOC_SETTLE);
+            checkTrue("Watchdog reconnects after settle", plat.reconnectCalls > beforeRec);
+
+            // 4. Suppose bcmdhd finishes associating silently while controller is in scanning (no COMPLETED broadcast edge)
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            // Force a wedged ASSOCIATING state >= 2s, verify explicit Rescan unwedges it
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.ASSOCIATING, hotspotNetId, "PhoneHotspot", "aa:bb:cc:dd:ee:02",
+                    -35, 2417, 0, 0, 0, 0, 0, 0);
+            plat.nowMs += 2500L;
+            int discBeforeRescan = plat.disconnectCalls;
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            checkTrue("Explicit Rescan Networks unwedges stalled ASSOCIATING supplicant",
+                    plat.disconnectCalls > discBeforeRescan);
+
+            // And explicit Connect while stuck in ASSOCIATING also unwedges + reconnects immediately
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.ASSOCIATING, hotspotNetId, "PhoneHotspot", "aa:bb:cc:dd:ee:02",
+                    -35, 2417, 0, 0, 0, 0, 0, 0);
+            int discBeforeConnect = plat.disconnectCalls;
+            int recBeforeConnect = plat.reconnectCalls;
+            ctl.handleCommand(Arrays.asList("connect", "PhoneHotspot"));
+            checkTrue("Explicit Connect unwedges stalled ASSOCIATING supplicant and reconnects",
+                    plat.disconnectCalls > discBeforeConnect && plat.reconnectCalls > recBeforeConnect);
+
+            // 5. Silent COMPLETED while in scanning phase is recovered automatically on health tick
+            plat.timers.remove(HomeWifiController.TAG_ASSOC_WATCHDOG);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.DISCONNECTED, -1, "", "", 0, 0, 0, 0, 0, 0, 0, 0);
+            plat.nowMs += 3000L;
+            ctl.handleCommand(Arrays.asList("scan", "0"));
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, hotspotNetId, "PhoneHotspot", "aa:bb:cc:dd:ee:02",
+                    -32, 2417, ip, ip, gw, dns, 0, 72);
+            ctl.tickVehicleAndHealth();
+            check("Health tick recovers silent COMPLETED association on 2.4 GHz",
+                    "connected", Json.object(ctl.statusJson()).get("phase"));
         } finally {
             deleteRec(root);
         }
