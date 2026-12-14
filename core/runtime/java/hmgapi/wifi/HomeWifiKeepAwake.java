@@ -190,6 +190,10 @@ public final class HomeWifiKeepAwake {
         return latchedPluggedWhileLocked;
     }
 
+    public boolean wasEverConnectedThisPark() {
+        return everConnectedThisPark;
+    }
+
     public void notifyStationHardwareReady(long nowElapsedMs) {
         if (!everConnectedThisPark) {
             acquireWindowStartMs = nowElapsedMs;
@@ -303,7 +307,12 @@ public final class HomeWifiKeepAwake {
             disconnectedSinceMs = -1L;
             awayTimedOut = false;
         } else if (everConnectedThisPark) {
-            if (disconnectedSinceMs < 0L) {
+            if (effectivePlugged && veh.charging) {
+                // Already verified parked at home and HV charging is actively powering the 12V bus
+                // via ICCU LDC: never treat a mid-charge router reboot or garage RF drop as away.
+                disconnectedSinceMs = nowElapsedMs;
+                awayTimedOut = false;
+            } else if (disconnectedSinceMs < 0L) {
                 disconnectedSinceMs = nowElapsedMs;
             } else if ((nowElapsedMs - disconnectedSinceMs) >= HOME_RECONNECT_TIMEOUT_MS) {
                 awayTimedOut = true;

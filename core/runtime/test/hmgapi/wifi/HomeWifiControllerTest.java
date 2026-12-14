@@ -61,6 +61,7 @@ public final class HomeWifiControllerTest {
         testManualParkScanPowerOffKeepsAdmPreLatchContinuously();
         testDisallowedDashcamContentionDuringFastConnectAndScan();
         testHotspotRoamAssociatingWatchdogAndManualUnwedge();
+        testNoBroadcastSelfPolledReconnectAndChargingResilience();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1763,6 +1764,170 @@ public final class HomeWifiControllerTest {
                     -32, 2417, ip, ip, gw, dns, 0, 72);
             ctl.tickVehicleAndHealth();
             check("Health tick recovers silent COMPLETED association on 2.4 GHz",
+                    "connected", Json.object(ctl.statusJson()).get("phase"));
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testNoBroadcastSelfPolledReconnectAndChargingResilience() throws Exception {
+        // 1. Pure-Java EVSE plug & charging reading decoders
+        checkTrue("parseChargingReading rejects 0, -, -1, 255 (0xff), off, false",
+                !WifiPlatform.parseChargingReading(null)
+                        && !WifiPlatform.parseChargingReading("")
+                        && !WifiPlatform.parseChargingReading("-")
+                        && !WifiPlatform.parseChargingReading("0")
+                        && !WifiPlatform.parseChargingReading("-1")
+                        && !WifiPlatform.parseChargingReading("255")
+                        && !WifiPlatform.parseChargingReading("off")
+                        && !WifiPlatform.parseChargingReading("false"));
+        checkTrue("parseChargingReading accepts 1..254 and true",
+                WifiPlatform.parseChargingReading("1")
+                        && WifiPlatform.parseChargingReading("2")
+                        && WifiPlatform.parseChargingReading("true"));
+        checkTrue("isHscanPluggedIn detects physical J1772 plug before/after active charging",
+                WifiPlatform.isHscanPluggedIn(0, 1, 0)
+                        && WifiPlatform.isHscanPluggedIn(0, 0, 1)
+                        && WifiPlatform.isHscanPluggedIn(0, 0, 2)
+                        && WifiPlatform.isHscanPluggedIn(1, 0, 0)
+                        && !WifiPlatform.isHscanPluggedIn(0, 0, 0)
+                        && !WifiPlatform.isHscanPluggedIn(0xff, 0xff, 0xff)
+                        && !WifiPlatform.isHscanPluggedIn(-1, -1, -1));
+
+        File root = Files.createTempDirectory("hwifi-nobroadcast").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("HomeGarage", "home-garage-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.recordConnectedNow("HomeGarage", 1700000100L);
+            store.upsertOwnerProfile("PhoneHotspot", "hotspot-pass-99", true, "[WPA2-PSK-CCMP][ESS]", true);
+            // Hotspot was connected more recently away from home
+            store.recordConnectedNow("PhoneHotspot", 1700005000L);
+            store.setKeepAwakePolicy("1h", "plugged");
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.nowMs = 10000L;
+            // Suppress automatic onWifiStateChanged callback to simulate standalone app_process with zero broadcasts!
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 95, false, 1, 1);
+            plat.scanResults = Arrays.asList(
+                    new HomeWifiStore.SeenNetwork("HomeGarage", "aa:bb:cc:11:22:33", 2412, -73, "[WPA2-PSK-CCMP][ESS]")
+            );
+
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            // Poll SoftAP stop via TAG_AP_FALLBACK (zero onApStateChanged broadcast!)
+            plat.nowMs += 1000L;
+            plat.fireTimer(HomeWifiController.TAG_AP_FALLBACK);
+            check("Initial fast-connect targets most-recent PhoneHotspot",
+                    "PhoneHotspot", Json.object(ctl.statusJson()).get("targetSsid"));
+
+            // 2. Next health tick (1.5s later, ZERO onScanResultsAvailable broadcast!) self-polls getScanResults(),
+            //    sees HomeGarage in range while PhoneHotspot is absent, and fails over immediately to HomeGarage!
+            plat.nowMs += 1500L;
+            ctl.tickVehicleAndHealth();
+            check("Self-polled scan immediately fails over from absent PhoneHotspot to in-range HomeGarage",
+                    "HomeGarage", Json.object(ctl.statusJson()).get("targetSsid"));
+
+            int homeNetId = plat.lastEnabledNetId;
+            int ip = ipToInt(192, 168, 1, 44);
+            int gw = ipToInt(192, 168, 1, 1);
+            int dns = ipToInt(192, 168, 1, 1);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, homeNetId, "<unknown ssid>", "aa:bb:cc:11:22:33",
+                    -73, 2412, ip, ip, gw, ipToInt(255, 255, 255, 0), dns, 0);
+            // Again ZERO onSupplicantStateChanged broadcast -> next health tick recovers COMPLETED & brings up DHCP!
+            plat.nowMs += 1500L;
+            ctl.tickVehicleAndHealth();
+            check("Self-polled health tick brings HomeGarage to connected without broadcasts (even with placeholder SSID)",
+                    "connected", Json.object(ctl.statusJson()).get("phase"));
+
+            // 3. Mid-park drop into wedged FOUR_WAY_HANDSHAKE (reproducing 10:16:41 CST -70..-73 dBm drop!)
+            plat.nowMs += 30000L;
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.FOUR_WAY_HANDSHAKE, homeNetId, "HomeGarage", "aa:bb:cc:11:22:33",
+                    -73, 2412, 0, 0, 0, 0, 0, 0);
+            ctl.tickVehicleAndHealth();
+            check("Mid-park FOUR_WAY_HANDSHAKE drop enters authenticating with watchdog",
+                    "authenticating", Json.object(ctl.statusJson()).get("phase"));
+
+            int discBefore = plat.disconnectCalls;
+            plat.nowMs += 5500L;
+            plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+            check("First watchdog tick in FOUR_WAY_HANDSHAKE grants 1 extra 3.5s EAPOL grace window",
+                    Integer.valueOf(discBefore), Integer.valueOf(plat.disconnectCalls));
+
+            plat.nowMs += 3500L;
+            plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+            checkTrue("Second watchdog tick unwedges stalled FOUR_WAY_HANDSHAKE via disconnect + settle",
+                    plat.disconnectCalls > discBefore && plat.timers.containsKey(HomeWifiController.TAG_ASSOC_SETTLE));
+
+            // 4. Exhaust remaining retries while garage door blocks RF -> ASSOC_TIMEOUT must NOT permanently ban HomeGarage!
+            plat.scanResults = new ArrayList<HomeWifiStore.SeenNetwork>();
+            for (int r = 0; r < 3; r++) {
+                plat.nowMs += 500L;
+                plat.fireTimer(HomeWifiController.TAG_ASSOC_SETTLE);
+                plat.nowMs += 5500L;
+                plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+                if (plat.timers.containsKey(HomeWifiController.TAG_ASSOC_WATCHDOG)) {
+                    plat.nowMs += 3500L;
+                    plat.fireTimer(HomeWifiController.TAG_ASSOC_WATCHDOG);
+                }
+            }
+            check("Enters scanning after 3-retry ASSOC_TIMEOUT", "scanning", Json.object(ctl.statusJson()).get("phase"));
+
+            // 11s later (>= PAUSED_RETRY_COOLDOWN_MS=10s) HomeGarage beacon returns -> self-polled tick unpauses & reconnects!
+            plat.scanResults = Arrays.asList(
+                    new HomeWifiStore.SeenNetwork("HomeGarage", "aa:bb:cc:11:22:33", 2412, -72, "[WPA2-PSK-CCMP][ESS]")
+            );
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.DISCONNECTED, -1, "", "", 0, 0, 0, 0, 0, 0, 0, 0);
+            plat.nowMs += 11000L;
+            int recBeforeUnpause = plat.reconnectCalls;
+            ctl.tickVehicleAndHealth();
+            check("HomeGarage automatically unpaused and reconnected after 10s transient ASSOC_TIMEOUT cooldown",
+                    "connecting", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Reconnect invoked on unpaused HomeGarage", plat.reconnectCalls > recBeforeUnpause);
+
+            // Complete reconnect
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, homeNetId, "HomeGarage", "aa:bb:cc:11:22:33",
+                    -72, 2412, ip, ip, gw, ipToInt(255, 255, 255, 0), dns, 0);
+            plat.nowMs += 1500L;
+            ctl.tickVehicleAndHealth();
+            check("Reconnected to HomeGarage cleanly", "connected", Json.object(ctl.statusJson()).get("phase"));
+
+            // 5. Mid-charge extended router reboot (5 full minutes > 180s HOME_RECONNECT_TIMEOUT_MS):
+            //    Must NEVER declare awayFromHome or drop holdParkedPower while actively charging at home!
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, true, true, 95, false, 1, 1);
+            plat.nowMs += 2000L;
+            ctl.tickVehicleAndHealth();
+            check("Unlimited keep-awake active while plugged in and charging",
+                    Boolean.TRUE, Json.object(ctl.statusJson()).get("keepAwakeUnlimited"));
+
+            // Router goes offline completely (DISCONNECTED + 0 scan beacons) for 300 seconds (5 minutes)
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.DISCONNECTED, -1, "", "", 0, 0, 0, 0, 0, 0, 0, 0);
+            plat.scanResults = new ArrayList<HomeWifiStore.SeenNetwork>();
+            for (int step = 0; step < 30; step++) {
+                plat.nowMs += 10000L;
+                ctl.tickVehicleAndHealth();
+            }
+            Map<String, Object> midOutage = Json.object(ctl.statusJson());
+            checkTrue("Active charging at home stays awake and keeps Wi-Fi active across 5-minute router reboot",
+                    plat.holdParkedPower && plat.holdWifiLock && !"sleep".equals(midOutage.get("phase")));
+            check("keepAwakeAwayFromHome stays FALSE during mid-charge router outage",
+                    Boolean.FALSE, midOutage.get("keepAwakeAwayFromHome"));
+
+            // Also verify fallback direct reconnect fired even with empty scanResults (hidden SSID / weak beacon)
+            check("Direct reconnect fallback targets lastConnectedSsidThisSession even with 0 scan beacons",
+                    "HomeGarage", midOutage.get("targetSsid"));
+
+            // Router comes back up at +305s -> immediately reconnects!
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, homeNetId, "HomeGarage", "aa:bb:cc:11:22:33",
+                    -70, 2412, ip, ip, gw, ipToInt(255, 255, 255, 0), dns, 0);
+            plat.nowMs += 2000L;
+            ctl.tickVehicleAndHealth();
+            check("Automatically reconnects to HomeGarage once router finishes rebooting mid-charge",
                     "connected", Json.object(ctl.statusJson()).get("phase"));
         } finally {
             deleteRec(root);

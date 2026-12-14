@@ -570,7 +570,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                     else if ("0".equals(v) || "false".equalsIgnoreCase(v)) doorsClosed = 0;
                 } else if ("gear.park".equals(k)) gearPark = "1".equals(v) || "true".equalsIgnoreCase(v);
                 else if ("charging".equals(k)) {
-                    charging = !"0".equals(v) && !"off".equalsIgnoreCase(v) && !"false".equalsIgnoreCase(v);
+                    charging = WifiPlatform.parseChargingReading(v);
                 } else if ("charging.plugged".equals(k)) {
                     pluggedIn = "1".equals(v) || "true".equalsIgnoreCase(v);
                 } else if ("battery12v.soc".equals(k)) {
@@ -578,6 +578,12 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 } else if ("battery12v.saver".equals(k)) {
                     saver12v = "1".equals(v);
                 }
+            }
+            int[] directEvse = readDirectHscanEvseAnd12v();
+            if (directEvse[0] == 1) charging = true;
+            if (directEvse[1] == 1) pluggedIn = true;
+            if (bat12v < 0 && directEvse[2] >= 0 && directEvse[2] <= 100) {
+                bat12v = directEvse[2];
             }
             if (liveMicomDoorsClosed == 0 || (doorsClosed < 0 && liveMicomDoorsClosed >= 0)) {
                 doorsClosed = liveMicomDoorsClosed;
@@ -610,6 +616,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             return snap;
         } catch (Exception e) {
             VehicleSnapshot prev = lastGoodVehicle;
+            int[] directEvse = readDirectHscanEvseAnd12v();
+            boolean fallbackChg = directEvse[0] == 1 || (directEvse[0] < 0 && prev != null && prev.charging);
+            boolean fallbackPlug = fallbackChg || directEvse[1] == 1 || (directEvse[1] < 0 && prev != null && prev.pluggedIn);
+            int fallback12v = (directEvse[2] >= 0 && directEvse[2] <= 100) ? directEvse[2] : (prev != null ? prev.bat12vSoc : -1);
             String directPower = readDirectMicomPowerName();
             int fallbackDoorsClosed = liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : (prev != null ? prev.doorsClosed : -1);
             int fallbackDoorsLocked = liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : (prev != null ? prev.doorsLocked : -1);
@@ -628,14 +638,14 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                             directPower,
                             prev.parked,
                             prev.gearPark,
-                            prev.pluggedIn,
-                            prev.charging,
-                            prev.bat12vSoc,
+                            fallbackPlug,
+                            fallbackChg,
+                            fallback12v,
                             prev.saver12v,
                             liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : prev.doorsClosed,
                             liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : prev.doorsLocked);
                 }
-                return new VehicleSnapshot(directPower, false, true, false, false, -1, false,
+                return new VehicleSnapshot(directPower, false, true, fallbackPlug, fallbackChg, fallback12v, false,
                         liveMicomDoorsClosed, liveMicomDoorsLocked);
             }
             if (prev != null) {
@@ -823,8 +833,88 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         fl.recordEvent(wallEpochSec(), elapsedRealtimeMs(), bootId(), tag, detail, detail, doFsync);
     }
 
+    private static final String HCAN_JAR = "/system/framework/com.hkmc.ext.hcan.jar";
+    private static volatile ClassLoader hcanClassLoader = null;
+
+    private static ClassLoader getHcanClassLoader() {
+        ClassLoader cl = hcanClassLoader;
+        if (cl != null) return cl;
+        try {
+            File f = new File(HCAN_JAR);
+            if (f.isFile()) {
+                cl = new dalvik.system.PathClassLoader(HCAN_JAR, AndroidWifiPlatform.class.getClassLoader());
+                hcanClassLoader = cl;
+            }
+        } catch (Throwable ignored) {
+        }
+        return cl;
+    }
+
+    private void ensureWifiSleepPolicyNeverQuietly() {
+        if (context == null) return;
+        try {
+            android.content.ContentResolver cr = context.getContentResolver();
+            if (cr != null) {
+                int cur = android.provider.Settings.Global.getInt(
+                        cr, android.provider.Settings.Global.WIFI_SLEEP_POLICY, -1);
+                if (cur != android.provider.Settings.Global.WIFI_SLEEP_POLICY_NEVER) {
+                    android.provider.Settings.Global.putInt(
+                            cr,
+                            android.provider.Settings.Global.WIFI_SLEEP_POLICY,
+                            android.provider.Settings.Global.WIFI_SLEEP_POLICY_NEVER);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static int invokeHscanIntQuietly(Object target, String method, boolean unsignedByte, int fallback) {
+        if (target == null) return fallback;
+        try {
+            Object v = target.getClass().getMethod(method).invoke(target);
+            if (v instanceof Byte && unsignedByte) {
+                return ((Byte) v).intValue() & 0xff;
+            }
+            if (v instanceof Number) return ((Number) v).intValue();
+            if (v instanceof Boolean) return ((Boolean) v).booleanValue() ? 1 : 0;
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    /**
+     * Reads [charging (0/1/-1), pluggedIn (0/1/-1), bat12vSoc (0..100/-1)] directly from
+     * tm_hscan_service (via com.hkmc.ext.hcan.jar PathClassLoader) so physical J1772/CCS plug-in
+     * (getConnectStatus / getCF_OBC_PD_Stat) is detected immediately before, during, and after
+     * HV power transfer even though @hmgapi-vehicle only maps chargingStatus.
+     */
+    private static int[] readDirectHscanEvseAnd12v() {
+        int[] out = new int[] { -1, -1, -1 };
+        try {
+            Object hs = getMicomBinder("tm_hscan_service",
+                    "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService$Stub");
+            if (hs == null) return out;
+            int chg = invokeHscanIntQuietly(hs, "getChargingStatus", true, -1);
+            int conn = invokeHscanIntQuietly(hs, "getConnectStatus", true, -1);
+            int pd = invokeHscanIntQuietly(hs, "getCF_OBC_PD_Stat", true, -1);
+            if (chg >= 0 || conn >= 0 || pd >= 0) {
+                out[0] = WifiPlatform.isHscanCharging(chg) ? 1 : 0;
+                out[1] = WifiPlatform.isHscanPluggedIn(chg, conn, pd) ? 1 : 0;
+            }
+            int s12 = invokeHscanIntQuietly(hs, "getBatSoc", true, -1);
+            if (s12 >= 0 && s12 <= 100) {
+                out[2] = s12;
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
     @Override
     public void setSessionLocks(boolean holdWifiLock, boolean holdParkedPower) {
+        if (holdWifiLock) {
+            ensureWifiSleepPolicyNeverQuietly();
+        }
         boolean wifiNow = wifiLockRecorded;
         if (wifiLock != null) {
             try {
@@ -912,6 +1002,18 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         return peer != null && !peer.delegatedPlatformControl;
     }
 
+    private static Class<?> resolveStubClass(String stubName) throws ClassNotFoundException {
+        try {
+            return Class.forName(stubName);
+        } catch (ClassNotFoundException e) {
+            ClassLoader hcan = getHcanClassLoader();
+            if (hcan != null) {
+                return Class.forName(stubName, true, hcan);
+            }
+            throw e;
+        }
+    }
+
     private static Object getMicomBinder(String serviceName, String preferredStubClassName) {
         try {
             Object b = Class.forName("android.os.ServiceManager")
@@ -919,13 +1021,13 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                     .invoke(null, serviceName);
             if (b == null) return null;
             try {
-                return Class.forName(preferredStubClassName)
+                return resolveStubClass(preferredStubClassName)
                         .getMethod("asInterface", IBinder.class)
                         .invoke(null, b);
             } catch (Throwable fallback) {
                 String desc = ((IBinder) b).getInterfaceDescriptor();
                 if (desc != null && !desc.isEmpty()) {
-                    return Class.forName(desc + "$Stub")
+                    return resolveStubClass(desc + "$Stub")
                             .getMethod("asInterface", IBinder.class)
                             .invoke(null, b);
                 }

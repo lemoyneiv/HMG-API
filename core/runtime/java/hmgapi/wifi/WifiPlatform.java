@@ -149,6 +149,32 @@ public interface WifiPlatform {
         return false;
     }
 
+    static boolean isHscanCharging(int chargingStatus) {
+        return chargingStatus > 0 && chargingStatus < 0xff;
+    }
+
+    static boolean isHscanPluggedIn(int chargingStatus, int connectStatus, int obcPdStat) {
+        return isHscanCharging(chargingStatus)
+                || (connectStatus > 0 && connectStatus < 0x0f)
+                || obcPdStat == 1
+                || obcPdStat == 2;
+    }
+
+    static boolean parseChargingReading(String raw) {
+        if (raw == null) return false;
+        String v = raw.trim();
+        if (v.isEmpty() || "-".equals(v) || "0".equals(v)
+                || "off".equalsIgnoreCase(v) || "false".equalsIgnoreCase(v)) {
+            return false;
+        }
+        if ("true".equalsIgnoreCase(v)) return true;
+        try {
+            return isHscanCharging(Integer.parseInt(v));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     interface Events {
         void onApStateChanged(int apState);
         void onWifiStateChanged(int wifiState);

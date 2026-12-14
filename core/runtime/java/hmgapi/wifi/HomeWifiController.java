@@ -42,6 +42,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
     public static final long SOFTAP_SELF_HEAL_COOLDOWN_MS = 15000L;
     public static final long PROJ_FASTSTART_POLL_MS = 400L;
     public static final int PROJ_FASTSTART_MAX_POLLS = 45;
+    public static final long PAUSED_RETRY_COOLDOWN_MS = 10000L;
+    public static final long MID_SESSION_FAST_RETRY_MS = 8000L;
+    public static final long SEEN_SAVE_MIN_INTERVAL_MS = 15000L;
 
     static final String TAG_VEHICLE = "vehicle_tick";
     static final String TAG_AP_FALLBACK = "ap_disable_fallback";
@@ -91,6 +94,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private String pinnedSsid = null;
     private String targetSsid = null;
     private String connectedSsid = "";
+    private String lastConnectedSsidThisSession = "";
     private int targetNetId = -1;
     private boolean isConnectingToTarget = false;
     private boolean isFastConnecting = false;
@@ -100,7 +104,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private int assocRetryCount = 0;
     private int authErrorCount = 0;
     private boolean handshakeSeen = false;
+    private boolean handshakeGraceGranted = false;
     private int handshakeDropCount = 0;
+    private long lastAssocTimeoutMs = -100000L;
+    private long lastMidSessionFastRetryMs = -100000L;
     private int scanCount = 0;
     private int enablePollCount = 0;
     private int apDisablePollCount = 0;
@@ -125,6 +132,8 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private String lastLoggedVehicleSig = "";
     private String lastLoggedVerdictSig = "";
     private String lastLoggedScanSig = "";
+    private String lastSavedSeenSig = "";
+    private long lastSavedSeenMs = -100000L;
     private long lastHeartbeatMs = 0L;
 
     public HomeWifiController(HomeWifiStore store, WifiPlatform platform) {
@@ -755,6 +764,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         targetSsid = null;
         targetNetId = -1;
         connectedSsid = "";
+        lastConnectedSsidThisSession = "";
         connectedIp = "";
         connectedGateway = "";
         connectedRssi = 0;
@@ -762,7 +772,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
         assocRetryCount = 0;
         authErrorCount = 0;
         handshakeSeen = false;
+        handshakeGraceGranted = false;
         handshakeDropCount = 0;
+        lastAssocTimeoutMs = -100000L;
+        lastMidSessionFastRetryMs = platform.elapsedRealtimeMs();
         scanCount = 0;
         enablePollCount = 0;
         lastLoggedScanSig = "";
@@ -862,10 +875,12 @@ public final class HomeWifiController implements WifiPlatform.Events {
         isConnectingToTarget = false;
         isFastConnecting = false;
         isPollingDhcp = false;
+        handshakeGraceGranted = false;
         targetSsid = null;
         targetNetId = -1;
         String prevConnected = connectedSsid;
         connectedSsid = "";
+        lastConnectedSsidThisSession = "";
         connectedIp = "";
         connectedGateway = "";
         connectedRssi = 0;
@@ -1127,6 +1142,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         assocRetryCount = 0;
         authErrorCount = 0;
         handshakeSeen = false;
+        handshakeGraceGranted = false;
         handshakeDropCount = 0;
 
         WifiPlatform.ConnectionSnapshot cur = platform.getConnectionSnapshot();
@@ -1180,8 +1196,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         }
                         isFastConnecting = false;
                         isConnectingToTarget = false;
+                        handshakeGraceGranted = false;
                         platform.cancelScheduled(TAG_ASSOC_WATCHDOG);
                         startScanLoop();
+                        harvestLiveScansFromPlatform();
                         String alt = chooseBestScannedCandidate();
                         if (alt != null && !alt.equalsIgnoreCase(targetSsid)) {
                             connectToProfile(alt, false);
@@ -1225,12 +1243,25 @@ public final class HomeWifiController implements WifiPlatform.Events {
         WifiPlatform.ConnectionSnapshot cur = platform.getConnectionSnapshot();
         boolean disallowedActive = isDisallowedActiveSnapshot(cur);
         if (!disallowedActive) {
-            if (cur.supState == WifiPlatform.SupState.COMPLETED && isAllowedForHomeWifi(cur.ssid)) {
-                startDhcpLeasePoll(cur.ssid);
+            String resolvedSsid = !WifiSecurity.isPlaceholderSsid(cur.ssid)
+                    ? cur.ssid
+                    : (targetSsid == null ? "" : targetSsid);
+            if (cur.supState == WifiPlatform.SupState.COMPLETED
+                    && !resolvedSsid.isEmpty()
+                    && isAllowedForHomeWifi(resolvedSsid)) {
+                authErrorCount = 0;
+                assocRetryCount = 0;
+                handshakeSeen = false;
+                handshakeGraceGranted = false;
+                handshakeDropCount = 0;
+                isFastConnecting = false;
+                startDhcpLeasePoll(resolvedSsid);
                 return;
             }
-            if (cur.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
-                    || cur.supState == WifiPlatform.SupState.GROUP_HANDSHAKE) {
+            if ((cur.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
+                    || cur.supState == WifiPlatform.SupState.GROUP_HANDSHAKE)
+                    && !handshakeGraceGranted) {
+                handshakeGraceGranted = true;
                 scheduleAssocWatchdog(3500L);
                 return;
             }
@@ -1240,6 +1271,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
             String failed = targetSsid == null ? "" : targetSsid;
             isConnectingToTarget = false;
             isFastConnecting = false;
+            handshakeGraceGranted = false;
+            long nowEl = platform.elapsedRealtimeMs();
+            lastAssocTimeoutMs = nowEl;
+            lastMidSessionFastRetryMs = nowEl;
             if (!failed.isEmpty()) {
                 pausedAutoLower.add(failed.toLowerCase(Locale.US));
                 if (targetNetId != -1) platform.disableNetworkInRam(targetNetId);
@@ -1250,6 +1285,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                     "ssid=\"" + failed + "\" supState=" + cur.supState,
                     "target=" + redactSsid(failed) + " supState=" + cur.supState,
                     true);
+            harvestLiveScansFromPlatform();
             startScanLoop();
             String alt = chooseBestScannedCandidate();
             if (alt != null) {
@@ -1261,6 +1297,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         }
 
         assocRetryCount++;
+        handshakeGraceGranted = false;
         platform.log("Nudging stalled association (" + assocRetryCount + "/" + MAX_ASSOC_RETRIES + ", state=" + cur.supState + ")");
         recordFlight("ASSOC_RETRY",
                 "attempt=" + assocRetryCount + "/" + MAX_ASSOC_RETRIES + " supState=" + cur.supState,
@@ -1270,7 +1307,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
         if (disallowedActive
                 || cur.supState == WifiPlatform.SupState.ASSOCIATING
                 || cur.supState == WifiPlatform.SupState.ASSOCIATED
-                || cur.supState == WifiPlatform.SupState.AUTHENTICATING) {
+                || cur.supState == WifiPlatform.SupState.AUTHENTICATING
+                || cur.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
+                || cur.supState == WifiPlatform.SupState.GROUP_HANDSHAKE) {
             if (disallowedActive && cur.netId != -1) {
                 platform.disableNetworkInRam(cur.netId);
             }
@@ -1306,6 +1345,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
             public void run() {
                 synchronized (HomeWifiController.this) {
                     if (!sessionActive || isPollingDhcp || "connected".equals(phase)) return;
+                    if (platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED) {
+                        onScanResultsAvailable();
+                        if (!sessionActive || isPollingDhcp || "connected".equals(phase)) return;
+                    }
                     if (!isConnectingToTarget || isFastConnecting) {
                         if (platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED) {
                             scanCount++;
@@ -1390,6 +1433,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         isConnectingToTarget = false;
         isFastConnecting = false;
         isPollingDhcp = false;
+        handshakeGraceGranted = false;
         targetSsid = null;
         targetNetId = -1;
         connectedSsid = "";
@@ -1419,13 +1463,51 @@ public final class HomeWifiController implements WifiPlatform.Events {
         }
     }
 
-    @Override
-    public synchronized void onScanResultsAvailable() {
-        List<HomeWifiStore.SeenNetwork> fresh = HomeWifiStore.deduplicateAndSortScans(platform.getScanResults());
+    private void harvestLiveScansFromPlatform() {
+        List<HomeWifiStore.SeenNetwork> raw = platform.getScanResults();
+        List<HomeWifiStore.SeenNetwork> fresh = HomeWifiStore.deduplicateAndSortScans(raw);
         liveScans = new ArrayList<HomeWifiStore.SeenNetwork>(fresh);
         if (!liveScans.isEmpty()) {
-            store.saveSeenNetworks(liveScans);
+            StringBuilder sb = new StringBuilder(liveScans.size() * 16);
+            for (int i = 0; i < liveScans.size(); i++) {
+                HomeWifiStore.SeenNetwork s = liveScans.get(i);
+                sb.append(s.ssid).append('@').append(s.freqMhz).append(';');
+            }
+            String sig = sb.toString();
+            long nowEl = platform.elapsedRealtimeMs();
+            if (!sig.equals(lastSavedSeenSig) || (nowEl - lastSavedSeenMs) >= SEEN_SAVE_MIN_INTERVAL_MS) {
+                lastSavedSeenSig = sig;
+                lastSavedSeenMs = nowEl;
+                store.saveSeenNetworks(liveScans);
+            }
         }
+    }
+
+    private boolean canReleaseTimedOutPausedProfiles(long nowElapsedMs) {
+        if (pausedAutoLower.isEmpty()) return false;
+        if ((nowElapsedMs - lastAssocTimeoutMs) < PAUSED_RETRY_COOLDOWN_MS) return false;
+        for (String s : pausedAutoLower) {
+            if (!authFailedLower.contains(s)) return true;
+        }
+        return false;
+    }
+
+    private boolean releaseTimedOutPausedProfiles() {
+        boolean released = false;
+        java.util.Iterator<String> it = pausedAutoLower.iterator();
+        while (it.hasNext()) {
+            String s = it.next();
+            if (!authFailedLower.contains(s)) {
+                it.remove();
+                released = true;
+            }
+        }
+        return released;
+    }
+
+    @Override
+    public synchronized void onScanResultsAvailable() {
+        harvestLiveScansFromPlatform();
         if (!sessionActive || isPollingDhcp || "connected".equals(phase)) return;
 
         // Re-enforce dashcam/excluded network disablement in case system Wi-Fi discovered anything
@@ -1461,6 +1543,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
         }
 
         String candidate = chooseBestScannedCandidate();
+        if (candidate == null && canReleaseTimedOutPausedProfiles(platform.elapsedRealtimeMs())) {
+            releaseTimedOutPausedProfiles();
+            candidate = chooseBestScannedCandidate();
+        }
         if (candidate != null) {
             connectToProfile(candidate, false);
         } else {
@@ -1519,6 +1605,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 authErrorCount = 0;
                 assocRetryCount = 0;
                 handshakeSeen = false;
+                handshakeGraceGranted = false;
                 handshakeDropCount = 0;
                 isFastConnecting = false;
                 platform.cancelScheduled(TAG_ASSOC_WATCHDOG);
@@ -1662,6 +1749,8 @@ public final class HomeWifiController implements WifiPlatform.Events {
             if (platform.routeUp(myIp, gw, d1, d2)) {
                 isPollingDhcp = false;
                 connectedSsid = ssid;
+                lastConnectedSsidThisSession = ssid;
+                lastMidSessionFastRetryMs = platform.elapsedRealtimeMs();
                 connectedIp = myIp;
                 connectedGateway = gw;
                 connectedRssi = snap.rssiDbm;
@@ -1763,17 +1852,52 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         && snap.supState != WifiPlatform.SupState.SCANNING) {
                     if (snap.netId != -1) platform.disableNetworkInRam(snap.netId);
                     platform.disconnect();
-                } else if (snap.supState == WifiPlatform.SupState.COMPLETED
-                        && !WifiSecurity.isPlaceholderSsid(snap.ssid)
-                        && isAllowedForHomeWifi(snap.ssid)) {
-                    startDhcpLeasePoll(snap.ssid);
-                    return;
+                } else if (snap.supState == WifiPlatform.SupState.COMPLETED) {
+                    String resolved = !WifiSecurity.isPlaceholderSsid(snap.ssid)
+                            ? snap.ssid
+                            : (targetSsid == null ? "" : targetSsid);
+                    if (!resolved.isEmpty() && isAllowedForHomeWifi(resolved)) {
+                        authErrorCount = 0;
+                        assocRetryCount = 0;
+                        handshakeSeen = false;
+                        handshakeGraceGranted = false;
+                        handshakeDropCount = 0;
+                        isFastConnecting = false;
+                        platform.cancelScheduled(TAG_ASSOC_WATCHDOG);
+                        platform.cancelScheduled(TAG_FAST_FALLBACK);
+                        startDhcpLeasePoll(resolved);
+                        return;
+                    }
                 } else if (!isConnectingToTarget && isHandshakeInFlight(snap.supState)) {
                     String cand = !WifiSecurity.isPlaceholderSsid(snap.ssid)
                             ? snap.ssid
                             : (pinnedSsid != null ? pinnedSsid : (targetSsid == null ? "" : targetSsid));
                     if (!cand.isEmpty() && isAllowedForHomeWifi(cand)) {
                         adoptInFlightAssociation(cand, snap, false);
+                    }
+                }
+
+                // Standalone app_process cannot register a BroadcastReceiver on Android 4.4,
+                // so actively poll WifiManager.getScanResults() during active scanning/fast-connect!
+                if (platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED
+                        && (!isConnectingToTarget || isFastConnecting)) {
+                    onScanResultsAvailable();
+                    if (!sessionActive || isPollingDhcp || "connected".equals(phase)) return;
+                }
+
+                // Fallback direct reconnect when a network that already connected earlier in this
+                // session drops at marginal garage RSSI (-73..-75 dBm) or uses a hidden SSID.
+                if (!isConnectingToTarget && !isPollingDhcp && !"connected".equals(phase)) {
+                    long nowEl = platform.elapsedRealtimeMs();
+                    if (!lastConnectedSsidThisSession.isEmpty()
+                            && isAllowedForHomeWifi(lastConnectedSsidThisSession)
+                            && !authFailedLower.contains(lastConnectedSsidThisSession.toLowerCase(Locale.US))
+                            && (nowEl - lastMidSessionFastRetryMs) >= MID_SESSION_FAST_RETRY_MS
+                            && (nowEl - lastAssocTimeoutMs) >= PAUSED_RETRY_COOLDOWN_MS) {
+                        pausedAutoLower.remove(lastConnectedSsidThisSession.toLowerCase(Locale.US));
+                        lastMidSessionFastRetryMs = nowEl;
+                        connectToProfile(lastConnectedSsidThisSession, true);
+                        return;
                     }
                 }
             }
@@ -1783,6 +1907,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             if (snap.supState != WifiPlatform.SupState.COMPLETED
                     || (!WifiSecurity.isPlaceholderSsid(snap.ssid) && !snap.ssid.equalsIgnoreCase(connectedSsid))) {
                 String lostSsid = connectedSsid;
+                lastMidSessionFastRetryMs = platform.elapsedRealtimeMs();
                 platform.log("Home Wi-Fi connection dropped; returning to scan");
                 recordFlight("LINK_LOST",
                         "ssid=\"" + lostSsid + "\" via=health sup=" + snap.supState,
@@ -1843,6 +1968,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         authErrorCount = 0;
         handshakeSeen = snap.supState == WifiPlatform.SupState.FOUR_WAY_HANDSHAKE
                 || snap.supState == WifiPlatform.SupState.GROUP_HANDSHAKE;
+        handshakeGraceGranted = false;
         handshakeDropCount = 0;
         phase = handshakeSeen
                 || snap.supState == WifiPlatform.SupState.ASSOCIATED
@@ -2309,6 +2435,12 @@ public final class HomeWifiController implements WifiPlatform.Events {
         root.put("errorSsid", lastErrorSsid);
         root.put("errorReason", lastErrorReason);
 
+        if (sessionActive && platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED) {
+            List<HomeWifiStore.SeenNetwork> raw = platform.getScanResults();
+            if (raw != null && !raw.isEmpty()) {
+                harvestLiveScansFromPlatform();
+            }
+        }
         List<HomeWifiStore.SeenNetwork> scans = !liveScans.isEmpty() ? liveScans : store.loadSeenNetworks();
         Map<String, HomeWifiStore.SeenNetwork> scanByLower = new HashMap<String, HomeWifiStore.SeenNetwork>();
         for (HomeWifiStore.SeenNetwork s : scans) {
