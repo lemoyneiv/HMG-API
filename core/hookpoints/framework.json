@@ -3569,6 +3569,21 @@
       "allow": "change"
     },
     {
+      "id": "framework.MicomClusterService.updateBlueLightInfo",
+      "kind": "method",
+      "of": "framework.MicomClusterService",
+      "find": {
+        "name": "updateBlueLightInfo",
+        "params": [
+          "int",
+          "int"
+        ],
+        "ret": "void"
+      },
+      "about": "(level, status): blue light filter sent to the cluster (level 1..9; status 2 on, 1 off)",
+      "allow": "change"
+    },
+    {
       "id": "framework.ModeType",
       "kind": "class",
       "find": {

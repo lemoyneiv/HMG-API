@@ -1008,6 +1008,15 @@
     "framework.MicomClusterService": {
       "class": "com.hkmc.micom.ClusterService"
     },
+    "framework.MicomClusterService.updateBlueLightInfo": {
+      "method": "updateBlueLightInfo",
+      "params": [
+        "int",
+        "int"
+      ],
+      "ret": "void",
+      "static": false
+    },
     "framework.MicomClusterService.updateClusterInfo": {
       "method": "updateClusterInfo",
       "params": [
