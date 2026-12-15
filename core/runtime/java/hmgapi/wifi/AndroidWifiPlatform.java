@@ -51,6 +51,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private static final long PWRKEEP_REFRESH_MS = 30000L;
     private static final long STANDALONE_PROJ_UNMUTE_MS = 20000L;
     private static final long STANDALONE_REBLANK_COOLDOWN_MS = 5000L;
+    private static final long STANDALONE_BT_RESTORE_MAX_WAIT_MS = 3500L;
     private static final File STANDALONE_BL_MARKER = new File("/dev/.hmgapi-wifi-bl");
     private static final File PROJECTION_RESUME_FILE = new File("/data/hmgapi/public/projection-resume.json");
     private static final File BT_STANDBY_RESTORE_MARKER = new File("/data/hmgapi/public/bt-standby-restore");
@@ -85,14 +86,18 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private boolean wifiLockRecorded = false;
     private boolean wakeLockRecorded = false;
     private volatile boolean pwrKeepHeld = false;
-    private boolean parkedDarkEntered = false;
+    private volatile boolean parkedDarkEntered = false;
     private boolean standaloneDarkBlanked = false;
     private boolean standaloneMutedAv = false;
+    private volatile boolean standaloneBtDisabled = false;
+    private volatile boolean pendingBtRestoreAfterSoftAp = false;
+    private volatile long pendingBtRestoreSinceMs = 0L;
     private int standalonePreMode = -1;
     private int standaloneFallbackMode = -1;
     private final Map<String, Integer> savedBacklight = new LinkedHashMap<String, Integer>();
     private long lastPwrKeepAssertMs = 0L;
     private long lastStandaloneBlankBinderMs = 0L;
+    private long lastStandaloneBtDisableMs = 0L;
     private String lastPwrKeepWaitSig = "";
     private volatile int liveMicomPwrSt = -1;
     private volatile int liveMicomIgn = -1;
@@ -233,6 +238,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         setSessionLocks(false, false);
         router.awaitPendingAdbTransition(1500L);
         awaitPendingApRestore(3000L);
+        recoverStandaloneBacklightMarkerIfOn();
         if (context != null && receiverRegistered) {
             try {
                 context.unregisterReceiver(wifiReceiver);
@@ -1178,9 +1184,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private void enforceStandaloneDarkBlankingQuietly() {
         try {
             Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
+            int pwrSt = -1;
             if (pwr != null) {
                 Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
-                int pwrSt = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
+                pwrSt = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
                 if (pwrSt == 0 || pwrSt == 1 || pwrSt == 7 || pwrSt == 255) return;
                 if (!standaloneDarkBlanked) {
                     standalonePreMode = readDirectMicomMode();
@@ -1233,8 +1240,113 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 blankSysfsBacklightStandalone();
             }
             standaloneDarkBlanked = true;
+            disableBluetoothForStandaloneDarkQuietly(pwrSt);
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * Disables Classic Bluetooth in RAM ({@code IBluetoothManager.disable(false)}, {@code persist=false})
+     * while parked in Dark Standby, writing {@code /dev/.openlink-bt}. Never touches
+     * {@code Settings.Global.bluetooth_on} on disk, and prevents {@code BTCMStateMachine}'s
+     * zero-backoff 2.4 GHz {@code HCI_Create_Connection} paging loop from starving {@code wlan0}.
+     */
+    private void disableBluetoothForStandaloneDarkQuietly(int pwrSt) {
+        try {
+            long now = elapsedRealtimeMs();
+            if (standaloneBtDisabled && (now - lastStandaloneBtDisableMs) < STANDALONE_REBLANK_COOLDOWN_MS) {
+                return;
+            }
+            boolean directIgnOn = isDirectMicomIgnitionOn();
+            int st = -1;
+            try {
+                android.bluetooth.BluetoothAdapter ad = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                if (ad != null) st = ad.getState();
+            } catch (Throwable ignored) {
+            }
+            Object b = Class.forName("android.os.ServiceManager")
+                    .getMethod("getService", String.class)
+                    .invoke(null, "bluetooth_manager");
+            if (b == null) return;
+            Object bt = Class.forName("android.bluetooth.IBluetoothManager$Stub")
+                    .getMethod("asInterface", IBinder.class)
+                    .invoke(null, b);
+            if (bt == null) return;
+            boolean enabled = false;
+            try {
+                enabled = Boolean.TRUE.equals(bt.getClass().getMethod("isEnabled").invoke(bt));
+            } catch (Throwable ignored) {
+            }
+            if (!WifiPlatform.shouldDisableBluetoothForDarkStandby(pwrSt, directIgnOn, enabled, st)) {
+                return;
+            }
+            pendingBtRestoreAfterSoftAp = false;
+            pendingBtRestoreSinceMs = 0L;
+            String curBoot = bootId();
+            if (curBoot != null && !curBoot.isEmpty()) {
+                writeFileQuietly(OPENLINK_BT_MARKER, curBoot + "\n");
+                OPENLINK_BT_MARKER.setReadable(true, false);
+            }
+            BT_STANDBY_RESTORE_MARKER.delete();
+            boolean called = false;
+            try {
+                bt.getClass().getMethod("disable", boolean.class).invoke(bt, Boolean.FALSE);
+                called = true;
+            } catch (NoSuchMethodException ignored) {
+            }
+            if (!called) {
+                bt.getClass().getMethod("disable", String.class, boolean.class)
+                        .invoke(bt, "android", Boolean.FALSE);
+            }
+            boolean firstDisable = !standaloneBtDisabled;
+            standaloneBtDisabled = true;
+            lastStandaloneBtDisableMs = now;
+            if (firstDisable) {
+                recordPlatformFlight("BT_STANDBY_OFF", "mode=volatile", true);
+                log("Disabled Bluetooth for parked Dark Standby (volatile)");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean isOwnBtStandbyMarkerPresent() {
+        return OPENLINK_BT_MARKER.isFile() && !isPeerManagingOwnHardware();
+    }
+
+    private synchronized void completeStandaloneBtRestoreIfNeeded(String reason) {
+        boolean need = standaloneBtDisabled || pendingBtRestoreAfterSoftAp || isOwnBtStandbyMarkerPresent();
+        if (!need) return;
+        standaloneBtDisabled = false;
+        pendingBtRestoreAfterSoftAp = false;
+        pendingBtRestoreSinceMs = 0L;
+        lastStandaloneBtDisableMs = 0L;
+        OPENLINK_BT_MARKER.delete();
+        BT_STANDBY_RESTORE_MARKER.delete();
+        boolean triggered = enableBluetoothIfOff();
+        recordPlatformFlight("BT_STANDBY_RESTORE", "reason=" + reason + " triggered=" + triggered, true);
+        log("Restored Bluetooth after parked Dark Standby (" + reason + ", triggered=" + triggered + ")");
+    }
+
+    private void schedulePendingBtRestorePoll() {
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (parkedDarkEntered || standaloneDarkBlanked || !pendingBtRestoreAfterSoftAp) {
+                    return;
+                }
+                HomeWifiStore st = store;
+                boolean projAsked = st == null || st.isProjectionApRequested();
+                long now = elapsedRealtimeMs();
+                if (WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        projAsked, getSoftApState(), getWifiState(),
+                        pendingBtRestoreSinceMs, now, STANDALONE_BT_RESTORE_MAX_WAIT_MS)) {
+                    String why = (getSoftApState() == AP_STATE_ENABLED) ? "poll_softap_ready" : "timeout_fallback";
+                    completeStandaloneBtRestoreIfNeeded(why);
+                    return;
+                }
+                schedulePendingBtRestorePoll();
+            }
+        }, 250L);
     }
 
     private void unmuteStandaloneAvNow() {
@@ -1281,47 +1393,75 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     }
 
     private void restoreStandaloneDarkIfNeeded() {
-        if (!standaloneDarkBlanked && !STANDALONE_BL_MARKER.isFile()) return;
+        boolean needVisual = standaloneDarkBlanked || STANDALONE_BL_MARKER.isFile();
+        boolean needBt = standaloneBtDisabled || pendingBtRestoreAfterSoftAp || isOwnBtStandbyMarkerPresent();
+        if (!needVisual && !needBt) return;
         standaloneDarkBlanked = false;
         lastStandaloneBlankBinderMs = 0L;
-        restoreSysfsBacklightStandalone();
-        try {
-            Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
-            if (pwr != null) {
-                // Do NOT call powerOn() or ModeManager.setAVOn(true) — waking before Wireless
-                // CarPlay/AA reconnects would cause ModeManager to fall back to FM Radio!
-                try { pwr.getClass().getMethod("setScreenOn", boolean.class).invoke(pwr, Boolean.TRUE); } catch (Throwable ignored) {}
-                try {
-                    pwr.getClass().getMethod("requestLcdControl", boolean.class, boolean.class, boolean.class, boolean.class)
-                            .invoke(pwr, Boolean.TRUE, Boolean.TRUE, Boolean.TRUE, Boolean.TRUE);
-                } catch (Throwable ignored) {}
-            }
-            Object bsSvc = getMicomBinder("com.hkmc.micom.blackscreen", "com.hkmc.power.IBlackScreenService$Stub");
-            if (bsSvc != null) {
-                try { bsSvc.getClass().getMethod("hideBlackScreen").invoke(bsSvc); } catch (Throwable ignored) {}
-                try { bsSvc.getClass().getMethod("screenOn").invoke(bsSvc); } catch (Throwable ignored) {}
-            }
-            int preMode = standalonePreMode;
-            standalonePreMode = -1;
-            standaloneFallbackMode = -1;
-            if (standaloneMutedAv) {
-                standaloneMutedAv = false;
-                if (preMode == 115 || preMode == 116) {
-                    writeStandaloneProjectionResumeHint(preMode);
-                    long now = elapsedRealtimeMs();
-                    scheduleStandaloneProjectionUnmutePoll(now, now + STANDALONE_PROJ_UNMUTE_MS, false);
-                } else {
-                    unmuteStandaloneAvNow();
+        if (needVisual) {
+            restoreSysfsBacklightStandalone();
+            try {
+                Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
+                if (pwr != null) {
+                    // Do NOT call powerOn() or ModeManager.setAVOn(true) — waking before Wireless
+                    // CarPlay/AA reconnects would cause ModeManager to fall back to FM Radio!
+                    try { pwr.getClass().getMethod("setScreenOn", boolean.class).invoke(pwr, Boolean.TRUE); } catch (Throwable ignored) {}
+                    try {
+                        pwr.getClass().getMethod("requestLcdControl", boolean.class, boolean.class, boolean.class, boolean.class)
+                                .invoke(pwr, Boolean.TRUE, Boolean.TRUE, Boolean.TRUE, Boolean.TRUE);
+                    } catch (Throwable ignored) {}
                 }
+                Object bsSvc = getMicomBinder("com.hkmc.micom.blackscreen", "com.hkmc.power.IBlackScreenService$Stub");
+                if (bsSvc != null) {
+                    try { bsSvc.getClass().getMethod("hideBlackScreen").invoke(bsSvc); } catch (Throwable ignored) {}
+                    try { bsSvc.getClass().getMethod("screenOn").invoke(bsSvc); } catch (Throwable ignored) {}
+                }
+                int preMode = standalonePreMode;
+                standalonePreMode = -1;
+                standaloneFallbackMode = -1;
+                if (standaloneMutedAv) {
+                    standaloneMutedAv = false;
+                    if (preMode == 115 || preMode == 116) {
+                        writeStandaloneProjectionResumeHint(preMode);
+                        long now = elapsedRealtimeMs();
+                        scheduleStandaloneProjectionUnmutePoll(now, now + STANDALONE_PROJ_UNMUTE_MS, false);
+                    } else {
+                        unmuteStandaloneAvNow();
+                    }
+                }
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
+        }
+        if (needBt) {
+            // Clear tmpfs standby marker immediately so projection fast-start and eq-engine see IG ON,
+            // then enable Bluetooth as soon as Mode 2 SoftAP is up (or after bounded 3.5s max wait).
+            OPENLINK_BT_MARKER.delete();
+            BT_STANDBY_RESTORE_MARKER.delete();
+            standaloneBtDisabled = false;
+            lastStandaloneBtDisableMs = 0L;
+            HomeWifiStore st = store;
+            boolean projAsked = st == null || st.isProjectionApRequested();
+            long now = elapsedRealtimeMs();
+            if (WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                    projAsked, getSoftApState(), getWifiState(), now, now, STANDALONE_BT_RESTORE_MAX_WAIT_MS)) {
+                pendingBtRestoreAfterSoftAp = false;
+                pendingBtRestoreSinceMs = 0L;
+                boolean triggered = enableBluetoothIfOff();
+                recordPlatformFlight("BT_STANDBY_RESTORE", "reason=ig_on_ap_ready triggered=" + triggered, true);
+                log("Restored Bluetooth after parked Dark Standby (ig_on_ap_ready, triggered=" + triggered + ")");
+            } else if (!pendingBtRestoreAfterSoftAp) {
+                pendingBtRestoreAfterSoftAp = true;
+                pendingBtRestoreSinceMs = now;
+                schedulePendingBtRestorePoll();
+            }
         }
     }
 
     private void recoverStandaloneBacklightMarkerIfOn() {
         String p = readDirectMicomPowerNameFallback();
         boolean isOn = "on".equals(p) || "logic_on".equals(p) || p.isEmpty() || isDirectMicomIgnitionOn();
-        if (STANDALONE_BL_MARKER.isFile() && isOn) {
+        if (isOn && (STANDALONE_BL_MARKER.isFile() || standaloneDarkBlanked
+                || standaloneBtDisabled || pendingBtRestoreAfterSoftAp || isOwnBtStandbyMarkerPresent())) {
             restoreStandaloneDarkIfNeeded();
         }
         if (BT_STANDBY_RESTORE_MARKER.isFile() && isOn && !isPeerManagingOwnHardware()) {
@@ -1331,23 +1471,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 boolean prevBootMarker = raw.isEmpty() || !raw.contains(curBoot);
                 boolean openLinkMissing = !new File("/data/hmgapi/mods/hmgapi-openlink/mod.json").isFile();
                 if (prevBootMarker || openLinkMissing) {
-                    Object b = Class.forName("android.os.ServiceManager")
-                            .getMethod("getService", String.class)
-                            .invoke(null, "bluetooth_manager");
-                    if (b != null) {
-                        Object bt = Class.forName("android.bluetooth.IBluetoothManager$Stub")
-                                .getMethod("asInterface", IBinder.class)
-                                .invoke(null, b);
-                        if (bt != null) {
-                            try {
-                                bt.getClass().getMethod("enable").invoke(bt);
-                            } catch (NoSuchMethodException e) {
-                                bt.getClass().getMethod("enable", String.class).invoke(bt, "android");
-                            }
-                            BT_STANDBY_RESTORE_MARKER.delete();
-                            log("Recovered Bluetooth state from bt-standby-restore marker");
-                        }
-                    }
+                    enableBluetoothIfOff();
+                    BT_STANDBY_RESTORE_MARKER.delete();
+                    log("Recovered Bluetooth state from bt-standby-restore marker");
                 }
             } catch (Throwable ignored) {
             }
@@ -1510,6 +1636,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         if (getWifiState() == WIFI_STATE_DISABLED
                 && getSoftApState() == AP_STATE_ENABLED
                 && getSoftApMode() == mode) {
+            if (!parkedDarkEntered) {
+                completeStandaloneBtRestoreIfNeeded("softap_already_up");
+            }
             return true;
         }
         if (savedApConfig == null) {
@@ -1535,7 +1664,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 @Override
                 public void run() {
                     try {
-                        restoreSoftApBlocking(mode, myGen);
+                        boolean restored = restoreSoftApBlocking(mode, myGen);
+                        if (restored && isApTransitionCurrent(myGen) && !parkedDarkEntered) {
+                            completeStandaloneBtRestoreIfNeeded("softap_ready");
+                        }
                     } finally {
                         synchronized (apTransitionLock) {
                             if (pendingApRestoreThread == Thread.currentThread()) {

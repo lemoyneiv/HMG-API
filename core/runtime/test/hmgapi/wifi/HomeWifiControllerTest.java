@@ -62,6 +62,7 @@ public final class HomeWifiControllerTest {
         testDisallowedDashcamContentionDuringFastConnectAndScan();
         testHotspotRoamAssociatingWatchdogAndManualUnwedge();
         testNoBroadcastSelfPolledReconnectAndChargingResilience();
+        testDarkStandbyBluetoothCoexDisableAndSoftApOrderedRestore();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1932,6 +1933,57 @@ public final class HomeWifiControllerTest {
         } finally {
             deleteRec(root);
         }
+    }
+
+    private static void testDarkStandbyBluetoothCoexDisableAndSoftApOrderedRestore() {
+        // 1. Disables Bluetooth in parked ADM (pwrSt=2) and DELAY_MODE (pwrSt=6) when ign=0 and BT is on/turning on
+        check("ADM Dark Standby disables active Bluetooth (STATE_ON=12) to stop 2.4 GHz link-loss paging",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(2, false, true, 12)));
+        check("DELAY_MODE Dark Standby disables Bluetooth even while STATE_TURNING_ON=11",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(6, false, false, 11)));
+        check("Already-off Bluetooth (STATE_OFF=10, isEnabled=false) is left untouched",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(2, false, false, 10)));
+
+        // 2. Never disables Bluetooth while car is ON (0/1), shutting down (7/255), or while direct BCM ignition is ON
+        check("Never disables Bluetooth during ACC_ON (0)",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(0, false, true, 12)));
+        check("Never disables Bluetooth during LOGIC_ON (1)",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(1, false, true, 12)));
+        check("Never disables Bluetooth during PRE_SYSTEM_OFF (7) or OFF (255)",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(7, false, true, 12)
+                        || WifiPlatform.shouldDisableBluetoothForDarkStandby(255, false, true, 12)));
+        check("Never disables Bluetooth when BCM ignition=1 leads ADM->ACC_ON transition",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldDisableBluetoothForDarkStandby(2, true, true, 12)));
+
+        // 3. Post-standby Bluetooth restore waits for Mode 2 SoftAP (so phone projection doesn't race wlan0)
+        //    with immediate restore when projection AP isn't asked and bounded 3.5s fallback timeout
+        check("Waits while wlan0 client is still enabled and SoftAP is disabled at t=0",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_DISABLED, WifiPlatform.WIFI_STATE_ENABLED, 1000L, 1250L, 3500L)));
+        check("Waits while SoftAP is still AP_STATE_ENABLING before maxWaitMs",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_ENABLING, WifiPlatform.WIFI_STATE_DISABLED, 1000L, 2000L, 3500L)));
+        check("Restores Bluetooth immediately once SoftAP is AP_STATE_ENABLED and client Wi-Fi is disabled",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_ENABLED, WifiPlatform.WIFI_STATE_DISABLED, 1000L, 2100L, 3500L)));
+        check("Restores Bluetooth after 3.5s fallback even if SoftAP has not yet reached AP_STATE_ENABLED",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_ENABLING, WifiPlatform.WIFI_STATE_DISABLED, 1000L, 4500L, 3500L)));
+        check("Restores Bluetooth immediately when no mod requests projection SoftAP",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        false, WifiPlatform.AP_STATE_DISABLED, WifiPlatform.WIFI_STATE_ENABLED, 1000L, 1000L, 3500L)));
     }
 
     private static int ipToInt(int a, int b, int c, int d) {

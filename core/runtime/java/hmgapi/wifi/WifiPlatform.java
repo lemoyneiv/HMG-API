@@ -175,6 +175,38 @@ public interface WifiPlatform {
         }
     }
 
+    /**
+     * Returns true when parked Dark Standby should disable Classic Bluetooth in RAM
+     * ({@code IBluetoothManager.disable(false)}) to prevent {@code BTCMStateMachine}'s
+     * zero-backoff 2.4 GHz {@code HCI_Create_Connection} link-loss paging storm from starving
+     * {@code wlan0} once the driver's phone walks indoors.
+     */
+    static boolean shouldDisableBluetoothForDarkStandby(int pwrSt, boolean directIgnOn,
+                                                        boolean btEnabledFlag, int btAdapterState) {
+        if (directIgnOn) return false;
+        if (pwrSt < 0 || pwrSt == 0 || pwrSt == 1 || pwrSt == 7 || pwrSt == 255) {
+            return false;
+        }
+        // BluetoothAdapter.STATE_TURNING_ON == 11, STATE_ON == 12
+        return btEnabledFlag || btAdapterState == 11 || btAdapterState == 12;
+    }
+
+    /**
+     * Orders post-standby Bluetooth re-enable behind Mode 2 SoftAP readiness so wireless
+     * CarPlay / Android Auto never starts its Bluetooth handshake while {@code wlan0} is still
+     * switching out of station mode, with a bounded timeout fallback so Bluetooth always recovers.
+     */
+    static boolean shouldCompleteBluetoothRestoreAfterStandby(boolean projectionApRequested,
+                                                              int apState,
+                                                              int wifiState,
+                                                              long restoreStartedMs,
+                                                              long nowElapsedMs,
+                                                              long maxWaitMs) {
+        if (!projectionApRequested) return true;
+        if (apState == AP_STATE_ENABLED && wifiState == WIFI_STATE_DISABLED) return true;
+        return restoreStartedMs <= 0L || (nowElapsedMs - restoreStartedMs) >= maxWaitMs;
+    }
+
     interface Events {
         void onApStateChanged(int apState);
         void onWifiStateChanged(int wifiState);
