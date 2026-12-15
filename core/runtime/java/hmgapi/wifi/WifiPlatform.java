@@ -80,7 +80,7 @@ public interface WifiPlatform {
     }
 
     final class VehicleSnapshot {
-        public final String power;   // "on", "logic_on", "delay_mode", "adm", "preparing_off", "off", ""
+        public final String power;   // "on", "logic_on", "system_ready", "delay_mode", "adm", "preparing_off", "off", "booting", ""
         public final boolean parked;
         public final boolean gearPark;
         public final boolean pluggedIn;
@@ -121,6 +121,21 @@ public interface WifiPlatform {
 
         public boolean isPowerOn() {
             return "on".equalsIgnoreCase(power) || power.isEmpty();
+        }
+    }
+
+    static String micomPowerCodeToName(int p) {
+        switch (p) {
+            case 0: return "on";
+            case 1: return "logic_on";
+            case 2: return "adm";
+            case 3: return "accessory";
+            case 4: return "starting";
+            case 5: return "system_ready";
+            case 6: return "delay_mode";
+            case 7: return "preparing_off";
+            case 255: return "off";
+            default: return "";
         }
     }
 

@@ -77,6 +77,8 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private Boolean lastPowerOn = null;
     private long driverEntryGraceStartMs = -1L;
     private boolean driverEntryGraceExited = false;
+    private int lastGraceDoorsClosed = -1;
+    private boolean doorOpenRefreshedGrace = false;
     private boolean projectionFastStartedThisBoot = false;
     private int projFastStartPolls = 0;
     private long lastSoftApSelfHealMs = -100000L;
@@ -296,6 +298,8 @@ public final class HomeWifiController implements WifiPlatform.Events {
             lastPowerOn = Boolean.valueOf(veh.isPowerOn());
             driverEntryGraceStartMs = -1L;
             driverEntryGraceExited = false;
+            lastGraceDoorsClosed = -1;
+            doorOpenRefreshedGrace = false;
             projectionFastStartedThisBoot = false;
             projFastStartPolls = 0;
             lastSoftApSelfHealMs = -100000L;
@@ -440,7 +444,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             boolean wifiConnected = sessionActive && "connected".equals(phase);
             boolean homeSeenOrAssoc = isHomeNetworkSeenOrAssociating();
             boolean waitingForApStop = sessionActive && "disabling_ap".equals(phase);
-            boolean silentDelayWake = !sawPowerOnThisBoot && "delay_mode".equalsIgnoreCase(veh.power);
+            boolean silentDelayWake = !sawPowerOnThisBoot && isColdPreDrivePower(veh.power);
             peerLease = store.readPeerOpenLinkLease();
             lastKeepAwakeVerdict = keepAwake.evaluate(
                     veh,
@@ -607,6 +611,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
         scheduleVehicleTick();
     }
 
+    private static boolean isColdPreDrivePower(String power) {
+        return "delay_mode".equalsIgnoreCase(power) || "system_ready".equalsIgnoreCase(power);
+    }
+
     private boolean updateDriverEntryGrace(WifiPlatform.VehicleSnapshot veh, long nowElapsed) {
         if (veh == null || veh.isPowerOn() || sawPowerOnThisBoot) {
             driverEntryGraceStartMs = -1L;
@@ -622,19 +630,30 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 || veh.saver12v) {
             return false;
         }
-        if (!"delay_mode".equalsIgnoreCase(veh.power)) {
+        if (!isColdPreDrivePower(veh.power)) {
             driverEntryGraceStartMs = -1L;
             return false;
         }
         if (driverEntryGraceStartMs < 0L) {
             if (veh.doorsLocked == 0 || veh.doorsClosed == 0) {
                 driverEntryGraceStartMs = nowElapsed;
+                lastGraceDoorsClosed = veh.doorsClosed;
+                doorOpenRefreshedGrace = (veh.doorsClosed == 0);
                 String gMsg = "doorsClosed=" + veh.doorsClosed + " doorsLocked=" + veh.doorsLocked;
                 recordFlight("ENTRY_GRACE_START", gMsg, gMsg, false);
                 platform.log("Entered 45s cold-boot Driver Entry Grace (" + gMsg + ")");
             } else {
                 return false;
             }
+        } else {
+            if (!doorOpenRefreshedGrace && lastGraceDoorsClosed != 0 && veh.doorsClosed == 0) {
+                driverEntryGraceStartMs = nowElapsed;
+                doorOpenRefreshedGrace = true;
+                String oMsg = "doorsClosed=0 doorsLocked=" + veh.doorsLocked;
+                recordFlight("ENTRY_GRACE_DOOR_OPEN", oMsg, oMsg, false);
+                platform.log("Refreshed 45s cold-boot Driver Entry Grace on door open");
+            }
+            lastGraceDoorsClosed = veh.doorsClosed;
         }
         if (veh.doorsClosed == 1 && veh.doorsLocked == 1) {
             driverEntryGraceExited = true;
@@ -689,7 +708,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                         boolean inGrace = driverEntryGraceStartMs >= 0L
                                 && !driverEntryGraceExited
                                 && !sawPowerOnThisBoot
-                                && "delay_mode".equalsIgnoreCase(lastVehicle.power)
+                                && isColdPreDrivePower(lastVehicle.power)
                                 && (nowEl - driverEntryGraceStartMs) < ENTRY_GRACE_MS;
                         maybeFastStartProjection(lastVehicle, inGrace);
                     }
@@ -703,7 +722,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
                                            long nowElapsed,
                                            boolean hasHomeProfile) {
         if (veh == null || veh.isPowerOn() || veh.saver12v || keepAwake.isCutBy12v()) return false;
-        if ("preparing_off".equalsIgnoreCase(veh.power) || "off".equalsIgnoreCase(veh.power)) return false;
+        if ("booting".equalsIgnoreCase(veh.power)
+                || "preparing_off".equalsIgnoreCase(veh.power)
+                || "off".equalsIgnoreCase(veh.power)) return false;
         int floor = veh.pluggedIn ? HomeWifiKeepAwake.MIN_12V_PLUGGED_IDLE : HomeWifiKeepAwake.MIN_12V_UNPLUGGED;
         if (!veh.charging && veh.bat12vSoc >= 0 && veh.bat12vSoc < floor) return false;
         HomeWifiKeepAwake.PeerLease peer = store.readPeerOpenLinkLease();
@@ -724,13 +745,13 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 && !driverEntryGraceExited
                 && !sawPowerOnThisBoot
                 && veh != null
-                && "delay_mode".equalsIgnoreCase(veh.power)
+                && isColdPreDrivePower(veh.power)
                 && (nowElapsed - driverEntryGraceStartMs) < ENTRY_GRACE_MS;
         return evaluateOffLong(veh, nowElapsed, inGrace);
     }
 
     private boolean evaluateOffLong(WifiPlatform.VehicleSnapshot veh, long nowElapsed, boolean inDriverEntryGrace) {
-        if (veh.isPowerOn() || inDriverEntryGrace) {
+        if (veh.isPowerOn() || inDriverEntryGrace || "booting".equalsIgnoreCase(veh.power)) {
             powerOffSinceMs = -1L;
             doorOpenedWhileOff = false;
             return false;
@@ -745,7 +766,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             powerOffSinceMs = nowElapsed;
             return false;
         }
-        long waitMs = (!sawPowerOnThisBoot && "delay_mode".equalsIgnoreCase(veh.power))
+        long waitMs = (!sawPowerOnThisBoot && isColdPreDrivePower(veh.power))
                 ? SILENT_WAKE_OFF_DELAY_MS
                 : OFF_DELAY_MS;
         return (nowElapsed - powerOffSinceMs) >= waitMs;

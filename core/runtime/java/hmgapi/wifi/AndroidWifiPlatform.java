@@ -51,7 +51,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private static final long PWRKEEP_REFRESH_MS = 30000L;
     private static final long STANDALONE_PROJ_UNMUTE_MS = 20000L;
     private static final long STANDALONE_REBLANK_COOLDOWN_MS = 5000L;
-    private static final long STANDALONE_BT_RESTORE_MAX_WAIT_MS = 3500L;
+    private static final long STANDALONE_BT_RESTORE_MAX_WAIT_MS = 16000L;
     private static final File STANDALONE_BL_MARKER = new File("/dev/.hmgapi-wifi-bl");
     private static final File PROJECTION_RESUME_FILE = new File("/data/hmgapi/public/projection-resume.json");
     private static final File BT_STANDBY_RESTORE_MARKER = new File("/data/hmgapi/public/bt-standby-restore");
@@ -613,6 +613,10 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 power = "on";
                 parked = false;
             }
+            if (power.isEmpty()) {
+                VehicleSnapshot prev = lastGoodVehicle;
+                power = (prev != null && !prev.power.isEmpty()) ? prev.power : "booting";
+            }
             VehicleSnapshot snap = new VehicleSnapshot(
                     power, parked, gearPark, pluggedIn || charging, charging, bat12v, saver12v, doorsClosed, liveMicomDoorsLocked);
             lastGoodVehicle = snap;
@@ -657,7 +661,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             if (prev != null) {
                 return prev;
             }
-            return new VehicleSnapshot("on", false, false);
+            return new VehicleSnapshot("booting", false, true);
         } finally {
             try { s.shutdownInput(); } catch (Exception ignored) {}
             try { s.shutdownOutput(); } catch (Exception ignored) {}
@@ -682,15 +686,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     }
 
     private static String micomPowerCodeToName(int p) {
-        switch (p) {
-            case 0: return "on";
-            case 1: return "logic_on";
-            case 2: return "adm";
-            case 6: return "delay_mode";
-            case 7: return "preparing_off";
-            case 255: return "off";
-            default: return "";
-        }
+        return WifiPlatform.micomPowerCodeToName(p);
     }
 
     private static String readDirectMicomPowerNameFallback() {

@@ -63,6 +63,7 @@ public final class HomeWifiControllerTest {
         testHotspotRoamAssociatingWatchdogAndManualUnwedge();
         testNoBroadcastSelfPolledReconnectAndChargingResilience();
         testDarkStandbyBluetoothCoexDisableAndSoftApOrderedRestore();
+        testColdBootSystemReadyAndDoorOpenRefreshEntryGrace();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -1984,6 +1985,90 @@ public final class HomeWifiControllerTest {
                 Boolean.TRUE,
                 Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
                         false, WifiPlatform.AP_STATE_DISABLED, WifiPlatform.WIFI_STATE_ENABLED, 1000L, 1000L, 3500L)));
+    }
+
+    private static void testColdBootSystemReadyAndDoorOpenRefreshEntryGrace() throws Exception {
+        // 1. MICOM power code 5 (SYSTEM_READY) MUST map to "system_ready" (never "" -> synthetic "on"!)
+        check("MICOM power code 5 maps to system_ready",
+                "system_ready", WifiPlatform.micomPowerCodeToName(5));
+        check("MICOM power code 0 maps to on",
+                "on", WifiPlatform.micomPowerCodeToName(0));
+        check("MICOM power code 6 maps to delay_mode",
+                "delay_mode", WifiPlatform.micomPowerCodeToName(6));
+
+        // 2. 16s SoftAP-ordered BT restore holds across a 13s Android 4.4 Station -> Mode 2 SoftAP teardown,
+        //    then restores immediately at 13s once AP_STATE_ENABLED is reached!
+        check("16s BT restore guard holds at +10s while Mode 2 SoftAP is still restarting",
+                Boolean.FALSE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_DISABLED, WifiPlatform.WIFI_STATE_DISABLING, 1000L, 11000L, 16000L)));
+        check("16s BT restore guard releases immediately at +13s once Mode 2 SoftAP reaches AP_STATE_ENABLED",
+                Boolean.TRUE,
+                Boolean.valueOf(WifiPlatform.shouldCompleteBluetoothRestoreAfterStandby(
+                        true, WifiPlatform.AP_STATE_ENABLED, WifiPlatform.WIFI_STATE_DISABLED, 1000L, 14000L, 16000L)));
+
+        // 3. Exact Drive 1 (2026-12-15 06:40:17 -> 06:41:05) cold-boot sequence:
+        //    +10.5s: booting -> system_ready (locked/unknown) -> +11.6s: delay_mode + unlock (doorsLocked=0, doorsClosed=1)
+        //    -> +45.0s: driver opens door (doorsClosed=0, 33.4s after unlock!) -> +55s: presses Start (power=on)!
+        File root = Files.createTempDirectory("hw-drive1-repro").toFile();
+        try {
+            File stateDir = new File(root, "data/hmgapi/state");
+            stateDir.mkdirs();
+            Files.write(new File(stateDir, "wifi.txt").toPath(),
+                    "projection wireless-carplay-aa\nhome\n".getBytes("UTF-8"));
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.nowMs = 10500L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("booting", false, true, false, false, -1, false, -1, -1);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            check("Early booting snapshot keeps standby without latching sawPowerOnThisBoot",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Early booting snapshot does NOT pre-latch parked power", !plat.holdParkedPower);
+
+            plat.nowMs = 11000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("system_ready", false, true, false, false, -1, false, 1, -1);
+            ctl.tickVehicleAndHealth();
+            check("Cold-boot system_ready (code 5) stays in standby without latching sawPowerOnThisBoot",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+
+            plat.nowMs = 11600L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, false, false, 88, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+            check("Unlocking car after system_ready enters 45s Driver Entry Grace",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Mode 2 SoftAP remains active during Driver Entry Grace", plat.softApActive);
+            check("Projection fast-start fires during Driver Entry Grace",
+                    Integer.valueOf(1), Integer.valueOf(plat.fastStartCalls));
+
+            // 33.4s after unlock (+45.0s, right where Drive 1 previously hijacked SoftAP & BT!), driver opens door!
+            plat.nowMs = 45000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, false, false, false, 88, false, 0, 0);
+            ctl.tickVehicleAndHealth();
+            check("Opening driver door at +45s keeps SoftAP Mode 2 active and refreshes entry grace",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("SoftAP never torn down at +45s", plat.softApActive);
+
+            // 15s later (+60s, i.e. 48.4s after initial unlock — past original 45s!), driver is buckling up: still in grace!
+            plat.nowMs = 60000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, false, false, false, 88, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+            check("Refreshed Driver Entry Grace holds SoftAP & BT ready at +60s while driver buckles up",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("SoftAP still untouched at +60s", plat.softApActive);
+
+            // Driver presses Start at +62s -> seamless IG ON with zero SoftAP/BT interruption!
+            plat.nowMs = 62000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, false, false, false, 88, false, 1, 0);
+            ctl.tickVehicleAndHealth();
+            check("Seamless transition to power=on with Mode 2 SoftAP continuously up",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Mode 2 SoftAP stayed up across entire unlock -> door open -> Start sequence", plat.softApActive);
+        } finally {
+            deleteRec(root);
+        }
     }
 
     private static int ipToInt(int a, int b, int c, int d) {
