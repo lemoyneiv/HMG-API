@@ -32,6 +32,29 @@ public final class BtStandbyTest {
         check("BtStandby: missing boot_id fails open",
                 !BtStandby.shouldSuppressEnable(1002, "", bootA, bootA));
 
+        BtStandby.LogThrottle throttle = new BtStandby.LogThrottle();
+        String first = throttle.onSuppressed("enable", 1002, 10_000L);
+        check("BtStandby: first suppression logs immediately",
+                first != null && first.contains("enable() (uid=1002)") && !first.contains("since last log"));
+        check("BtStandby: rapid 2s polling within 15m window is silent",
+                throttle.onSuppressed("enable", 1002, 12_000L) == null
+                        && throttle.onSuppressed("enable", 1002, 40_000L) == null
+                        && throttle.onSuppressed("enable", 1002, 70_000L) == null);
+        // Simulate steady 20s polling up to 15m boundary without hitting 60s idle reset
+        long t = 70_000L;
+        String summary = null;
+        while (t < 10_000L + BtStandby.LOG_SUMMARY_INTERVAL_MS) {
+            t += 20_000L;
+            summary = throttle.onSuppressed("enable", 1002, t);
+        }
+        check("BtStandby: 15m summary emits exact count of intervening suppressions",
+                summary != null && summary.contains("(+") && summary.contains("since last log)"));
+        check("BtStandby: immediately quiet again after 15m summary",
+                throttle.onSuppressed("enable", 1002, t + 2_000L) == null);
+        String nextWindow = throttle.onSuppressed("enable", 1002, t + 2_000L + BtStandby.LOG_IDLE_RESET_MS);
+        check("BtStandby: 60s idle gap resets throttle so next parked session logs immediately",
+                nextWindow != null && !nextWindow.contains("since last log"));
+
         System.exit(fail);
     }
 }

@@ -2,6 +2,7 @@ package hmgapi.hook;
 
 import android.bluetooth.BluetoothAdapter;
 import android.os.Process;
+import android.os.SystemClock;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -31,8 +32,43 @@ public final class BtStandby {
     static final File OPENLINK_BT_MARKER = new File("/dev/.openlink-bt");
     static final File BOUNCE_BT_MARKER = new File("/dev/.hmgapi-bounce-bt");
 
-    private static final long LOG_THROTTLE_MS = 30_000L;
-    private static volatile long lastLogAtMs = 0L;
+    static final long LOG_SUMMARY_INTERVAL_MS = 15L * 60_000L;
+    static final long LOG_IDLE_RESET_MS = 60_000L;
+    private static final LogThrottle LOG_THROTTLE = new LogThrottle();
+
+    /**
+     * Per-process suppression log throttle (host-testable without Android runtime):
+     * logs immediately on the first suppression of a standby window (or after 60 s idle),
+     * then emits a compact summary every 15 minutes while polling continues.
+     */
+    static final class LogThrottle {
+        private boolean active;
+        private long lastAttemptAtMs;
+        private long lastLoggedAtMs;
+        private int suppressedSinceLog;
+
+        synchronized String onSuppressed(String methodName, int uid, long nowElapsedMs) {
+            if (!active || (nowElapsedMs - lastAttemptAtMs) >= LOG_IDLE_RESET_MS || nowElapsedMs < lastAttemptAtMs) {
+                active = true;
+                lastAttemptAtMs = nowElapsedMs;
+                lastLoggedAtMs = nowElapsedMs;
+                suppressedSinceLog = 0;
+                return "bt standby: suppressed non-root BluetoothAdapter."
+                        + methodName + "() (uid=" + uid + ") while tmpfs marker active";
+            }
+            lastAttemptAtMs = nowElapsedMs;
+            suppressedSinceLog++;
+            if ((nowElapsedMs - lastLoggedAtMs) >= LOG_SUMMARY_INTERVAL_MS) {
+                int extra = suppressedSinceLog;
+                suppressedSinceLog = 0;
+                lastLoggedAtMs = nowElapsedMs;
+                return "bt standby: suppressed non-root BluetoothAdapter."
+                        + methodName + "() (uid=" + uid + ") (+" + extra
+                        + " since last log) while tmpfs marker active";
+            }
+            return null;
+        }
+    }
 
     /** Pure policy check (host-testable without Android runtime). */
     public static boolean shouldSuppressEnable(
@@ -68,11 +104,10 @@ public final class BtStandby {
                     String bn = readSmallAscii(BOUNCE_BT_MARKER);
                     if (shouldSuppressEnable(uid, curBoot, ol, bn)) {
                         param.setResult(Boolean.FALSE);
-                        long now = System.currentTimeMillis();
-                        if (now - lastLogAtMs >= LOG_THROTTLE_MS) {
-                            lastLogAtMs = now;
-                            HmgApi.i("bt standby: suppressed non-root BluetoothAdapter."
-                                    + param.method.getName() + "() (uid=" + uid + ") while tmpfs marker active");
+                        String msg = LOG_THROTTLE.onSuppressed(
+                                param.method.getName(), uid, SystemClock.elapsedRealtime());
+                        if (msg != null) {
+                            HmgApi.i(msg);
                         }
                     }
                 } catch (Throwable ignored) {

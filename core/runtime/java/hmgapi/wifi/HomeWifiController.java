@@ -131,6 +131,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private HomeWifiKeepAwake.Verdict lastKeepAwakeVerdict =
             new HomeWifiKeepAwake.Verdict(false, false, false, false, false, "off", 0, 0L);
     private boolean pendingApRestoreOnPowerOn = false;
+    private boolean deferredCrossBootApRestore = false;
     private String lastLoggedVehicleSig = "";
     private String lastLoggedVerdictSig = "";
     private String lastLoggedScanSig = "";
@@ -214,8 +215,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
         } else {
             store.flightLog().clearSessionActive();
             tearDownRoutesAndAdb("shutdown");
-            if (pendingApRestoreOnPowerOn) {
+            if (pendingApRestoreOnPowerOn || deferredCrossBootApRestore) {
                 pendingApRestoreOnPowerOn = false;
+                deferredCrossBootApRestore = false;
                 platform.restoreSoftAp(savedApMode);
                 store.clearActiveBootId();
             }
@@ -252,13 +254,28 @@ public final class HomeWifiController implements WifiPlatform.Events {
             store.clearLease();
             store.clearKeepAwakeLease();
             if (!prevBoot.isEmpty() && !prevBoot.equals(curBoot)) {
-                platform.log("Cleaning up Home Wi-Fi client state left across reboot");
                 savedApMode = store.loadApMode();
                 platform.routeDown();
-                platform.restoreSoftAp(savedApMode);
-                store.clearActiveBootId();
-                String cleanMsg = "restoredSoftApMode=" + savedApMode;
-                recordFlight("REBOOT_AP_CLEANUP", cleanMsg, cleanMsg, true);
+                WifiPlatform.VehicleSnapshot bootVeh = platform.readVehicle();
+                boolean driverEnteringOrOn = bootVeh != null
+                        && (bootVeh.isPowerOn()
+                                || (isColdPreDrivePower(bootVeh.power)
+                                        && (bootVeh.doorsLocked == 0 || bootVeh.doorsClosed == 0)));
+                if (driverEnteringOrOn) {
+                    deferredCrossBootApRestore = false;
+                    platform.log("Cleaning up Home Wi-Fi client state left across reboot");
+                    platform.restoreSoftAp(savedApMode);
+                    store.clearActiveBootId();
+                    String cleanMsg = "restoredSoftApMode=" + savedApMode;
+                    recordFlight("REBOOT_AP_CLEANUP", cleanMsg, cleanMsg, true);
+                } else {
+                    deferredCrossBootApRestore = true;
+                    platform.stopClientWifiOnly();
+                    platform.log("Cleaned up Home Wi-Fi client state left across reboot; SoftAP restore deferred while parked");
+                    String pwr = (bootVeh == null || bootVeh.power.isEmpty()) ? "unknown" : bootVeh.power;
+                    String cleanMsg = "deferredSoftApMode=" + savedApMode + " power=" + pwr;
+                    recordFlight("REBOOT_AP_CLEANUP", cleanMsg, cleanMsg, true);
+                }
             }
         }
         tickVehicleAndHealth();
@@ -356,8 +373,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
             if (store.flightLog().hasActiveMarker()) {
                 store.flightLog().clearSessionActive();
             }
-            if (pendingApRestoreOnPowerOn && !sessionActive && !manualActive) {
+            if ((pendingApRestoreOnPowerOn || deferredCrossBootApRestore) && !sessionActive && !manualActive) {
                 pendingApRestoreOnPowerOn = false;
+                deferredCrossBootApRestore = false;
                 platform.restoreSoftAp(savedApMode);
                 lastSoftApSelfHealMs = nowElapsed;
                 store.clearActiveBootId();
@@ -374,6 +392,14 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 platform.log("Restored projection SoftAP mode 2 on power-on");
                 recordFlight("SOFTAP_RESTORED", "mode=2 reason=power_on", "mode=2 reason=power_on", true);
             }
+        } else if (inDriverEntryGrace && deferredCrossBootApRestore && !sessionActive && !manualActive) {
+            deferredCrossBootApRestore = false;
+            platform.restoreSoftAp(savedApMode);
+            lastSoftApSelfHealMs = nowElapsed;
+            store.clearActiveBootId();
+            platform.log("Restored SoftAP mode " + savedApMode + " on driver entry after parked reboot");
+            recordFlight("SOFTAP_RESTORED", "mode=" + savedApMode + " reason=driver_entry_after_reboot",
+                    "mode=" + savedApMode + " reason=driver_entry_after_reboot", true);
         }
 
         if ((veh.isPowerOn() || inDriverEntryGrace)
@@ -723,6 +749,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
                                            boolean hasHomeProfile) {
         if (veh == null || veh.isPowerOn() || veh.saver12v || keepAwake.isCutBy12v()) return false;
         if ("booting".equalsIgnoreCase(veh.power)
+                || "system_ready".equalsIgnoreCase(veh.power)
                 || "preparing_off".equalsIgnoreCase(veh.power)
                 || "off".equalsIgnoreCase(veh.power)) return false;
         int floor = veh.pluggedIn ? HomeWifiKeepAwake.MIN_12V_PLUGGED_IDLE : HomeWifiKeepAwake.MIN_12V_UNPLUGGED;
@@ -805,12 +832,12 @@ public final class HomeWifiController implements WifiPlatform.Events {
         pausedAutoLower.clear();
         cancelAllTimers();
 
-        if (!pendingApRestoreOnPowerOn) {
+        if (!pendingApRestoreOnPowerOn && !deferredCrossBootApRestore) {
             boolean apOn = platform.isSoftApActiveOrEnabling();
             boolean apDisabling = platform.getSoftApState() == WifiPlatform.AP_STATE_DISABLING;
             int mode = platform.getSoftApMode();
-            if (mode != 1 && mode != 2) mode = 2;
-            savedApMode = (apOn || apDisabling) ? mode : 2;
+            if (mode != 1 && mode != 2) mode = (savedApMode == 1 ? 1 : 2);
+            savedApMode = (apOn || apDisabling) ? mode : (savedApMode == 1 ? 1 : 2);
             platform.captureSoftApConfig();
             store.saveApMode(savedApMode);
             store.saveActiveBootId(platform.bootId());
@@ -835,6 +862,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             }
         } else {
             pendingApRestoreOnPowerOn = false;
+            deferredCrossBootApRestore = false;
             store.saveActiveBootId(platform.bootId());
             platform.log("Resuming Home Wi-Fi (" + reason + ")");
             String resumeMsg = "reason=\"" + reason + "\" resumedFromDeferredAp=true"

@@ -64,6 +64,7 @@ public final class HomeWifiControllerTest {
         testNoBroadcastSelfPolledReconnectAndChargingResilience();
         testDarkStandbyBluetoothCoexDisableAndSoftApOrderedRestore();
         testColdBootSystemReadyAndDoorOpenRefreshEntryGrace();
+        testSilentParkedRebootDefersSoftApUntilEntryOrIgOn();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -2033,6 +2034,7 @@ public final class HomeWifiControllerTest {
             ctl.tickVehicleAndHealth();
             check("Cold-boot system_ready (code 5) stays in standby without latching sawPowerOnThisBoot",
                     "standby", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("system_ready (code 5) does NOT pre-latch MICOM PwrKeep(1)", !plat.holdParkedPower);
 
             plat.nowMs = 11600L;
             plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, false, false, 88, false, 1, 0);
@@ -2066,6 +2068,80 @@ public final class HomeWifiControllerTest {
             check("Seamless transition to power=on with Mode 2 SoftAP continuously up",
                     "standby", Json.object(ctl.statusJson()).get("phase"));
             checkTrue("Mode 2 SoftAP stayed up across entire unlock -> door open -> Start sequence", plat.softApActive);
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testSilentParkedRebootDefersSoftApUntilEntryOrIgOn() throws Exception {
+        // 1. Silent 30-minute BMU/TCU dark wake while locked away from home (2026-12-16 15:25 / 15:56 / 16:25 repro):
+        File root = Files.createTempDirectory("hw-silent-reboot").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.saveApMode(2);
+            store.saveActiveBootId("boot-prev");
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-darkwake";
+            plat.nowMs = 4000L;
+            plat.softApActive = false;
+            plat.wifiState = WifiPlatform.WIFI_STATE_ENABLED;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, false, false, 86, false, 1, 1);
+
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            checkTrue("Silent locked dark_standby reboot stops leftover client Wi-Fi",
+                    plat.wifiState == WifiPlatform.WIFI_STATE_DISABLED);
+            checkTrue("Silent locked dark_standby reboot does NOT spin up Mode 2 SoftAP", !plat.softApActive);
+            check("Active boot marker retained on disk while SoftAP restore is still deferred",
+                    "boot-prev", store.loadActiveBootId());
+            checkTrue("Dark standby still pre-latches MICOM PwrKeep(1)", plat.holdParkedPower);
+
+            // 9s later (+13s, past 8s SILENT_WAKE_OFF_DELAY_MS): enters Home Wi-Fi directly without SoftAP disable churn!
+            plat.nowMs = 13000L;
+            ctl.tickVehicleAndHealth();
+            checkTrue("Home Wi-Fi station hardware enabled directly without SoftAP spin-up/teardown",
+                    plat.wifiState == WifiPlatform.WIFI_STATE_ENABLED && !plat.softApActive);
+            check("Active boot marker updated to current boot on resumed client session",
+                    "boot-darkwake", store.loadActiveBootId());
+
+            // 2. Second silent wake where driver walks up and unlocks door 3s after boot -> restores SoftAP Mode 2!
+            store.saveApMode(2);
+            store.saveActiveBootId("boot-darkwake");
+            FakeWifiPlatform plat2 = new FakeWifiPlatform();
+            plat2.bootId = "boot-morning";
+            plat2.nowMs = 5000L;
+            plat2.softApActive = false;
+            plat2.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+            plat2.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, false, false, 85, false, 1, 1);
+
+            HomeWifiController ctl2 = new HomeWifiController(store, plat2);
+            ctl2.start();
+            checkTrue("Initially locked boot keeps SoftAP deferred", !plat2.softApActive);
+
+            // Driver unlocks door at +8s -> enters Driver Entry Grace and immediately restores Mode 2 SoftAP!
+            plat2.nowMs = 8000L;
+            plat2.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, false, false, 85, false, 1, 0);
+            ctl2.tickVehicleAndHealth();
+            checkTrue("Unlocking door after silent boot immediately restores deferred Mode 2 SoftAP", plat2.softApActive);
+            check("Restored Mode 2 SoftAP on driver entry", Integer.valueOf(2), Integer.valueOf(plat2.lastRestoredApMode));
+            check("Boot marker cleared once deferred SoftAP is restored", "", store.loadActiveBootId());
+
+            // 3. Cold boot directly with door already open (system_ready + doorsClosed=0) restores immediately on start():
+            store.saveApMode(2);
+            store.saveActiveBootId("boot-prev2");
+            FakeWifiPlatform plat3 = new FakeWifiPlatform();
+            plat3.bootId = "boot-dooropen";
+            plat3.nowMs = 5000L;
+            plat3.softApActive = false;
+            plat3.wifiState = WifiPlatform.WIFI_STATE_ENABLED;
+            plat3.vehicle = new WifiPlatform.VehicleSnapshot("system_ready", false, true, false, false, 85, false, 0, 0);
+
+            HomeWifiController ctl3 = new HomeWifiController(store, plat3);
+            ctl3.start();
+            checkTrue("Cold boot with open door restores Mode 2 SoftAP immediately", plat3.softApActive);
+            check("Boot marker cleared immediately when driver is already entering", "", store.loadActiveBootId());
         } finally {
             deleteRec(root);
         }
