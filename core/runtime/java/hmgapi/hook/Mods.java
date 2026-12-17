@@ -572,7 +572,7 @@ final class Mods {
             Map<String, Object> ms = v instanceof Map ? (Map<String, Object>) v : null;
             boolean on = ms != null && Boolean.TRUE.equals(ms.get("enabled"));
             next.put(id, Boolean.valueOf(on));
-            if (SavedMenuSync.claimLiveLauncher(id, ms, launcherMods)) {
+            if (HmgApi.resourcesHooked && SavedMenuSync.claimLiveLauncher(id, ms, launcherMods)) {
                 try {
                     File dir = new File(MODS, id);
                     File mj = new File(dir, "mod.json");

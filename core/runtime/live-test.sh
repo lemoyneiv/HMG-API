@@ -90,6 +90,23 @@ check "... and the settings folder closed" "drwx------" "$(ls -ld "$R/data/hmgap
 check "a recipe symlink to another mod's file: stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/base/private.bin" | cut -c1-10)"
 check "an absolute recipe path: stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/private.jar" | cut -c1-10)"
 
+# Declared launcher tile pictures (provides.launcher[*].icon*) must also be readable on live install,
+# while escapes/symlinks outside the mod stay private.
+mod tiles ", \"live\": true, \"provides\": {\"launcher\": [{\"title\": \"Tile\", \"package\": \"dev.tile\", \"class\": \".Main\", \"icon\": \"icons/tile.png\", \"icon_night\": \"../../settings/base.json\", \"icon_disabled\": \"icons/link.png\", \"icon_disabled_night\": \"$R/data/hmgapi/mods/private.jar\"}]}"
+mkdir -p "$R/data/hmgapi/mods/tiles/icons"
+echo png > "$R/data/hmgapi/mods/tiles/icons/tile.png"
+echo secret_icon > "$R/data/hmgapi/mods/tiles/icons/unused.png"
+chmod 700 "$R/data/hmgapi/mods/tiles/icons"
+chmod 600 "$R/data/hmgapi/mods/tiles/icons/tile.png" "$R/data/hmgapi/mods/tiles/icons/unused.png"
+ln -s "$R/data/hmgapi/mods/base/private.bin" "$R/data/hmgapi/mods/tiles/icons/link.png"
+eng publish-state; check "publish with launcher tile icons" 0 $rc
+check "declared launcher tile icon readable" "-rw-r--r--" "$(ls -l "$R/data/hmgapi/mods/tiles/icons/tile.png" | cut -c1-10)"
+check "declared launcher icons folder traversable only" "drwx--x--x" "$(ls -ld "$R/data/hmgapi/mods/tiles/icons" | cut -c1-10)"
+check "undeclared file in icons folder stays private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/tiles/icons/unused.png" | cut -c1-10)"
+check "launcher icon path escape leaves settings private" "-rw-------" "$(ls -l "$R/data/hmgapi/settings/base.json" | cut -c1-10)"
+check "launcher icon symlink escape leaves other mod private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/base/private.bin" | cut -c1-10)"
+check "launcher icon absolute path leaves file private" "-rw-------" "$(ls -l "$R/data/hmgapi/mods/private.jar" | cut -c1-10)"
+
 # safety functions (engine.Protected): a live mod is never loaded in a protected process, nor one
 # that declares a protected point (what Mods.lateLoad decides, HookPlan.late)
 javac --release 8 -Xlint:-options -nowarn -cp "$CP" -d "$CP" core/runtime/test/hmgapi/engine/ProtectedTest.java

@@ -98,6 +98,7 @@ final class LiveState {
             mods.put(m.getKey(), s);
             readable(e, new File(modsDir, m.getKey()), m.getValue());
             nativeReadable(new File(modsDir, m.getKey()), m.getValue());
+            launcherIconsReadable(new File(modsDir, m.getKey()), m.getValue());
         }
         SiteRecipes.run(e, false);   // mods' relocatable native recipes: kept results and bounded ones now, a whole-library search detached
         ModRuntime.publish(e, json, on);   // apps, services, USB folders: hmgapid acts on them
@@ -208,6 +209,29 @@ final class LiveState {
                 if (new File(name).isAbsolute() || !r.getCanonicalPath().startsWith(base) || !r.isFile()) continue;
                 for (File d = r.getParentFile(); d != null && !d.equals(dir); d = d.getParentFile()) traversable(d);
                 r.setReadable(true, false);
+            }
+        }
+    }
+
+    /** a mod's declared launcher tile pictures (provides.launcher[*].icon*): launcher/editor read them on live install */
+    @SuppressWarnings("unchecked")
+    static void launcherIconsReadable(File dir, Map<String, Object> mod) throws Exception {
+        Object prov = mod.get("provides");
+        Object list = prov instanceof Map ? ((Map<String, Object>) prov).get("launcher") : null;
+        if (!(list instanceof List)) return;
+        String base = dir.getCanonicalPath() + File.separator;
+        for (Object item : (List<Object>) list) {
+            if (!(item instanceof Map)) continue;
+            Map<String, Object> entry = (Map<String, Object>) item;
+            for (String key : new String[] { "icon", "icon_night", "icon_disabled", "icon_disabled_night" }) {
+                Object val = entry.get(key);
+                if (!(val instanceof String)) continue;
+                String rel = (String) val;
+                if (rel.isEmpty() || new File(rel).isAbsolute()) continue;
+                File pic = new File(dir, rel);
+                if (!pic.getCanonicalPath().startsWith(base) || !pic.isFile()) continue;
+                for (File d = pic.getParentFile(); d != null && !d.equals(dir); d = d.getParentFile()) traversable(d);
+                pic.setReadable(true, false);
             }
         }
     }
