@@ -527,6 +527,13 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 scheduleVehicleTick();
                 return;
             }
+            if (WifiPlatform.isShuttingDownPower(veh.power)) {
+                pinnedSsid = null;
+                manualActive = false;
+                exitClientSession("Head unit shutting down (" + veh.power + ")", false);
+                scheduleVehicleTick();
+                return;
+            }
             if (!veh.isPowerOn() && !manualActive && !lastKeepAwakeVerdict.shouldStayInClientMode) {
                 pinnedSsid = null;
                 String endWhy = lastKeepAwakeVerdict.cutBy12v
@@ -585,8 +592,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
 
         if (offLong) {
             if (hasHomeProfile) {
-                boolean shuttingDownNow = "preparing_off".equalsIgnoreCase(veh.power)
-                        || "off".equalsIgnoreCase(veh.power);
+                boolean shuttingDownNow = WifiPlatform.isShuttingDownPower(veh.power);
                 boolean onlyPeerTeardownFlush = !lastKeepAwakeVerdict.ownHoldPower
                         && lastKeepAwakeVerdict.extendedByPeer
                         && peerLease != null
@@ -598,7 +604,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
                     boolean holdPeerOrOwnPower = lastKeepAwakeVerdict.holdPower && !shuttingDownNow && !onlyPeerTeardownFlush;
                     platform.setSessionLocks(false, holdPeerOrOwnPower);
                     phase = "sleep";
-                    if (lastKeepAwakeVerdict.cutBy12v) {
+                    if (shuttingDownNow) {
+                        headline = "Head unit shutting down";
+                        detail = "Home Wi-Fi disconnected cleanly while the head unit powers off.";
+                    } else if (lastKeepAwakeVerdict.cutBy12v) {
                         headline = "Paused (12V battery protection)";
                         detail = "Home Wi-Fi disconnected early to protect the 12V battery.";
                     } else if (lastKeepAwakeVerdict.awayFromHome) {
@@ -750,8 +759,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         if (veh == null || veh.isPowerOn() || veh.saver12v || keepAwake.isCutBy12v()) return false;
         if ("booting".equalsIgnoreCase(veh.power)
                 || "system_ready".equalsIgnoreCase(veh.power)
-                || "preparing_off".equalsIgnoreCase(veh.power)
-                || "off".equalsIgnoreCase(veh.power)) return false;
+                || WifiPlatform.isShuttingDownPower(veh.power)) return false;
         int floor = veh.pluggedIn ? HomeWifiKeepAwake.MIN_12V_PLUGGED_IDLE : HomeWifiKeepAwake.MIN_12V_UNPLUGGED;
         if (!veh.charging && veh.bat12vSoc >= 0 && veh.bat12vSoc < floor) return false;
         HomeWifiKeepAwake.PeerLease peer = store.readPeerOpenLinkLease();
@@ -938,7 +946,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
         store.flightLog().clearSessionActive();
         tearDownRoutesAndAdb("session_end");
         store.writePublicStatus("waiting", 0, 0);
-        boolean keepParkedPower = !restoreApNow && !lastVehicle.isPowerOn() && lastKeepAwakeVerdict.holdPower;
+        boolean shuttingDownNow = WifiPlatform.isShuttingDownPower(lastVehicle.power);
+        boolean keepParkedPower = !restoreApNow && !lastVehicle.isPowerOn()
+                && !shuttingDownNow && lastKeepAwakeVerdict.holdPower;
         platform.setSessionLocks(false, keepParkedPower);
 
         String ownEnd = "reason=\"" + reason + "\" restoreApNow=" + restoreApNow
@@ -964,7 +974,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
             platform.log("Stopped Home Wi-Fi for parked sleep (" + reason
                     + (prevConnected.isEmpty() ? "" : "; was connected") + "); SoftAP restore deferred to power-on");
             phase = "sleep";
-            if (lastKeepAwakeVerdict.cutBy12v) {
+            if (shuttingDownNow) {
+                headline = "Head unit shutting down";
+                detail = "Home Wi-Fi disconnected cleanly while the head unit powers off.";
+            } else if (lastKeepAwakeVerdict.cutBy12v) {
                 headline = "Paused (12V battery protection)";
                 detail = "Home Wi-Fi disconnected early to protect the 12V battery.";
             } else if (lastKeepAwakeVerdict.awayFromHome) {
@@ -1478,6 +1491,22 @@ public final class HomeWifiController implements WifiPlatform.Events {
 
     private void reclaimFromSoftApHijack(String trigger) {
         if (!sessionActive) return;
+        String shutPower = null;
+        if (WifiPlatform.isShuttingDownPower(lastVehicle.power)) {
+            shutPower = lastVehicle.power;
+        } else {
+            WifiPlatform.VehicleSnapshot liveVeh = platform.readVehicle();
+            if (liveVeh != null && WifiPlatform.isShuttingDownPower(liveVeh.power)) {
+                lastVehicle = liveVeh;
+                shutPower = liveVeh.power;
+            }
+        }
+        if (shutPower != null) {
+            pinnedSsid = null;
+            manualActive = false;
+            exitClientSession("Head unit shutting down (" + shutPower + ")", false);
+            return;
+        }
         cancelAllTimers();
         isConnectingToTarget = false;
         isFastConnecting = false;

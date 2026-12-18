@@ -86,6 +86,8 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     private boolean wifiLockRecorded = false;
     private boolean wakeLockRecorded = false;
     private volatile boolean pwrKeepHeld = false;
+    private long admExitFallbackGen = 0L;
+    private Runnable pendingAdmExitFallbackRunnable = null;
     private volatile boolean parkedDarkEntered = false;
     private boolean standaloneDarkBlanked = false;
     private boolean standaloneMutedAv = false;
@@ -356,6 +358,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 if (prepOff) return;
                 pwrSvc.getClass().getMethod("requestPwrKeepStart", int.class).invoke(pwrSvc, Integer.valueOf(1));
                 pwrKeepHeld = true;
+                cancelPendingAdmExitFallbackLocked();
                 lastPwrKeepAssertMs = elapsedRealtimeMs();
                 lastPwrKeepWaitSig = "";
                 recordPlatformFlight("PWRKEEP_PRELATCH", "pwrSt=2 via=onPowerStatusChanged", false);
@@ -392,14 +395,20 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                                         liveMicomPwrSt = pSt;
                                         if (pSt == 0) {
                                             sawIgnOffWhileNotOn = false;
+                                            synchronized (pwrKeepLock) {
+                                                cancelPendingAdmExitFallbackLocked();
+                                            }
                                         } else if (pSt == 2) {
                                             fastPreLatchAdmOnBinderCallback(svc);
+                                        } else {
+                                            nudgePendingAdmExitFallback();
                                         }
                                     }
                                 } catch (Throwable ignored) {
                                 }
                                 triggerVehiclePushWakeWithFollowUp();
                             } else if (code == txPrepOff || code == txSysOff) {
+                                nudgePendingAdmExitFallback();
                                 triggerVehiclePushWake();
                             }
                             if (reply != null) answerMicomBinderSafe(data, reply);
@@ -948,6 +957,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
         synchronized (pwrKeepLock) {
             if (holdParkedPower) {
+                cancelPendingAdmExitFallbackLocked();
                 long now = elapsedRealtimeMs();
                 boolean darkActive = holdWifiLock || parkedDarkEntered; // false = ADM RAP pre-latch while seated; true = parked dark session
                 boolean enteringDark = darkActive && !parkedDarkEntered;
@@ -976,6 +986,7 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                         recordPlatformFlight("PWRKEEP_STOP", "peerHold=false " + stopDetail, true);
                         log("Released parked MICOM PwrKeep(1) (" + stopDetail + ")");
                     } else {
+                        cancelPendingAdmExitFallbackLocked();
                         recordPlatformFlight("PWRKEEP_DEFER_PEER", "peerHold=true", true);
                         log("Deferred MICOM PwrKeepStop(1) to active OpenLink lease");
                     }
@@ -1584,21 +1595,149 @@ public final class AndroidWifiPlatform implements WifiPlatform {
         }
     }
 
+    private static int readMicomPowerStatus(Object pwr) {
+        if (pwr == null) return -1;
+        try {
+            Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
+            return pObj instanceof Number ? ((Number) pObj).intValue() : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    private boolean readMicomIgnOn() {
+        try {
+            Object bcm = getMicomBinder("com.hkmc.micom.bcm", "com.hkmc.bcm.IBCMService$Stub");
+            if (bcm != null) {
+                Object ign = bcm.getClass().getMethod("getIGNStatus").invoke(bcm);
+                return Boolean.TRUE.equals(ign) || (ign instanceof Number && ((Number) ign).intValue() == 1);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private void cancelPendingAdmExitFallbackLocked() {
+        admExitFallbackGen++;
+        if (pendingAdmExitFallbackRunnable != null) {
+            handler.removeCallbacks(pendingAdmExitFallbackRunnable);
+            pendingAdmExitFallbackRunnable = null;
+        }
+    }
+
+    private void nudgePendingAdmExitFallback() {
+        synchronized (pwrKeepLock) {
+            if (pendingAdmExitFallbackRunnable != null) {
+                handler.removeCallbacks(pendingAdmExitFallbackRunnable);
+                handler.post(pendingAdmExitFallbackRunnable);
+            }
+        }
+    }
+
+    private void scheduleAdmExitFallback(final long stopMs) {
+        synchronized (pwrKeepLock) {
+            cancelPendingAdmExitFallbackLocked();
+            final long gen = admExitFallbackGen;
+            Runnable task = new Runnable() {
+                @Override
+                public void run() {
+                    pollAdmExitFallback(gen, stopMs);
+                }
+            };
+            pendingAdmExitFallbackRunnable = task;
+            handler.postDelayed(task, WifiPlatform.ADM_EXIT_POLL_MS);
+        }
+    }
+
+    private void pollAdmExitFallback(final long gen, final long stopMs) {
+        synchronized (pwrKeepLock) {
+            if (gen != admExitFallbackGen) return;
+            pendingAdmExitFallbackRunnable = null;
+            if (pwrKeepHeld) return;
+        }
+
+        int pwrSt = -1;
+        boolean prepOff = false;
+        boolean ignOn = false;
+        boolean peerManaging = false;
+        try {
+            Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
+            if (pwr != null) {
+                pwrSt = readMicomPowerStatus(pwr);
+                try {
+                    prepOff = Boolean.TRUE.equals(pwr.getClass().getMethod("isPreparingSystemOff").invoke(pwr));
+                } catch (Throwable ignored) {
+                }
+            }
+            ignOn = readMicomIgnOn();
+            peerManaging = isPeerManagingOwnHardware();
+        } catch (Throwable ignored) {
+        }
+        if (prepOff && pwrSt == 2) {
+            pwrSt = 7;
+        }
+
+        long elapsedMs = Math.max(0L, elapsedRealtimeMs() - stopMs);
+        int decision;
+        boolean heldNow;
+        String delayDetail = null;
+        synchronized (pwrKeepLock) {
+            if (gen != admExitFallbackGen) return;
+            heldNow = pwrKeepHeld;
+            decision = WifiPlatform.evaluateAdmExitFallback(
+                    pwrSt, ignOn, heldNow, peerManaging, elapsedMs, WifiPlatform.ADM_EXIT_FALLBACK_WAIT_MS);
+            if (decision == WifiPlatform.ADM_EXIT_WAIT) {
+                long remainingMs = WifiPlatform.ADM_EXIT_FALLBACK_WAIT_MS - elapsedMs;
+                long delayMs = Math.min(WifiPlatform.ADM_EXIT_POLL_MS, Math.max(100L, remainingMs));
+                Runnable task = new Runnable() {
+                    @Override
+                    public void run() {
+                        pollAdmExitFallback(gen, stopMs);
+                    }
+                };
+                pendingAdmExitFallbackRunnable = task;
+                handler.postDelayed(task, delayMs);
+                return;
+            }
+            admExitFallbackGen++;
+            if (decision == WifiPlatform.ADM_EXIT_FALLBACK) {
+                delayDetail = "ERR";
+                try {
+                    Object sys = getMicomBinder("com.hkmc.micom.system", "com.hkmc.micom.ISystemService$Stub");
+                    if (sys != null) {
+                        sys.getClass().getMethod("requestDelayModeOnADM").invoke(sys);
+                        delayDetail = "OK";
+                    }
+                } catch (Throwable t) {
+                    delayDetail = "ERR:" + t.getClass().getSimpleName();
+                }
+            }
+        }
+
+        String elapsedSec = String.format(Locale.US, "%.1f", elapsedMs / 1000.0);
+        if (decision == WifiPlatform.ADM_EXIT_FALLBACK) {
+            recordPlatformFlight("PWRKEEP_ADM_FALLBACK",
+                    "pwrSt=2 dt=" + elapsedSec + "s delayAdm=" + delayDetail, true);
+            log("MICOM stayed in ADM for " + elapsedSec
+                    + "s after PwrKeepStop(1); fallback requestDelayModeOnADM()=" + delayDetail);
+        } else if (heldNow || peerManaging) {
+            recordPlatformFlight("PWRKEEP_ADM_EXIT_CANCEL",
+                    "pwrSt=" + pwrSt + " held=" + heldNow + " peer=" + peerManaging + " dt=" + elapsedSec + "s", true);
+        } else {
+            recordPlatformFlight("PWRKEEP_ADM_EXIT",
+                    "pwrSt=" + pwrSt + " ign=" + ignOn + " dt=" + elapsedSec + "s", true);
+            log("MICOM exited ADM without delayAdm fallback (pwrSt=" + pwrSt
+                    + " ign=" + ignOn + " dt=" + elapsedSec + "s)");
+        }
+    }
+
     private String releaseMicomPwrKeepWhenReady(final boolean advanceAdmIfStillParked, final int attempt) {
         String detail = "stop=ERR";
         try {
             Object pwr = getMicomBinder("com.hkmc.micom.power", "com.hkmc.power.IMicomPowerService$Stub");
             if (pwr != null) {
-                Object pObj = pwr.getClass().getMethod("getPowerStatus").invoke(pwr);
-                int pwrSt = pObj instanceof Number ? ((Number) pObj).intValue() : -1;
-                boolean ignOn = false;
-                Object bcm = getMicomBinder("com.hkmc.micom.bcm", "com.hkmc.bcm.IBCMService$Stub");
-                if (bcm != null) {
-                    try {
-                        Object ign = bcm.getClass().getMethod("getIGNStatus").invoke(bcm);
-                        ignOn = Boolean.TRUE.equals(ign) || (ign instanceof Number && ((Number) ign).intValue() == 1);
-                    } catch (Throwable ignored) {}
-                }
+                int pwrSt = readMicomPowerStatus(pwr);
+                boolean ignOn = readMicomIgnOn();
                 // If IG ON just fired while MICOM is still in ADM (pwrSt==2), wait up to ~2.4s
                 // for MICOM to step directly 2 -> 0 instead of dipping 2 -> 6 (DELAY_MODE) -> 0.
                 if (ignOn && pwrSt == 2 && attempt < 8) {
@@ -1614,10 +1753,15 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 pwr.getClass().getMethod("requestPwrKeepStop", int.class).invoke(pwr, Integer.valueOf(1));
                 detail = "stop=OK(ps=" + pwrSt + ")";
                 if (advanceAdmIfStillParked && !ignOn && pwrSt == 2) {
-                    Object sys = getMicomBinder("com.hkmc.micom.system", "com.hkmc.micom.ISystemService$Stub");
-                    if (sys != null) {
-                        sys.getClass().getMethod("requestDelayModeOnADM").invoke(sys);
-                        detail = "stop=OK delayAdm=OK";
+                    // Do not send requestDelayModeOnADM() (0x011d) immediately after PwrKeepStop(1):
+                    // MICOM latches 0x011d across a same-boot IG_ON resume without reboot, causing
+                    // the next park's ADM (2) to drop immediately into DELAY_MODE (6) and cut power
+                    // while unplugged. Poll for natural exit and only send 0x011d as a 210s fail-safe.
+                    scheduleAdmExitFallback(elapsedRealtimeMs());
+                    detail = "stop=OK(ps=2) pendingAdmExit";
+                } else {
+                    synchronized (pwrKeepLock) {
+                        cancelPendingAdmExitFallbackLocked();
                     }
                 }
             }

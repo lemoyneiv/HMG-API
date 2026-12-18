@@ -65,6 +65,7 @@ public final class HomeWifiControllerTest {
         testDarkStandbyBluetoothCoexDisableAndSoftApOrderedRestore();
         testColdBootSystemReadyAndDoorOpenRefreshEntryGrace();
         testSilentParkedRebootDefersSoftApUntilEntryOrIgOn();
+        testGraceGatedAdmExitFallbackAndShutdownSessionGuard();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -2142,6 +2143,160 @@ public final class HomeWifiControllerTest {
             ctl3.start();
             checkTrue("Cold boot with open door restores Mode 2 SoftAP immediately", plat3.softApActive);
             check("Boot marker cleared immediately when driver is already entering", "", store.loadActiveBootId());
+        } finally {
+            deleteRec(root);
+        }
+    }
+
+    private static void testGraceGatedAdmExitFallbackAndShutdownSessionGuard() throws Exception {
+        // 1. Pure decision helper for grace-gated requestDelayModeOnADM() 12V fail-safe (210s)
+        long waitMs = WifiPlatform.ADM_EXIT_FALLBACK_WAIT_MS;
+        check("ADM fallback waits at 0ms when still in ADM (pwrSt=2) and unplugged/unheld",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_WAIT),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, false, false, 0L, waitMs)));
+        check("ADM fallback waits just before 210s threshold",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_WAIT),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, false, false, waitMs - 1L, waitMs)));
+        check("ADM fallback fires at exact 210s threshold when stuck in ADM (pwrSt=2)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_FALLBACK),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, false, false, waitMs, waitMs)));
+        check("ADM fallback fires past 210s threshold when stuck in ADM (pwrSt=2)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_FALLBACK),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, false, false, waitMs + 30000L, waitMs)));
+        check("ADM fallback cancels when MICOM exits ADM naturally to DELAY_MODE (pwrSt=6)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(6, false, false, false, 180000L, waitMs)));
+        check("ADM fallback cancels on PREPARING_OFF (pwrSt=7)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(7, false, false, false, waitMs, waitMs)));
+        check("ADM fallback cancels on OFF (pwrSt=255)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(255, false, false, false, waitMs, waitMs)));
+        check("ADM fallback cancels when IG_ON (ignOn=true) even if pwrSt is still transiently 2",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, true, false, false, waitMs, waitMs)));
+        check("ADM fallback cancels when PwrKeep is re-acquired (pwrKeepHeld=true)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, true, false, waitMs, waitMs)));
+        check("ADM fallback cancels when peer OpenLink lease manages hardware (peerManaging=true)",
+                Integer.valueOf(WifiPlatform.ADM_EXIT_CANCEL),
+                Integer.valueOf(WifiPlatform.evaluateAdmExitFallback(2, false, false, true, waitMs, waitMs)));
+        checkTrue("isShuttingDownPower matches preparing_off and off only",
+                WifiPlatform.isShuttingDownPower("preparing_off")
+                        && WifiPlatform.isShuttingDownPower("OFF")
+                        && !WifiPlatform.isShuttingDownPower("delay_mode")
+                        && !WifiPlatform.isShuttingDownPower("adm")
+                        && !WifiPlatform.isShuttingDownPower("on")
+                        && !WifiPlatform.isShuttingDownPower(null));
+
+        // 2. Active connected parked session exits cleanly on preparing_off without restoring SoftAP,
+        //    holding parked power, or triggering SOFTAP_RECLAIM (2026-12-17 19:50:57 repro).
+        File root = Files.createTempDirectory("hw-shutdown-guard").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("Garage5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.setKeepAwakePolicy("1h", "plugged");
+            store.saveApMode(2);
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-shut-1";
+            plat.nowMs = 1000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 95, false, 1, 1);
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+
+            plat.nowMs = 2000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", true, true, false, false, 95, false, 0, 0);
+            ctl.tickVehicleAndHealth();
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+
+            int ip = ipToInt(192, 168, 1, 44);
+            int gw = ipToInt(192, 168, 1, 1);
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, 10, "Garage5G", "aa:bb:cc:dd:ee:33",
+                    -60, 5500, ip, ip, gw, ipToInt(255, 255, 255, 0), gw, 0);
+            ctl.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+            check("Session connected before shutdown", "connected", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Both locks held while connected in parked keep-awake",
+                    plat.holdWifiLock && plat.holdParkedPower);
+
+            int enablesBefore = plat.setWifiEnabledCalls;
+            plat.lastRestoredApMode = -1;
+            plat.nowMs = 360000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("preparing_off", true, true, false, false, 95, false, 1, 1);
+            plat.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+            ctl.tickVehicleAndHealth();
+
+            check("Active session transitions to sleep on preparing_off",
+                    "sleep", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("WifiLock released on preparing_off", !plat.holdWifiLock);
+            checkTrue("ParkedPower lock released on preparing_off (not held during shutdown)", !plat.holdParkedPower);
+            check("SoftAP is NOT restored during preparing_off",
+                    Integer.valueOf(-1), Integer.valueOf(plat.lastRestoredApMode));
+            check("Zero setWifiEnabled(true) reclaim calls during preparing_off",
+                    Integer.valueOf(enablesBefore), Integer.valueOf(plat.setWifiEnabledCalls));
+            String pubLog1 = store.flightLog().readPublicTail(65536);
+            checkTrue("Flight log recorded clean SESSION_END for preparing_off",
+                    pubLog1.contains("SESSION_END") && pubLog1.contains("preparing_off") && pubLog1.contains("restoreApNow=false"));
+            checkTrue("Flight log did NOT record SOFTAP_RECLAIM on preparing_off",
+                    !pubLog1.contains("SOFTAP_RECLAIM"));
+
+            // Subsequent tick in power=off stays asleep without re-entering or reclaiming
+            plat.nowMs = 366000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("off", true, true, false, false, 95, false, 1, 1);
+            ctl.tickVehicleAndHealth();
+            check("Subsequent off tick stays asleep", "sleep", Json.object(ctl.statusJson()).get("phase"));
+            check("Still zero setWifiEnabled(true) calls in off",
+                    Integer.valueOf(enablesBefore), Integer.valueOf(plat.setWifiEnabledCalls));
+            checkTrue("ParkedPower stays false in off", !plat.holdParkedPower);
+
+            // 3. WIFI_STATE_DISABLED broadcast arriving during power=off BEFORE the next vehicle tick
+            //    must consult readVehicle() and exit cleanly instead of calling reclaimFromSoftApHijack().
+            File root2 = Files.createTempDirectory("hw-shutdown-guard-race").toFile();
+            try {
+                HomeWifiStore store2 = new HomeWifiStore(root2);
+                store2.upsertOwnerProfile("Garage5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+                store2.setKeepAwakePolicy("1h", "plugged");
+                store2.saveApMode(2);
+
+                FakeWifiPlatform plat2 = new FakeWifiPlatform();
+                plat2.bootId = "boot-shut-2";
+                plat2.nowMs = 1000L;
+                plat2.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 94, false, 1, 1);
+                HomeWifiController ctl2 = new HomeWifiController(store2, plat2);
+                ctl2.start();
+
+                plat2.nowMs = 2000L;
+                plat2.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", true, true, false, false, 94, false, 0, 0);
+                ctl2.tickVehicleAndHealth();
+                ctl2.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+                plat2.conn = new WifiPlatform.ConnectionSnapshot(
+                        WifiPlatform.SupState.COMPLETED, 10, "Garage5G", "aa:bb:cc:dd:ee:33",
+                        -61, 5500, ip, ip, gw, ipToInt(255, 255, 255, 0), gw, 0);
+                ctl2.onSupplicantStateChanged(WifiPlatform.SupState.COMPLETED, false);
+                check("Race-case session connected", "connected", Json.object(ctl2.statusJson()).get("phase"));
+
+                int enablesBefore2 = plat2.setWifiEnabledCalls;
+                plat2.lastRestoredApMode = -1;
+                // Stock power-off flips vehicle to "off" and disables wlan0 before tickVehicleAndHealth runs
+                plat2.vehicle = new WifiPlatform.VehicleSnapshot("off", true, true, false, false, 94, false, 1, 1);
+                plat2.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+                ctl2.onWifiStateChanged(WifiPlatform.WIFI_STATE_DISABLED);
+
+                check("Early WIFI_STATE_DISABLED during power=off exits cleanly to sleep",
+                        "sleep", Json.object(ctl2.statusJson()).get("phase"));
+                checkTrue("Early WIFI_STATE_DISABLED releases both locks",
+                        !plat2.holdWifiLock && !plat2.holdParkedPower);
+                check("Early WIFI_STATE_DISABLED does NOT restore SoftAP",
+                        Integer.valueOf(-1), Integer.valueOf(plat2.lastRestoredApMode));
+                check("Early WIFI_STATE_DISABLED issues zero setWifiEnabled(true) calls",
+                        Integer.valueOf(enablesBefore2), Integer.valueOf(plat2.setWifiEnabledCalls));
+                String pubLog2 = store2.flightLog().readPublicTail(65536);
+                checkTrue("Early WIFI_STATE_DISABLED recorded SESSION_END and no SOFTAP_RECLAIM",
+                        pubLog2.contains("SESSION_END") && pubLog2.contains("off") && !pubLog2.contains("SOFTAP_RECLAIM"));
+            } finally {
+                deleteRec(root2);
+            }
         } finally {
             deleteRec(root);
         }

@@ -222,6 +222,41 @@ public interface WifiPlatform {
         return restoreStartedMs <= 0L || (nowElapsedMs - restoreStartedMs) >= maxWaitMs;
     }
 
+    long ADM_EXIT_POLL_MS = 10000L;
+    long ADM_EXIT_FALLBACK_WAIT_MS = 210000L;
+    int ADM_EXIT_WAIT = 0;
+    int ADM_EXIT_CANCEL = 1;
+    int ADM_EXIT_FALLBACK = 2;
+
+    /**
+     * Returns true when MICOM has already entered or completed system power-off, so Home Wi-Fi
+     * must exit any active session rather than fighting stock Wi-Fi teardown or holding parked
+     * power locks.
+     */
+    static boolean isShuttingDownPower(String power) {
+        return power != null
+                && ("preparing_off".equalsIgnoreCase(power) || "off".equalsIgnoreCase(power));
+    }
+
+    /**
+     * Decides whether the post-{@code requestPwrKeepStop(1)} ADM-exit watchdog should keep waiting,
+     * cancel, or fire the {@code ISystemService.requestDelayModeOnADM()} ({@code 0x011d}) 12V
+     * fail-safe. MICOM latches {@code 0x011d} across a same-boot {@code IG_ON} resume without
+     * reboot (with no Java cancel/reset API), so we only invoke it if MICOM stays stuck in ADM
+     * ({@code pwrSt == 2}) past stock ADM's ~180 s timeout ({@value #ADM_EXIT_FALLBACK_WAIT_MS} ms).
+     */
+    static int evaluateAdmExitFallback(int pwrSt,
+                                       boolean ignOn,
+                                       boolean pwrKeepHeld,
+                                       boolean peerManaging,
+                                       long elapsedSinceStopMs,
+                                       long maxWaitMs) {
+        if (pwrKeepHeld || peerManaging || ignOn || pwrSt != 2) {
+            return ADM_EXIT_CANCEL;
+        }
+        return elapsedSinceStopMs >= maxWaitMs ? ADM_EXIT_FALLBACK : ADM_EXIT_WAIT;
+    }
+
     interface Events {
         void onApStateChanged(int apState);
         void onWifiStateChanged(int wifiState);
