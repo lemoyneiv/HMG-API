@@ -840,9 +840,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
         pausedAutoLower.clear();
         cancelAllTimers();
 
+        boolean apOn = platform.isSoftApActiveOrEnabling();
+        boolean apDisabling = platform.getSoftApState() == WifiPlatform.AP_STATE_DISABLING;
         if (!pendingApRestoreOnPowerOn && !deferredCrossBootApRestore) {
-            boolean apOn = platform.isSoftApActiveOrEnabling();
-            boolean apDisabling = platform.getSoftApState() == WifiPlatform.AP_STATE_DISABLING;
             int mode = platform.getSoftApMode();
             if (mode != 1 && mode != 2) mode = (savedApMode == 1 ? 1 : 2);
             savedApMode = (apOn || apDisabling) ? mode : (savedApMode == 1 ? 1 : 2);
@@ -856,28 +856,45 @@ public final class HomeWifiController implements WifiPlatform.Events {
                     + " power=" + (lastVehicle.power.isEmpty() ? "on" : lastVehicle.power)
                     + " plugged=" + lastVehicle.pluggedIn;
             recordFlight("SESSION_START", startMsg, startMsg, true);
-            if (apOn || apDisabling) {
-                phase = "disabling_ap";
-                headline = "Preparing Wi-Fi…";
-                detail = "Pausing wireless CarPlay / Android Auto hotspot…";
-                store.writePublicStatus(store.hasUsableHomeProfile() ? "searching" : "nonetworks", 0, 0);
-                if (apOn) {
-                    platform.disableSoftAp(savedApMode);
-                }
-                apDisablePollCount = 0;
-                scheduleApDisablePoll();
-                return;
-            }
         } else {
             pendingApRestoreOnPowerOn = false;
             deferredCrossBootApRestore = false;
+            if (apOn || apDisabling) {
+                int mode = platform.getSoftApMode();
+                if (mode == 1 || mode == 2) savedApMode = mode;
+                else if (savedApMode != 1 && savedApMode != 2) savedApMode = 2;
+                platform.captureSoftApConfig();
+                store.saveApMode(savedApMode);
+            }
             store.saveActiveBootId(platform.bootId());
-            platform.log("Resuming Home Wi-Fi (" + reason + ")");
-            String resumeMsg = "reason=\"" + reason + "\" resumedFromDeferredAp=true"
+            String priorLabel = apOn ? ("mode " + savedApMode) : (apDisabling ? ("disabling mode " + savedApMode) : "off");
+            platform.log("Resuming Home Wi-Fi (" + reason + "; prior SoftAP=" + priorLabel + ")");
+            String resumeMsg = "reason=\"" + reason + "\" resumedFromDeferredAp=true priorSoftAp="
+                    + ((apOn || apDisabling) ? ("mode" + savedApMode) : "off")
                     + " power=" + (lastVehicle.power.isEmpty() ? "on" : lastVehicle.power);
             recordFlight("SESSION_START", resumeMsg, resumeMsg, true);
         }
+        if (apOn || apDisabling) {
+            beginSoftApDisableForSession(apOn);
+            return;
+        }
         enableStationHardware();
+    }
+
+    private void beginSoftApDisableForSession(boolean apOn) {
+        if (savedApMode != 1 && savedApMode != 2) {
+            int mode = platform.getSoftApMode();
+            savedApMode = (mode == 1) ? 1 : 2;
+        }
+        phase = "disabling_ap";
+        headline = "Preparing Wi-Fi…";
+        detail = "Pausing wireless CarPlay / Android Auto hotspot…";
+        store.writePublicStatus(store.hasUsableHomeProfile() ? "searching" : "nonetworks", 0, 0);
+        if (apOn) {
+            platform.disableSoftAp(savedApMode);
+        }
+        apDisablePollCount = 0;
+        scheduleApDisablePoll();
     }
 
     private boolean isSoftApBusy() {
@@ -1016,6 +1033,12 @@ public final class HomeWifiController implements WifiPlatform.Events {
                     if (!sessionActive || !"enabling_wifi".equals(phase)) return;
                     if (platform.getWifiState() == WifiPlatform.WIFI_STATE_ENABLED) {
                         onStationHardwareReady();
+                    } else if (platform.isSoftApActiveOrEnabling()
+                            || platform.getSoftApState() == WifiPlatform.AP_STATE_ENABLING
+                            || platform.getSoftApState() == WifiPlatform.AP_STATE_ENABLED) {
+                        // Defense in depth: KitKat WifiStateMachine ignores setWifiEnabled(true)
+                        // while SoftAP is enabled/enabling (e.g. if a state broadcast was missed).
+                        beginSoftApDisableForSession(true);
                     } else if (++enablePollCount < 25) {
                         scheduleWifiEnablePoll();
                     } else {

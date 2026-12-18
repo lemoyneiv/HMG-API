@@ -66,6 +66,7 @@ public final class HomeWifiControllerTest {
         testColdBootSystemReadyAndDoorOpenRefreshEntryGrace();
         testSilentParkedRebootDefersSoftApUntilEntryOrIgOn();
         testGraceGatedAdmExitFallbackAndShutdownSessionGuard();
+        testDeferredApResumeDisablesStockBootSoftAp();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -2302,6 +2303,94 @@ public final class HomeWifiControllerTest {
         }
     }
 
+    private static void testDeferredApResumeDisablesStockBootSoftAp() throws Exception {
+        // Repro of 2026-12-17 21:49:39 CST (0x0173 resetForUpdate silent reboot):
+        // Stock boot brought Mode 2 SoftAP to AP_STATE_ENABLED (13) 0.3s before HomeWifiController
+        // started. KitKat WifiStateMachine ignores setWifiEnabled(true) while SoftAP is enabled.
+        File root = Files.createTempDirectory("hw-deferred-ap-softap").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.setKeepAwakePolicy("1h", "plugged");
+            store.saveApMode(2);
+            store.saveActiveBootId("boot-before-0173");
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-after-0173";
+            plat.nowMs = 4000L;
+            plat.softApActive = true;
+            plat.softApMode = 2;
+            plat.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+            plat.blockWifiEnableWhileSoftApActive = true;
+            plat.holdDisablingOnStop = true;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, true, true, 97, false, 1, 1);
+
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            checkTrue("Initial locked boot defers SoftAP restore and holds parked power", plat.holdParkedPower);
+
+            // Past SILENT_WAKE_OFF_DELAY_MS: must disable stock SoftAP first instead of spinning in enabling_wifi.
+            plat.nowMs = 13000L;
+            ctl.tickVehicleAndHealth();
+            check("Deferred-AP resume enters disabling_ap when stock Mode 2 SoftAP is active",
+                    "disabling_ap", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("Stock Mode 2 SoftAP disable requested during deferred-AP resume", !plat.softApActive);
+            check("Saved AP mode preserved as 2 on deferred-AP resume",
+                    Integer.valueOf(2), Integer.valueOf(store.loadApMode()));
+            checkTrue("Flight log records resumedFromDeferredAp=true with priorSoftAp=mode2",
+                    store.flightLog().readPublicTail(65536).contains("resumedFromDeferredAp=true priorSoftAp=mode2"));
+
+            // Once SoftAP finishes stopping, station Wi-Fi enables cleanly.
+            plat.softApStateOverride = WifiPlatform.AP_STATE_DISABLED;
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            check("Station Wi-Fi enables cleanly after stock SoftAP finishes stopping",
+                    Integer.valueOf(WifiPlatform.WIFI_STATE_ENABLED), Integer.valueOf(plat.wifiState));
+            checkTrue("Flight log reaches WIFI_READY instead of timing out in enabling_wifi",
+                    store.flightLog().readPublicTail(65536).contains("WIFI_READY"));
+
+            // 2. Defense-in-depth: if SoftAP silently pops up while in enabling_wifi (missed broadcast),
+            //    the wifi-enable poll stops SoftAP and switches to disabling_ap instead of spinning.
+            File root2 = Files.createTempDirectory("hw-enable-poll-softap").toFile();
+            try {
+                HomeWifiStore store2 = new HomeWifiStore(root2);
+                store2.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+                store2.setKeepAwakePolicy("1h", "plugged");
+                store2.saveApMode(2);
+                store2.saveActiveBootId("boot-prev");
+
+                FakeWifiPlatform plat2 = new FakeWifiPlatform();
+                plat2.bootId = "boot-next";
+                plat2.nowMs = 4000L;
+                plat2.softApActive = false;
+                plat2.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+                plat2.blockWifiEnableWhileSoftApActive = true;
+                plat2.holdDisablingOnStop = true;
+                plat2.vehicle = new WifiPlatform.VehicleSnapshot("delay_mode", false, true, true, true, 97, false, 1, 1);
+
+                HomeWifiController ctl2 = new HomeWifiController(store2, plat2);
+                ctl2.start();
+                // Simulate SoftAP already enabling without firing onApStateChanged right as setWifiEnabled runs
+                plat2.wifiState = WifiPlatform.WIFI_STATE_ENABLING;
+                plat2.nowMs = 13000L;
+                ctl2.tickVehicleAndHealth();
+                check("Entered enabling_wifi while waiting on WIFI_STATE_ENABLING",
+                        "enabling_wifi", Json.object(ctl2.statusJson()).get("phase"));
+
+                plat2.softApActive = true;
+                plat2.softApStateOverride = -1;
+                plat2.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+                plat2.fireTimer(HomeWifiController.TAG_WIFI_ENABLE);
+                check("wifi_enable poll disables newly-active SoftAP instead of spinning",
+                        "disabling_ap", Json.object(ctl2.statusJson()).get("phase"));
+                checkTrue("SoftAP disabled by wifi_enable poll defense-in-depth", !plat2.softApActive);
+            } finally {
+                deleteRec(root2);
+            }
+        } finally {
+            deleteRec(root);
+        }
+    }
+
     private static int ipToInt(int a, int b, int c, int d) {
         return (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24);
     }
@@ -2339,6 +2428,7 @@ public final class HomeWifiControllerTest {
         boolean softApActive = true;
         int softApStateOverride = -1; // -1 = derive from softApActive (13 vs 11)
         boolean holdDisablingOnStop = false;
+        boolean blockWifiEnableWhileSoftApActive = false;
         int softApMode = 2;
         int lastRestoredApMode = -1;
         int wifiState = WIFI_STATE_DISABLED;
@@ -2433,6 +2523,10 @@ public final class HomeWifiControllerTest {
         @Override
         public boolean setWifiEnabled(boolean enabled) {
             if (enabled) setWifiEnabledCalls++;
+            if (enabled && blockWifiEnableWhileSoftApActive
+                    && (softApActive || getSoftApState() == AP_STATE_ENABLED || getSoftApState() == AP_STATE_ENABLING)) {
+                return false;
+            }
             wifiState = enabled ? WIFI_STATE_ENABLED : WIFI_STATE_DISABLED;
             if (enabled && listener != null) {
                 listener.onWifiStateChanged(WIFI_STATE_ENABLED);
