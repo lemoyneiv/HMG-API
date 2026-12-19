@@ -613,12 +613,16 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             // power from "adm" (2) to "on" (0). Promoting power="on" immediately on ign==1 (once ign
             // has dropped to 0 at least once since leaving ACC_ON) restores Mode 2 SoftAP right away,
             // while never promoting "adm" back to "on" during ACC_ON -> ADM power-off lag.
-            if ((liveMicomIgn == 1
+            boolean directIgnOn = false;
+            if (liveMicomIgn == 1
                     || "adm".equalsIgnoreCase(power)
                     || "delay_mode".equalsIgnoreCase(power)
-                    || "system_ready".equalsIgnoreCase(power))
+                    || "system_ready".equalsIgnoreCase(power)) {
+                directIgnOn = isDirectMicomIgnitionOn();
+            }
+            if (directIgnOn
                     && WifiPlatform.shouldPromoteIgnitionToPowerOn(
-                            power, isDirectMicomIgnitionOn(), liveMicomDoorsLocked, doorsClosed, sawIgnOffWhileNotOn)) {
+                            power, true, liveMicomDoorsLocked, doorsClosed, sawIgnOffWhileNotOn)) {
                 power = "on";
                 parked = false;
             }
@@ -627,7 +631,8 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                 power = (prev != null && !prev.power.isEmpty()) ? prev.power : "booting";
             }
             VehicleSnapshot snap = new VehicleSnapshot(
-                    power, parked, gearPark, pluggedIn || charging, charging, bat12v, saver12v, doorsClosed, liveMicomDoorsLocked);
+                    power, parked, gearPark, pluggedIn || charging, charging, bat12v, saver12v,
+                    doorsClosed, liveMicomDoorsLocked, directIgnOn);
             lastGoodVehicle = snap;
             if (snap.isPowerOn()) {
                 restoreStandaloneDarkIfNeeded();
@@ -642,8 +647,9 @@ public final class AndroidWifiPlatform implements WifiPlatform {
             String directPower = readDirectMicomPowerName();
             int fallbackDoorsClosed = liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : (prev != null ? prev.doorsClosed : -1);
             int fallbackDoorsLocked = liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : (prev != null ? prev.doorsLocked : -1);
+            boolean directIgnOn = isDirectMicomIgnitionOn();
             if (WifiPlatform.shouldPromoteIgnitionToPowerOn(
-                    directPower, isDirectMicomIgnitionOn(), fallbackDoorsLocked, fallbackDoorsClosed, sawIgnOffWhileNotOn)) {
+                    directPower, directIgnOn, fallbackDoorsLocked, fallbackDoorsClosed, sawIgnOffWhileNotOn)) {
                 directPower = "on";
             }
             if (!directPower.isEmpty()) {
@@ -662,10 +668,11 @@ public final class AndroidWifiPlatform implements WifiPlatform {
                             fallback12v,
                             prev.saver12v,
                             liveMicomDoorsClosed >= 0 ? liveMicomDoorsClosed : prev.doorsClosed,
-                            liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : prev.doorsLocked);
+                            liveMicomDoorsLocked >= 0 ? liveMicomDoorsLocked : prev.doorsLocked,
+                            directIgnOn);
                 }
                 return new VehicleSnapshot(directPower, false, true, fallbackPlug, fallbackChg, fallback12v, false,
-                        liveMicomDoorsClosed, liveMicomDoorsLocked);
+                        liveMicomDoorsClosed, liveMicomDoorsLocked, directIgnOn);
             }
             if (prev != null) {
                 return prev;

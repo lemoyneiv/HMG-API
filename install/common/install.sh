@@ -344,6 +344,7 @@ remount rw || fail "can't remount /system rw (needs NEMESIS or a running hmgapid
 # successful remount alone does not prove that each directory accepts writes.
 for d in /system/bin /system/lib /system/framework /system/etc; do
     t=$ROOT$d/.hmgapi-write-test-$$
+    rm -f "$t" 2>/dev/null
     if (set -C; : > "$t") 2>/dev/null; then
         rm -f "$t" || fail "can't remove the write check in $d; no runtime files were installed"
     else

@@ -79,6 +79,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private boolean driverEntryGraceExited = false;
     private int lastGraceDoorsClosed = -1;
     private boolean doorOpenRefreshedGrace = false;
+    private boolean remoteStartGrace = false;
     private boolean projectionFastStartedThisBoot = false;
     private int projFastStartPolls = 0;
     private long lastSoftApSelfHealMs = -100000L;
@@ -260,7 +261,8 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 boolean driverEnteringOrOn = bootVeh != null
                         && (bootVeh.isPowerOn()
                                 || (isColdPreDrivePower(bootVeh.power)
-                                        && (bootVeh.doorsLocked == 0 || bootVeh.doorsClosed == 0)));
+                                        && (bootVeh.doorsLocked == 0 || bootVeh.doorsClosed == 0))
+                                || isRemoteStartPreDrive(bootVeh));
                 if (driverEnteringOrOn) {
                     deferredCrossBootApRestore = false;
                     platform.log("Cleaning up Home Wi-Fi client state left across reboot");
@@ -317,6 +319,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
             driverEntryGraceExited = false;
             lastGraceDoorsClosed = -1;
             doorOpenRefreshedGrace = false;
+            remoteStartGrace = false;
             projectionFastStartedThisBoot = false;
             projFastStartPolls = 0;
             lastSoftApSelfHealMs = -100000L;
@@ -650,9 +653,14 @@ public final class HomeWifiController implements WifiPlatform.Events {
         return "delay_mode".equalsIgnoreCase(power) || "system_ready".equalsIgnoreCase(power);
     }
 
+    private static boolean isRemoteStartPreDrive(WifiPlatform.VehicleSnapshot veh) {
+        return veh != null && isColdPreDrivePower(veh.power) && veh.ignOn && !veh.charging;
+    }
+
     private boolean updateDriverEntryGrace(WifiPlatform.VehicleSnapshot veh, long nowElapsed) {
         if (veh == null || veh.isPowerOn() || sawPowerOnThisBoot) {
             driverEntryGraceStartMs = -1L;
+            remoteStartGrace = false;
             return false;
         }
         if (driverEntryGraceExited
@@ -667,20 +675,27 @@ public final class HomeWifiController implements WifiPlatform.Events {
         }
         if (!isColdPreDrivePower(veh.power)) {
             driverEntryGraceStartMs = -1L;
+            remoteStartGrace = false;
             return false;
         }
+        boolean remoteStart = isRemoteStartPreDrive(veh);
         if (driverEntryGraceStartMs < 0L) {
-            if (veh.doorsLocked == 0 || veh.doorsClosed == 0) {
+            if (veh.doorsLocked == 0 || veh.doorsClosed == 0 || remoteStart) {
                 driverEntryGraceStartMs = nowElapsed;
                 lastGraceDoorsClosed = veh.doorsClosed;
                 doorOpenRefreshedGrace = (veh.doorsClosed == 0);
-                String gMsg = "doorsClosed=" + veh.doorsClosed + " doorsLocked=" + veh.doorsLocked;
+                remoteStartGrace = (veh.doorsLocked != 0 && veh.doorsClosed != 0 && remoteStart);
+                String gMsg = "doorsClosed=" + veh.doorsClosed + " doorsLocked=" + veh.doorsLocked
+                        + (remoteStartGrace ? " remoteStart=true" : "");
                 recordFlight("ENTRY_GRACE_START", gMsg, gMsg, false);
                 platform.log("Entered 45s cold-boot Driver Entry Grace (" + gMsg + ")");
             } else {
                 return false;
             }
         } else {
+            if (remoteStartGrace && (veh.doorsLocked == 0 || veh.doorsClosed == 0)) {
+                remoteStartGrace = false;
+            }
             if (!doorOpenRefreshedGrace && lastGraceDoorsClosed != 0 && veh.doorsClosed == 0) {
                 driverEntryGraceStartMs = nowElapsed;
                 doorOpenRefreshedGrace = true;
@@ -690,18 +705,27 @@ public final class HomeWifiController implements WifiPlatform.Events {
             }
             lastGraceDoorsClosed = veh.doorsClosed;
         }
-        if (veh.doorsClosed == 1 && veh.doorsLocked == 1) {
+        if (veh.doorsClosed == 1 && veh.doorsLocked == 1 && !(remoteStartGrace && remoteStart)) {
+            boolean wasRemoteStart = remoteStartGrace;
             driverEntryGraceExited = true;
             driverEntryGraceStartMs = -1L;
+            remoteStartGrace = false;
             platform.clearProjectionFastStart();
             powerOffSinceMs = nowElapsed - SILENT_WAKE_OFF_DELAY_MS;
-            recordFlight("ENTRY_GRACE_RELOCK", "doorsClosed=1 doorsLocked=1", "doorsClosed=1 doorsLocked=1", false);
-            platform.log("Exited Driver Entry Grace immediately on door close + lock");
+            if (wasRemoteStart) {
+                String rMsg = "doorsClosed=1 doorsLocked=1 ignOn=" + veh.ignOn + " charging=" + veh.charging;
+                recordFlight("ENTRY_GRACE_IGN_OFF", rMsg, rMsg, false);
+                platform.log("Exited remote-start Driver Entry Grace immediately (" + rMsg + ")");
+            } else {
+                recordFlight("ENTRY_GRACE_RELOCK", "doorsClosed=1 doorsLocked=1", "doorsClosed=1 doorsLocked=1", false);
+                platform.log("Exited Driver Entry Grace immediately on door close + lock");
+            }
             return false;
         }
         if ((nowElapsed - driverEntryGraceStartMs) >= ENTRY_GRACE_MS) {
             driverEntryGraceExited = true;
             driverEntryGraceStartMs = -1L;
+            remoteStartGrace = false;
             platform.clearProjectionFastStart();
             powerOffSinceMs = nowElapsed - SILENT_WAKE_OFF_DELAY_MS;
             recordFlight("ENTRY_GRACE_TIMEOUT", "elapsedMs=" + ENTRY_GRACE_MS, "elapsedMs=" + ENTRY_GRACE_MS, false);
@@ -812,6 +836,7 @@ public final class HomeWifiController implements WifiPlatform.Events {
         if (!lastVehicle.isPowerOn()) {
             driverEntryGraceExited = true;
             driverEntryGraceStartMs = -1L;
+            remoteStartGrace = false;
         }
         sessionActive = true;
         isConnectingToTarget = false;

@@ -67,6 +67,7 @@ public final class HomeWifiControllerTest {
         testSilentParkedRebootDefersSoftApUntilEntryOrIgOn();
         testGraceGatedAdmExitFallbackAndShutdownSessionGuard();
         testDeferredApResumeDisablesStockBootSoftAp();
+        testRemoteStartColdBootEntryGraceAndGuards();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -2388,6 +2389,114 @@ public final class HomeWifiControllerTest {
             }
         } finally {
             deleteRec(root);
+        }
+    }
+
+    private static void testRemoteStartColdBootEntryGraceAndGuards() throws Exception {
+        // 1. Keyfob remote start (delay_mode, doorsClosed=1, doorsLocked=1, ignOn=true, charging=false)
+        //    enters 45s ENTRY_GRACE without immediately exiting on locked doors, restores SoftAP across reboot,
+        //    stays in standby during the 45s window, and hands off to parked policy on ENTRY_GRACE_TIMEOUT.
+        File root = Files.createTempDirectory("hw-remote-start-grace").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.setKeepAwakePolicy("1h", "plugged");
+            store.saveApMode(2);
+            store.saveActiveBootId("boot-prev-rs");
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-rs-1";
+            plat.nowMs = 5000L;
+            plat.softApActive = false;
+            plat.wifiState = WifiPlatform.WIFI_STATE_DISABLED;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot(
+                    "delay_mode", false, true, false, false, 95, false, 1, 1, true);
+
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+            check("Remote start restores Mode 2 SoftAP on cross-boot cleanup",
+                    Integer.valueOf(2), Integer.valueOf(plat.lastRestoredApMode));
+            check("Remote start stays in standby during 45s grace",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+            String log1 = store.flightLog().readPublicTail(65536);
+            checkTrue("Remote start logs ENTRY_GRACE_START with remoteStart=true",
+                    log1.contains("ENTRY_GRACE_START") && log1.contains("remoteStart=true"));
+            checkTrue("Remote start does NOT immediately emit ENTRY_GRACE_RELOCK while locked",
+                    !log1.contains("ENTRY_GRACE_RELOCK"));
+
+            // At +35s still locked with ignOn=true: remains in grace (does not hijack SoftAP)
+            plat.nowMs = 40000L;
+            ctl.tickVehicleAndHealth();
+            check("Remote start still in standby at +35s",
+                    "standby", Json.object(ctl.statusJson()).get("phase"));
+
+            // At +45s: ENTRY_GRACE_TIMEOUT fires and hands off to parked policy
+            plat.nowMs = 50000L;
+            ctl.tickVehicleAndHealth();
+            String log2 = store.flightLog().readPublicTail(65536);
+            checkTrue("Remote start emits ENTRY_GRACE_TIMEOUT after 45s",
+                    log2.contains("ENTRY_GRACE_TIMEOUT"));
+            checkTrue("Remote start hands off out of standby after 45s timeout",
+                    !"standby".equals(Json.object(ctl.statusJson()).get("phase")));
+        } finally {
+            deleteRec(root);
+        }
+
+        // 2. Remote start exits grace immediately when ignOn drops to false while still locked.
+        File root2 = Files.createTempDirectory("hw-remote-start-ign-off").toFile();
+        try {
+            HomeWifiStore store2 = new HomeWifiStore(root2);
+            store2.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store2.setKeepAwakePolicy("1h", "plugged");
+
+            FakeWifiPlatform plat2 = new FakeWifiPlatform();
+            plat2.bootId = "boot-rs-2";
+            plat2.nowMs = 5000L;
+            plat2.vehicle = new WifiPlatform.VehicleSnapshot(
+                    "delay_mode", false, true, false, false, 95, false, 1, 1, true);
+            HomeWifiController ctl2 = new HomeWifiController(store2, plat2);
+            ctl2.start();
+            check("Remote start #2 initially in standby",
+                    "standby", Json.object(ctl2.statusJson()).get("phase"));
+
+            plat2.nowMs = 15000L;
+            plat2.vehicle = new WifiPlatform.VehicleSnapshot(
+                    "delay_mode", false, true, false, false, 95, false, 1, 1, false);
+            ctl2.tickVehicleAndHealth();
+            String logOff = store2.flightLog().readPublicTail(65536);
+            checkTrue("Remote start exits immediately with ENTRY_GRACE_IGN_OFF when ignOn drops",
+                    logOff.contains("ENTRY_GRACE_IGN_OFF"));
+            checkTrue("After ignOn drops, controller leaves standby for parked policy",
+                    !"standby".equals(Json.object(ctl2.statusJson()).get("phase")));
+        } finally {
+            deleteRec(root2);
+        }
+
+        // 3. charging=true and adm (pwrSt=2) do NOT trigger remote-start grace.
+        File root3 = Files.createTempDirectory("hw-remote-start-guards").toFile();
+        try {
+            HomeWifiStore store3 = new HomeWifiStore(root3);
+            store3.upsertOwnerProfile("Home5G", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store3.setKeepAwakePolicy("1h", "plugged");
+
+            FakeWifiPlatform plat3 = new FakeWifiPlatform();
+            plat3.bootId = "boot-rs-3";
+            plat3.nowMs = 5000L;
+            plat3.vehicle = new WifiPlatform.VehicleSnapshot(
+                    "delay_mode", false, true, true, true, 95, false, 1, 1, true);
+            HomeWifiController ctl3 = new HomeWifiController(store3, plat3);
+            ctl3.start();
+            checkTrue("Active charging with ignOn=true does NOT enter ENTRY_GRACE",
+                    !store3.flightLog().readPublicTail(65536).contains("ENTRY_GRACE_START"));
+
+            plat3.nowMs = 15000L;
+            plat3.vehicle = new WifiPlatform.VehicleSnapshot(
+                    "adm", false, true, false, false, 95, false, 1, 1, true);
+            ctl3.tickVehicleAndHealth();
+            checkTrue("ADM (pwrSt=2) with ignOn=true does NOT enter ENTRY_GRACE",
+                    !store3.flightLog().readPublicTail(65536).contains("ENTRY_GRACE_START"));
+        } finally {
+            deleteRec(root3);
         }
     }
 
