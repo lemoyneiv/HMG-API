@@ -45,6 +45,11 @@ public final class HomeWifiController implements WifiPlatform.Events {
     public static final long PAUSED_RETRY_COOLDOWN_MS = 10000L;
     public static final long MID_SESSION_FAST_RETRY_MS = 8000L;
     public static final long SEEN_SAVE_MIN_INTERVAL_MS = 15000L;
+    public static final long DEAD_LINK_PROBE_INTERVAL_MS = 45000L;
+    public static final int DEAD_LINK_PROBE_TIMEOUT_MS = 2000;
+    public static final int DEAD_LINK_FAIL_THRESHOLD = 2;
+    public static final long DEAD_LINK_RECOVER_COOLDOWN_MS = 180000L;
+    public static final int DEAD_LINK_MAX_UNCONFIRMED_RECOVERIES = 1;
 
     static final String TAG_VEHICLE = "vehicle_tick";
     static final String TAG_AP_FALLBACK = "ap_disable_fallback";
@@ -122,6 +127,16 @@ public final class HomeWifiController implements WifiPlatform.Events {
     private boolean adbTcpActive = false;
     private String activeAdbIp = "";
 
+    // Dead-link / zombie-association gateway probe watchdog (active only while parked & connected)
+    private long lastGwProbeMs = -100000L;
+    private boolean gwProbeInFlight = false;
+    private int gwProbeGeneration = 0;
+    private int gwProbeFailCount = 0;
+    private boolean gwProbeEverSucceededThisSession = false;
+    private int unconfirmedDeadLinkRecoveries = 0;
+    private boolean deadLinkWatchdogPausedThisSession = false;
+    private long lastDeadLinkRecoverMs = -1000000L;
+
     private String lastErrorSsid = "";
     private String lastErrorReason = "";
     private final Set<String> authFailedLower = new HashSet<String>();
@@ -190,6 +205,9 @@ public final class HomeWifiController implements WifiPlatform.Events {
     }
 
     private void tearDownRoutesAndAdb(String reason) {
+        gwProbeGeneration++;
+        gwProbeInFlight = false;
+        gwProbeFailCount = 0;
         if (adbTcpActive) {
             adbTcpActive = false;
             activeAdbIp = "";
@@ -984,6 +1002,11 @@ public final class HomeWifiController implements WifiPlatform.Events {
         connectedGateway = "";
         connectedRssi = 0;
         connectedFreq = 0;
+        lastGwProbeMs = -100000L;
+        gwProbeEverSucceededThisSession = false;
+        unconfirmedDeadLinkRecoveries = 0;
+        deadLinkWatchdogPausedThisSession = false;
+        lastDeadLinkRecoverMs = -1000000L;
 
         store.flightLog().clearSessionActive();
         tearDownRoutesAndAdb("session_end");
@@ -1881,6 +1904,10 @@ public final class HomeWifiController implements WifiPlatform.Events {
                 connectedGateway = gw;
                 connectedRssi = snap.rssiDbm;
                 connectedFreq = resolveFrequency(ssid, snap.freqMhz);
+                gwProbeGeneration++;
+                gwProbeInFlight = false;
+                gwProbeFailCount = 0;
+                lastGwProbeMs = platform.elapsedRealtimeMs();
                 authFailedLower.remove(ssid.toLowerCase(Locale.US));
                 pausedAutoLower.remove(ssid.toLowerCase(Locale.US));
                 if (ssid.equalsIgnoreCase(lastErrorSsid)) {
@@ -2072,7 +2099,99 @@ public final class HomeWifiController implements WifiPlatform.Events {
             connectedFreq = resolveFrequency(connectedSsid, snap.freqMhz);
             detail = buildConnectedDetail();
             store.writePublicStatus("up", connectedRssi, connectedFreq);
+            maybeProbeGateway(connectedSsid, connectedIp, gw);
         }
+    }
+
+    private void maybeProbeGateway(final String ssid, final String ip, final String gw) {
+        if (!sessionActive || !"connected".equals(phase)) return;
+        if (deadLinkWatchdogPausedThisSession) return;
+        if (!HomeWifiRouter.validIpv4(ip) || !HomeWifiRouter.validIpv4(gw)) return;
+        long nowEl = platform.elapsedRealtimeMs();
+        if (gwProbeInFlight) {
+            // Safety guard in case an async probe thread never delivered its callback
+            if ((nowEl - lastGwProbeMs) < (DEAD_LINK_PROBE_INTERVAL_MS * 2L)) {
+                return;
+            }
+            gwProbeInFlight = false;
+        }
+        if ((nowEl - lastGwProbeMs) < DEAD_LINK_PROBE_INTERVAL_MS) return;
+
+        lastGwProbeMs = nowEl;
+        gwProbeInFlight = true;
+        final int gen = gwProbeGeneration;
+        platform.probeGatewayAsync(ip, gw, DEAD_LINK_PROBE_TIMEOUT_MS, new WifiPlatform.ProbeCallback() {
+            @Override
+            public void onProbeResult(boolean reachable) {
+                synchronized (HomeWifiController.this) {
+                    onGatewayProbeResult(gen, ssid, ip, gw, reachable);
+                }
+            }
+        });
+    }
+
+    private void onGatewayProbeResult(int gen, String probedSsid, String probedIp, String probedGw, boolean reachable) {
+        if (gen != gwProbeGeneration || !sessionActive || !"connected".equals(phase)) {
+            return;
+        }
+        gwProbeInFlight = false;
+        if (reachable) {
+            gwProbeFailCount = 0;
+            gwProbeEverSucceededThisSession = true;
+            return;
+        }
+        gwProbeFailCount++;
+        long nowEl = platform.elapsedRealtimeMs();
+        String missOwn = "ssid=\"" + probedSsid + "\" gw=" + probedGw + " fail=" + gwProbeFailCount
+                + "/" + DEAD_LINK_FAIL_THRESHOLD + " rssi=" + connectedRssi + " freq=" + connectedFreq;
+        String missPub = "target=" + redactSsid(probedSsid) + " gw=" + HomeWifiFlightLog.redactIp(probedGw)
+                + " fail=" + gwProbeFailCount + "/" + DEAD_LINK_FAIL_THRESHOLD
+                + " rssi=" + connectedRssi + " freq=" + connectedFreq;
+        recordFlight("GW_PROBE_MISS", missOwn, missPub, false);
+        if (gwProbeFailCount < DEAD_LINK_FAIL_THRESHOLD) {
+            return;
+        }
+        if (!gwProbeEverSucceededThisSession
+                && unconfirmedDeadLinkRecoveries >= DEAD_LINK_MAX_UNCONFIRMED_RECOVERIES) {
+            deadLinkWatchdogPausedThisSession = true;
+            platform.log("Gateway " + probedGw + " never responded to LAN probes; pausing dead-link watchdog for this session");
+            recordFlight("DEAD_LINK_PAUSED",
+                    "ssid=\"" + probedSsid + "\" gw=" + probedGw,
+                    "target=" + redactSsid(probedSsid) + " gw=" + HomeWifiFlightLog.redactIp(probedGw),
+                    false);
+            return;
+        }
+        if ((nowEl - lastDeadLinkRecoverMs) < DEAD_LINK_RECOVER_COOLDOWN_MS) {
+            return;
+        }
+
+        lastDeadLinkRecoverMs = nowEl;
+        if (!gwProbeEverSucceededThisSession) {
+            unconfirmedDeadLinkRecoveries++;
+        }
+        lastMidSessionFastRetryMs = nowEl;
+        String lostSsid = connectedSsid.isEmpty() ? probedSsid : connectedSsid;
+        String recOwn = "ssid=\"" + lostSsid + "\" ip=" + probedIp + " gw=" + probedGw
+                + " rssi=" + connectedRssi + " freq=" + connectedFreq
+                + " everOk=" + gwProbeEverSucceededThisSession;
+        String recPub = "target=" + redactSsid(lostSsid)
+                + " ip=" + HomeWifiFlightLog.redactIp(probedIp)
+                + " gw=" + HomeWifiFlightLog.redactIp(probedGw)
+                + " rssi=" + connectedRssi + " freq=" + connectedFreq
+                + " everOk=" + gwProbeEverSucceededThisSession;
+        platform.log("Home Wi-Fi gateway " + probedGw + " unreachable after " + DEAD_LINK_FAIL_THRESHOLD
+                + " probes (rssi=" + connectedRssi + " dBm, freq=" + connectedFreq + " MHz); forcing reconnect");
+        recordFlight("DEAD_LINK_RECOVER", recOwn, recPub, true);
+        tearDownRoutesAndAdb("dead_link");
+        connectedSsid = "";
+        connectedIp = "";
+        connectedGateway = "";
+        store.writePublicStatus("searching", 0, 0);
+        platform.disconnect();
+        phase = "scanning";
+        startScanLoop();
+        platform.startScan();
+        updateScanningStatus();
     }
 
     private boolean adoptInFlightAssociation(String rawSsid, WifiPlatform.ConnectionSnapshot snap, boolean isReconnect) {

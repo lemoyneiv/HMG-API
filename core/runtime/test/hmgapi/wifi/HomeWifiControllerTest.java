@@ -68,6 +68,7 @@ public final class HomeWifiControllerTest {
         testGraceGatedAdmExitFallbackAndShutdownSessionGuard();
         testDeferredApResumeDisablesStockBootSoftAp();
         testRemoteStartColdBootEntryGraceAndGuards();
+        testDeadLinkGatewayWatchdogAndGuards();
         testRouterWithFakeToolsIfPresent();
 
         if (fails > 0) {
@@ -2500,6 +2501,171 @@ public final class HomeWifiControllerTest {
         }
     }
 
+    private static void testDeadLinkGatewayWatchdogAndGuards() throws Exception {
+        // 1. Real loopback TCP probe: ECONNREFUSED on a closed port proves bidirectional RST -> reachable=true
+        java.net.ServerSocket probeSock = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
+        int closedPort = probeSock.getLocalPort();
+        probeSock.close();
+        checkTrue("HomeWifiRouter.probeGatewayTcp treats loopback ECONNREFUSED (TCP RST) as alive",
+                HomeWifiRouter.probeGatewayTcp("127.0.0.1", "127.0.0.1", closedPort, 500));
+
+        // 2. Full state-machine test: healthy -> single transient miss -> Luna zombie 5GHz 2-miss recovery -> cooldown
+        File root = Files.createTempDirectory("hw-deadlink").toFile();
+        try {
+            HomeWifiStore store = new HomeWifiStore(root);
+            store.upsertOwnerProfile("FartHouse", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store.setKeepAwakePolicy("30m", "plugged");
+            store.setAdbOverWifi(true);
+
+            FakeWifiPlatform plat = new FakeWifiPlatform();
+            plat.bootId = "boot-luna-1";
+            plat.nowMs = 10000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 90, false, 1, 0, true);
+            plat.scanResults.add(new HomeWifiStore.SeenNetwork("FartHouse", "aa:bb:cc:dd:ee:01", 5500, -67, "[WPA2-PSK-CCMP][ESS]"));
+            HomeWifiController ctl = new HomeWifiController(store, plat);
+            ctl.start();
+
+            // Park and connect
+            plat.nowMs = 20000L;
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 90, false, 1, 1, false);
+            ctl.tickVehicleAndHealth();
+            ctl.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            plat.wifiState = WifiPlatform.WIFI_STATE_ENABLED;
+            ctl.onWifiStateChanged(WifiPlatform.WIFI_STATE_ENABLED);
+            int netId = plat.lastEnabledNetId;
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, netId, "FartHouse", "aa:bb:cc:dd:ee:01",
+                    -67, 5500, ipToInt(192, 168, 1, 63), ipToInt(192, 168, 1, 63),
+                    ipToInt(192, 168, 1, 1), ipToInt(255, 255, 255, 0), ipToInt(192, 168, 1, 1), 0);
+            ctl.tickVehicleAndHealth();
+            check("Dead-link test connected to FartHouse", "connected", Json.object(ctl.statusJson()).get("phase"));
+            checkTrue("ADB active while connected", plat.adbEnabled);
+            check("No gateway probe immediately at DHCP_UP", Integer.valueOf(0), Integer.valueOf(plat.gwProbeCalls));
+
+            // +45s: probe #1 succeeds -> everSucceeded=true, stays connected
+            plat.gatewayReachable = true;
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("Probe #1 fired at +45s", Integer.valueOf(1), Integer.valueOf(plat.gwProbeCalls));
+            check("Healthy link stays connected", "connected", Json.object(ctl.statusJson()).get("phase"));
+            check("Zero disconnects on healthy link", Integer.valueOf(0), Integer.valueOf(plat.disconnectCalls));
+
+            // +45s: single transient miss -> GW_PROBE_MISS, still connected; next probe succeeds -> counter resets
+            plat.gatewayReachable = false;
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("Single miss does NOT disconnect", "connected", Json.object(ctl.statusJson()).get("phase"));
+            check("Still zero disconnects after 1 miss", Integer.valueOf(0), Integer.valueOf(plat.disconnectCalls));
+            plat.gatewayReachable = true;
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("Success after single miss keeps link connected", "connected", Json.object(ctl.statusJson()).get("phase"));
+
+            // Now simulate Luna zombie 5GHz wedge: supplicant stays COMPLETED & RSSI stays -67, gateway stops answering
+            plat.gatewayReachable = false;
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("1st consecutive zombie miss stays connected", "connected", Json.object(ctl.statusJson()).get("phase"));
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("2nd consecutive zombie miss triggers DEAD_LINK_RECOVER -> scanning",
+                    "scanning", Json.object(ctl.statusJson()).get("phase"));
+            check("DEAD_LINK_RECOVER called platform.disconnect()", Integer.valueOf(1), Integer.valueOf(plat.disconnectCalls));
+            checkTrue("DEAD_LINK_RECOVER tore down ADB over Wi-Fi", !plat.adbEnabled);
+            String pubLog = store.flightLog().readPublicTail(65536);
+            checkTrue("Flight log recorded GW_PROBE_MISS", pubLog.contains("GW_PROBE_MISS"));
+            checkTrue("Flight log recorded DEAD_LINK_RECOVER", pubLog.contains("DEAD_LINK_RECOVER"));
+
+            // Reconnect immediately and verify 180s cooldown suppresses immediate re-disconnect thrash
+            plat.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, netId, "FartHouse", "aa:bb:cc:dd:ee:02",
+                    -70, 2437, ipToInt(192, 168, 1, 63), ipToInt(192, 168, 1, 63),
+                    ipToInt(192, 168, 1, 1), ipToInt(255, 255, 255, 0), ipToInt(192, 168, 1, 1), 0);
+            plat.nowMs += 5000L;
+            ctl.tickVehicleAndHealth();
+            check("Reconnected cleanly after DEAD_LINK_RECOVER", "connected", Json.object(ctl.statusJson()).get("phase"));
+            plat.gatewayReachable = false;
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            plat.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl.tickVehicleAndHealth();
+            check("Cooldown suppresses second disconnect within 180s", "connected", Json.object(ctl.statusJson()).get("phase"));
+            check("Disconnect count still 1 during cooldown", Integer.valueOf(1), Integer.valueOf(plat.disconnectCalls));
+
+            // Stale async probe callback ignored if car switches on before callback arrives
+            plat.deferGatewayProbe = true;
+            plat.nowMs += HomeWifiController.DEAD_LINK_RECOVER_COOLDOWN_MS;
+            ctl.tickVehicleAndHealth();
+            checkTrue("Deferred gateway probe is queued in-flight", plat.pendingGwProbeCallback != null);
+            plat.vehicle = new WifiPlatform.VehicleSnapshot("on", false, true, false, false, 90, false, 1, 0, true);
+            plat.nowMs += 1000L;
+            ctl.tickVehicleAndHealth();
+            check("Car power-on exited Home Wi-Fi to standby", "standby", Json.object(ctl.statusJson()).get("phase"));
+            int discBeforeStale = plat.disconnectCalls;
+            plat.deliverPendingGatewayProbe(false);
+            check("Stale async probe callback ignored after session exit",
+                    Integer.valueOf(discBeforeStale), Integer.valueOf(plat.disconnectCalls));
+        } finally {
+            deleteRec(root);
+        }
+
+        // 3. Stealth router guard: gateway never responds from second 0 -> 1 recovery, then DEAD_LINK_PAUSED
+        File root2 = Files.createTempDirectory("hw-deadlink-stealth").toFile();
+        try {
+            HomeWifiStore store2 = new HomeWifiStore(root2);
+            store2.upsertOwnerProfile("StealthNet", "secret-pass", true, "[WPA2-PSK-CCMP][ESS]", true);
+            store2.setKeepAwakePolicy("30m", "plugged");
+
+            FakeWifiPlatform plat2 = new FakeWifiPlatform();
+            plat2.bootId = "boot-stealth-1";
+            plat2.nowMs = 10000L;
+            plat2.gatewayReachable = false;
+            plat2.vehicle = new WifiPlatform.VehicleSnapshot("adm", true, true, false, false, 92, false, 1, 1, false);
+            plat2.scanResults.add(new HomeWifiStore.SeenNetwork("StealthNet", "aa:bb:cc:dd:ee:03", 2412, -65, "[WPA2-PSK-CCMP][ESS]"));
+            HomeWifiController ctl2 = new HomeWifiController(store2, plat2);
+            ctl2.start();
+            ctl2.onApStateChanged(WifiPlatform.AP_STATE_DISABLED);
+            plat2.wifiState = WifiPlatform.WIFI_STATE_ENABLED;
+            ctl2.onWifiStateChanged(WifiPlatform.WIFI_STATE_ENABLED);
+            int netId2 = plat2.lastEnabledNetId;
+            plat2.conn = new WifiPlatform.ConnectionSnapshot(
+                    WifiPlatform.SupState.COMPLETED, netId2, "StealthNet", "aa:bb:cc:dd:ee:03",
+                    -65, 2412, ipToInt(10, 0, 0, 50), ipToInt(10, 0, 0, 50),
+                    ipToInt(10, 0, 0, 1), ipToInt(255, 255, 255, 0), ipToInt(10, 0, 0, 1), 0);
+            ctl2.tickVehicleAndHealth();
+            check("Stealth router test connected", "connected", Json.object(ctl2.statusJson()).get("phase"));
+
+            // First 2 failures trigger the single allowed unconfirmed recovery (catches dead-from-second-0 links)
+            plat2.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl2.tickVehicleAndHealth();
+            plat2.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl2.tickVehicleAndHealth();
+            check("Unconfirmed dead-from-start link gets 1 recovery attempt",
+                    Integer.valueOf(1), Integer.valueOf(plat2.disconnectCalls));
+
+            // Reconnect past cooldown; gateway still drops all probes -> pauses watchdog instead of thrashing
+            plat2.nowMs += HomeWifiController.DEAD_LINK_RECOVER_COOLDOWN_MS + 5000L;
+            ctl2.tickVehicleAndHealth();
+            check("StealthNet reconnected", "connected", Json.object(ctl2.statusJson()).get("phase"));
+            plat2.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl2.tickVehicleAndHealth();
+            plat2.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS;
+            ctl2.tickVehicleAndHealth();
+            check("Stealth router stays connected after DEAD_LINK_PAUSED",
+                    "connected", Json.object(ctl2.statusJson()).get("phase"));
+            check("No second disconnect on stealth router", Integer.valueOf(1), Integer.valueOf(plat2.disconnectCalls));
+            checkTrue("Flight log recorded DEAD_LINK_PAUSED",
+                    store2.flightLog().readPublicTail(65536).contains("DEAD_LINK_PAUSED"));
+            int probesAfterPause = plat2.gwProbeCalls;
+            plat2.nowMs += HomeWifiController.DEAD_LINK_PROBE_INTERVAL_MS * 2L;
+            ctl2.tickVehicleAndHealth();
+            check("Zero further probes once DEAD_LINK_PAUSED",
+                    Integer.valueOf(probesAfterPause), Integer.valueOf(plat2.gwProbeCalls));
+        } finally {
+            deleteRec(root2);
+        }
+    }
+
     private static int ipToInt(int a, int b, int c, int d) {
         return (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24);
     }
@@ -2554,10 +2720,20 @@ public final class HomeWifiControllerTest {
         boolean adbEnabled = false;
         String adbIp = "";
         boolean lastAdbDeferTeardown = false;
+        boolean gatewayReachable = true;
+        boolean deferGatewayProbe = false;
+        int gwProbeCalls = 0;
+        ProbeCallback pendingGwProbeCallback = null;
         boolean bootCompleted = true;
         int fastStartCalls = 0;
         String lastFastStartReason = null;
         boolean fastStartMarkerPresent = false;
+
+        void deliverPendingGatewayProbe(boolean reachable) {
+            ProbeCallback cb = pendingGwProbeCallback;
+            pendingGwProbeCallback = null;
+            if (cb != null) cb.onProbeResult(reachable);
+        }
 
         final List<NetEntry> configured = new ArrayList<NetEntry>();
         final Set<Integer> disabledInRamIds = new LinkedHashSet<Integer>();
@@ -2720,6 +2896,16 @@ public final class HomeWifiControllerTest {
             this.adbEnabled = false;
             this.adbIp = "";
             return false;
+        }
+        @Override
+        public void probeGatewayAsync(String localIp, String gatewayIp, int timeoutMs, ProbeCallback callback) {
+            gwProbeCalls++;
+            if (callback == null) return;
+            if (deferGatewayProbe) {
+                pendingGwProbeCallback = callback;
+            } else {
+                callback.onProbeResult(gatewayReachable);
+            }
         }
         @Override
         public boolean fastStartProjectionStack(String reason) {

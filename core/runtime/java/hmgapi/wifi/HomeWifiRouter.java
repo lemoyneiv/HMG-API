@@ -1,11 +1,17 @@
 package hmgapi.wifi;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
+import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -732,6 +738,10 @@ public final class HomeWifiRouter {
     }
 
     private static ProcResult runBounded(String... cmd) {
+        return runBounded(EXEC_TIMEOUT_MS, cmd);
+    }
+
+    private static ProcResult runBounded(long timeoutMs, String... cmd) {
         Process p = null;
         try {
             p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
@@ -754,7 +764,7 @@ public final class HomeWifiRouter {
             reader.setDaemon(true);
             reader.start();
 
-            long deadline = System.currentTimeMillis() + EXEC_TIMEOUT_MS;
+            long deadline = System.currentTimeMillis() + Math.max(250L, timeoutMs);
             Integer exitCode = null;
             while (System.currentTimeMillis() < deadline) {
                 try {
@@ -776,6 +786,50 @@ public final class HomeWifiRouter {
                 try { p.destroy(); } catch (Exception ignored) {}
             }
             return new ProcResult(-1, "");
+        }
+    }
+
+    /**
+     * Probes bidirectional LAN reachability from {@code localIp} to {@code gatewayIp} over
+     * {@code wlan0} (source-bound to {@code localIp} so kernel policy rule {@code 904} routes via
+     * table {@code 95}). Tries a single ICMP echo first, then falls back to a source-bound TCP
+     * connect to port 53 (DNS) where either a SYN-ACK or a TCP RST ({@code ECONNREFUSED}) proves
+     * the gateway replied over the RF link. Fails open ({@code true}) when either address is
+     * missing or invalid.
+     */
+    public static boolean probeGateway(String localIp, String gatewayIp, int timeoutMs) {
+        if (!validIpv4(localIp) || !validIpv4(gatewayIp)) {
+            return true;
+        }
+        int clampedMs = Math.max(500, Math.min(5000, timeoutMs));
+        int waitSec = Math.max(1, (clampedMs + 999) / 1000);
+        String pingBin = new File("/system/bin/ping").isFile() ? "/system/bin/ping" : "ping";
+        ProcResult r = runBounded(clampedMs + 800L, pingBin, "-c", "1", "-W", String.valueOf(waitSec),
+                "-I", localIp, gatewayIp);
+        if (r.code == 0) {
+            return true;
+        }
+        return probeGatewayTcp(localIp, gatewayIp, 53, clampedMs);
+    }
+
+    static boolean probeGatewayTcp(String localIp, String gatewayIp, int port, int timeoutMs) {
+        Socket s = null;
+        try {
+            s = new Socket();
+            s.bind(new InetSocketAddress(InetAddress.getByName(localIp), 0));
+            s.connect(new InetSocketAddress(InetAddress.getByName(gatewayIp), port), timeoutMs);
+            return true;
+        } catch (ConnectException ce) {
+            String m = ce.getMessage();
+            String low = m == null ? "" : m.toLowerCase(Locale.US);
+            // ECONNREFUSED means the gateway received our SYN and returned a live TCP RST over wlan0
+            return !low.contains("unreachable") && !low.contains("no route");
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (s != null) {
+                try { s.close(); } catch (Exception ignored) {}
+            }
         }
     }
 

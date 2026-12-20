@@ -2246,6 +2246,32 @@ public final class AndroidWifiPlatform implements WifiPlatform {
     }
 
     @Override
+    public void probeGatewayAsync(final String localIp, final String gatewayIp, final int timeoutMs,
+                                  final ProbeCallback callback) {
+        if (callback == null) return;
+        Thread t = new Thread("hmgapi-gw-probe") {
+            @Override
+            public void run() {
+                boolean ok = true;
+                try {
+                    ok = HomeWifiRouter.probeGateway(localIp, gatewayIp, timeoutMs);
+                } catch (Throwable ignored) {
+                    ok = true; // fail-open on unexpected internal error
+                }
+                final boolean reachable = ok;
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        callback.onProbeResult(reachable);
+                    }
+                });
+            }
+        };
+        t.setDaemon(true);
+        t.start();
+    }
+
+    @Override
     public boolean fastStartProjectionStack(String reason) {
         if (!"1".equals(getSystemProp("sys.boot_completed"))) {
             return false;

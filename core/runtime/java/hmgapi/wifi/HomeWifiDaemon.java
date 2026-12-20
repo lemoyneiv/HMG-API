@@ -420,6 +420,9 @@ public final class HomeWifiDaemon {
         @Override public boolean routeUp(String ip, String gateway, String dns1, String dns2) { return false; }
         @Override public void routeDown() {}
         @Override public boolean setAdbOverWifi(boolean enable, String wlanIp, boolean deferTeardown) { return false; }
+        @Override public void probeGatewayAsync(String localIp, String gatewayIp, int timeoutMs, ProbeCallback callback) {
+            if (callback != null) callback.onProbeResult(true);
+        }
         @Override public boolean fastStartProjectionStack(String reason) { return false; }
         @Override public void clearProjectionFastStart() {}
         @Override public void scheduleDelayed(String tag, long delayMs, Runnable task) {}

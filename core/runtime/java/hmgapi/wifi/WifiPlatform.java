@@ -314,6 +314,17 @@ public interface WifiPlatform {
     void routeDown();
     boolean setAdbOverWifi(boolean enable, String wlanIp, boolean deferTeardown);
 
+    interface ProbeCallback {
+        void onProbeResult(boolean reachable);
+    }
+
+    /**
+     * Asynchronously probes bidirectional LAN reachability from {@code localIp} to
+     * {@code gatewayIp} off the controller lock, invoking {@code callback} on the platform
+     * handler thread once complete.
+     */
+    void probeGatewayAsync(String localIp, String gatewayIp, int timeoutMs, ProbeCallback callback);
+
     boolean fastStartProjectionStack(String reason);
     void clearProjectionFastStart();
 
