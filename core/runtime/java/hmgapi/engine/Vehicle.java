@@ -124,7 +124,7 @@ public final class Vehicle {
         cmd(m, "ambient_light", "color <rrggbb>|brightness <0-10>|release|owner_change release|keep", "one mod at a time (the first to ask holds it until it releases or is turned off); the owner's light is put back on release, including a change made in the car's menu meanwhile (owner_change release: such a change ends the hold instead); the owner's switch block_ambient_light keeps every mod off it; 10 changes a second at most");
         cmd(m, "guide_lines", "on|off|restore", "the state before the first change comes back when the mod restores, releases or is turned off");
         cmd(m, "rear_camera", "take|release", "one mod at a time (coordination: the car's reverse view always comes first); free again when the mod is turned off");
-        cmd(m, "startup_notice", "dismiss", "only if the owner allowed it (HMG-API app, or hmgapid allow startup_notice on); gear in P; once per start; skips the notice the driver is meant to accept");
+        cmd(m, "startup_notice", "dismiss", "only if the owner allowed it (HMG-API app, or hmgapid allow startup_notice on); once per start; skips the notice the driver is meant to accept");
         COMMANDS = Collections.unmodifiableMap(m);
     }
 

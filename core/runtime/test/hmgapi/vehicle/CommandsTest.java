@@ -366,9 +366,8 @@ public final class CommandsTest {
         check("startup notice: off unless the owner allowed it", "refused: the owner hasn't allowed it (HMG-API settings: startup notice)", c.handle("f82", "startup_notice", new String[] { "dismiss" }));
         car.allowed = true;
         car.park = false;
-        check("... only in P", "refused: the car isn't in P", c.handle("f82", "startup_notice", new String[] { "dismiss" }));
+        check("... allowed even after quick shift out of P", "ok startup notice dismissed", c.handle("f82", "startup_notice", new String[] { "dismiss" }));
         car.park = true;
-        check("... allowed", "ok startup notice dismissed", c.handle("f82", "startup_notice", new String[] { "dismiss" }));
         check("... once per start", "refused: once per start", c.handle("f82", "startup_notice", new String[] { "dismiss" }));
         check("... the car got one call", "notice hidden", calls(car));
         check("rear camera: the first mod takes it", true, c.handle("cam", "rear_camera", new String[] { "take" }).startsWith("ok rear camera is yours"));

@@ -331,7 +331,6 @@ final class Commands {
             if (!"dismiss".equals(a0)) return "refused: startup_notice dismiss";
             if (!car.noticeAllowed()) return "refused: the owner hasn't allowed it (HMG-API settings: startup notice)";
             if (noticeDone) return "refused: once per start";
-            if (!car.park()) return "refused: the car isn't in P";
             noticeDone = true;
             car.hideStartupNotice();
             return "ok startup notice dismissed";

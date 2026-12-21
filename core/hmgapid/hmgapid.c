@@ -1705,7 +1705,7 @@ static void svc_tick(void)
     int i;
     if (now == last) return;
     last = now;
-    if (!android_up && now - last_android_check >= 5) {
+    if (!android_up && now - last_android_check >= 1) {
         char v[16];
         char *a[] = { GETPROP, "sys.boot_completed", 0 };
         last_android_check = now;

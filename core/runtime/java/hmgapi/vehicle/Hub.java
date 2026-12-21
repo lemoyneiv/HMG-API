@@ -916,12 +916,11 @@ public final class Hub {
             Thread t = new Thread("startup-notice-confirm") {
                 @Override
                 public void run() {
-                    long[] gaps = { 150, 250, 400, 700, 1100 };
+                    long[] gaps = { 150, 250, 400, 700, 1100, 1500 };
                     for (long g : gaps) {
                         pause(g);
                         if (noticeGen.get() != gen) return;
                         try {
-                            if (!park()) return;
                             CarServices.run(get("factory"), "framework.FactoryService.hideConsentScreen");
                         } catch (Throwable ignored) {}
                     }
