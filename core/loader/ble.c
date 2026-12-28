@@ -99,6 +99,17 @@ typedef void *(*gki_getbuf_fn)(u2 size);
 typedef void  (*gki_freebuf_fn)(void *p_buf);
 typedef u1    (*gki_send_msg_fn)(u1 task_id, u1 mbox, void *msg);
 
+/* Broadcom BTE / AOSP 4.4 Bluedroid tBTM_VERSION_INFO (natural 2-byte alignment, sizeof == 10) */
+typedef struct {
+    u1 hci_version;
+    u2 hci_revision;
+    u1 lmp_version;
+    u2 manufacturer;
+    u2 lmp_subversion;
+} btm_version_info_t;
+
+typedef u1 (*btm_read_local_version_fn)(btm_version_info_t *p_vers);
+
 /*
  * Both Broadcom BPlus (bplus.default.so, 10-word 0x28 table: dealloc=[6], data_ind=[7])
  * and AOSP 4.4 Bluedroid (7-word 0x1c table: dealloc=[3], data_ind=[4]) pass
@@ -129,13 +140,14 @@ typedef struct {
 #define MAX_TRACKED_LE_HANDLES 8
 #define MAX_CBACKS_WORDS       16
 
-static gki_freebuf_fn           g_GKI_freebuf     = 0;
-static dealloc_cb               g_orig_dealloc    = 0;
-static data_ind_cb              g_orig_data_ind   = 0;
-static void                  ***g_pp_bt_hc_cbacks = 0;
-static void                   **g_orig_cbacks_ptr = 0;
-static void                    *g_my_cbacks[MAX_CBACKS_WORDS];
-static int                      g_data_ind_idx    = -1;
+static gki_freebuf_fn            g_GKI_freebuf          = 0;
+static btm_read_local_version_fn g_BTM_ReadLocalVersion = 0;
+static dealloc_cb                g_orig_dealloc         = 0;
+static data_ind_cb               g_orig_data_ind        = 0;
+static void                   ***g_pp_bt_hc_cbacks      = 0;
+static void                    **g_orig_cbacks_ptr      = 0;
+static void                     *g_my_cbacks[MAX_CBACKS_WORDS];
+static int                       g_data_ind_idx         = -1;
 /*
  * The last original data_ind/dealloc we hooked, never cleared. Bluedroid's HCI receive
  * thread can be inside my_data_ind (it loaded our table before n_bleShutdown swapped the
@@ -400,6 +412,12 @@ static int my_data_ind(void *p_transac, char *p_buf, int buf_len)
         }
 
         if (evt_code == 0x0E || evt_code == 0x0F) {
+            if (evt_code == 0x0E && len >= 6 &&
+                raw[3] == 0x03 && raw[4] == 0x0C && raw[5] == 0x00) {
+                /* Controller reset invalidated all connection handles; clear immediately so
+                   reused Classic handles (HFP/A2DP/PAN) cannot collide before Java processes 0x0E. */
+                clear_le_handles();
+            }
             emit_rx_packet(PKT_TYPE_EVT, raw, len);
             return forward_orig_data_ind(orig_ind, p_transac, p_buf, buf_len);
         }
@@ -644,9 +662,10 @@ int n_bleInit(void *env, void *cls, int tx_read_fd, int rx_write_fd)
         BLE_LOGE("ble: neither bplus.default.so nor bluetooth.default.so mapped");
         return -1;
     }
-    g_GKI_getbuf   = (gki_getbuf_fn)dlsym(h_stack, "GKI_getbuf");
-    g_GKI_freebuf  = (gki_freebuf_fn)dlsym(h_stack, "GKI_freebuf");
-    g_GKI_send_msg = (gki_send_msg_fn)dlsym(h_stack, "GKI_send_msg");
+    g_GKI_getbuf           = (gki_getbuf_fn)dlsym(h_stack, "GKI_getbuf");
+    g_GKI_freebuf          = (gki_freebuf_fn)dlsym(h_stack, "GKI_freebuf");
+    g_GKI_send_msg         = (gki_send_msg_fn)dlsym(h_stack, "GKI_send_msg");
+    g_BTM_ReadLocalVersion = (btm_read_local_version_fn)dlsym(h_stack, "BTM_ReadLocalVersion");
     if (!g_GKI_getbuf || !g_GKI_freebuf || !g_GKI_send_msg) {
         BLE_LOGE("ble: missing GKI symbols");
         return -2;
@@ -728,6 +747,15 @@ int n_bleInit(void *env, void *cls, int tx_read_fd, int rx_write_fd)
 }
 #endif
 
+static int read_cached_local_version(btm_version_info_t *out)
+{
+    if (!g_BTM_ReadLocalVersion || !out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (g_BTM_ReadLocalVersion(out) != 0) return 0;
+    if (out->hci_version == 0 && out->manufacturer == 0) return 0;
+    return 1;
+}
+
 /*
  * handle_op:
  *   -1            keep tracked LE handles unchanged
@@ -755,6 +783,7 @@ int n_bleState(void *env, void *cls, int listening, int handle_op)
 
 int n_bleStat(void *env, void *cls, int which)
 {
+    btm_version_info_t ver;
     (void)env; (void)cls;
     switch (which) {
     case 0: return is_hook_intact();
@@ -766,6 +795,11 @@ int n_bleStat(void *env, void *cls, int which)
     case 6: return count_le_handles();
     case 7: return g_le_track_full;
     case 8: return g_cbacks_words;
+    case 9: return read_cached_local_version(&ver) ? (int)ver.hci_version : -1;
+    case 10: return read_cached_local_version(&ver) ? (int)ver.hci_revision : -1;
+    case 11: return read_cached_local_version(&ver) ? (int)ver.manufacturer : -1;
+    case 12: return read_cached_local_version(&ver) ? (int)ver.lmp_subversion : -1;
+    case 13: return read_cached_local_version(&ver) ? (int)ver.lmp_version : -1;
     default: return -1;
     }
 }
@@ -775,6 +809,7 @@ void n_bleShutdown(void *env, void *cls)
     int old_rx;
     (void)env; (void)cls;
     g_ble_listening = 0;
+    g_BTM_ReadLocalVersion = 0;
     clear_le_handles();
     if (g_pp_bt_hc_cbacks && *g_pp_bt_hc_cbacks == g_my_cbacks && g_orig_cbacks_ptr) {
         *g_pp_bt_hc_cbacks = g_orig_cbacks_ptr;

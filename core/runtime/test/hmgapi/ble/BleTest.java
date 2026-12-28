@@ -340,7 +340,7 @@ public final class BleTest {
 
         check("init: HCI_Read_LE_Host_Support (0x0C6C) read before first session",
                 Integer.valueOf(1), Integer.valueOf(ctl.readLeHostSupportCount.get()));
-        check("init: HCI_Write_LE_Host_Support(1, 1) enabled on active session",
+        check("init: HCI_Write_LE_Host_Support(1, 0) enabled on active session",
                 Boolean.TRUE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
         check("init: HCI_Set_Event_Mask preserves stock Classic bits + enables bit 61",
                 "ffffffffffffbf3d", ctl.lastEventMaskHex);
@@ -454,7 +454,7 @@ public final class BleTest {
         check("live: close reason is MOD_DISABLED", "MOD_DISABLED", battClosedReason.get());
         checkTrue("live: disabled mod's peripheral received HCI_Disconnect",
                 ctl.disconnectHandle41Latch.await(2, TimeUnit.SECONDS));
-        check("live: LE_Host_Support stays (1, 1) while tpms is still open",
+        check("live: LE_Host_Support stays (1, 0) while tpms is still open",
                 Boolean.TRUE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
 
         // Meanwhile, "tpms" stays connected and reads its 128-bit characteristic without interruption
@@ -628,7 +628,7 @@ public final class BleTest {
         checkTrue("bt-on: GATT connection succeeds after adapter restart", ready2.await(3, TimeUnit.SECONDS));
         check("bt-on: controller LE stack re-initialized after restart",
                 Integer.valueOf(2), Integer.valueOf(ctl.initCount.get()));
-        check("bt-on: HCI_Write_LE_Host_Support(1, 1) re-enabled",
+        check("bt-on: HCI_Write_LE_Host_Support(1, 0) re-enabled",
                 Boolean.TRUE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
 
         ble2.close();
@@ -703,10 +703,39 @@ public final class BleTest {
             }
         });
 
+        // Connect a peripheral BEFORE the external HCI_RESET to verify reset clears linksByHandle + native handles
+        final CountDownLatch preResetReady = new CountDownLatch(1);
+        final CountDownLatch resetDiscLatch = new CountDownLatch(1);
+        StreamPair spReset = new StreamPair(16384);
+        startServerWorker(central, spReset, "batt");
+        Ble bleReset = Ble.attach(spReset.clientIn, spReset.clientOut, spReset.clientClose, new Ble.SimpleListener() {
+            @Override
+            public void onGattReady(String mac, int mtu) {
+                preResetReady.countDown();
+            }
+
+            @Override
+            public void onConnectionStateChanged(String mac, boolean connected, int handleOrReason) {
+                if (!connected && handleOrReason == 0x16) resetDiscLatch.countDown();
+            }
+        });
+        bleReset.connectDevice("AA:BB:CC:11:22:33", 0, "fff0");
+        checkTrue("cold-boot: pre-reset LE link established", preResetReady.await(3, TimeUnit.SECONDS));
+        checkTrue("cold-boot: handle 0x0041 tracked before HCI_RESET", ctl.trackedHandles.contains(Integer.valueOf(0x0041)));
+
         // Simulate stock Bluedroid cold-boot HCI_Reset (0x0C03) + HCI_Set_Event_Mask wiping bit 61 & LE Host Support
         ctl.setLeHostSupport(0, 0);
         ctl.lastEventMaskHex = "ffffffffffffbf1d";
         ctl.emitCommandComplete(BleCentral.HCI_RESET, new byte[] { 0x00 });
+        checkTrue("cold-boot: HCI_RESET notifies active link owner of disconnect",
+                resetDiscLatch.await(2, TimeUnit.SECONDS));
+        check("cold-boot: HCI_RESET clears native tracked LE handle table",
+                Integer.valueOf(0), Integer.valueOf(ctl.trackedHandles.size()));
+        checkTrue("cold-boot: HCI_RESET clears linksByHandle in STATUS",
+                central.buildStatusSummary().contains("links=0"));
+        bleReset.close();
+        spReset.closeAll();
+
         ctl.emitCommandComplete(BleCentral.HCI_SET_EVENT_MASK, new byte[] { 0x00 });
 
         for (int i = 0; i < 60 && !ctl.leHostSupportEnabled.get(); i++) {
@@ -716,6 +745,10 @@ public final class BleTest {
                 Boolean.TRUE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
         check("cold-boot: bit 61 (0x3E LE Meta Event) restored after Bluedroid reset",
                 "ffffffffffffbf3d", ctl.lastEventMaskHex);
+        check("cold-boot: BT 4.2 LE event mask clears bit 5 (subevent 0x06 Remote Conn Param Req)",
+                "5f02000000000000", ctl.lastLeEventMaskHex);
+        check("cold-boot: Write_LE_Host_Support sends deprecated Simultaneous_LE_Host=0",
+                "1,0", ctl.leSupportedHost + "," + ctl.simultaneousLeHost);
 
         // Also test onAdapterOn() + 0x0C Command Disallowed healing + addrType 0 -> 1 fallback
         ctl.setLeHostSupport(0, 0);
@@ -738,7 +771,7 @@ public final class BleTest {
     }
 
     // -------------------------------------------------------------------------
-    // 9. Realtek RTL8762 (VEEPEAK) Local GAP/GATT, SMP 0x0006, L2CAP lat=0, & padded ADV
+    // 9. Realtek RTL8762 (VEEPEAK) Local GAP/GATT, SMP 0x0006, L2CAP lat cap, & padded ADV
     // -------------------------------------------------------------------------
     private static void testRealtekVeepeakGattSmpL2capAndPaddedAdv() throws Exception {
         // 9a. Direct unit checks on stateless Local GAP/GATT Server & L2CAP parameter validator
@@ -759,7 +792,7 @@ public final class BleTest {
         checkTrue("l2cap-val: ultra-tight min=8 (<15ms) rejected for A2DP coexistence",
                 !BleGatt.shouldAcceptConnParamUpdate(8, 16, 0, 400));
 
-        // 9b. End-to-end zero-padded ADV_IND + SCAN_RSP merge, reverse GATT probe, SMP 0x0B, LTK 0x05, & lat=20->0 clamp
+        // 9b. End-to-end zero-padded ADV_IND + SCAN_RSP merge, reverse GATT probe, SMP 0x0B, LTK 0x05, & lat cap
         final FakeController ctl = new FakeController();
         final BleCentral central = new BleCentral(ctl);
         final CountDownLatch veepeakAdvLatch = new CountDownLatch(1);
@@ -824,15 +857,25 @@ public final class BleTest {
         checkTrue("rtl8762: reverse GATT query answered on CID 0x0004",
                 ctl.localGattServerRspLatch.await(2, TimeUnit.SECONDS));
 
-        // Peripheral sends Veepeak L2CAP 0x12 with latency=20 -> Central clamps effLatency=0
+        // Peripheral sends Veepeak L2CAP 0x12 with latency=20 -> Central caps effLatency at 4
         ctl.emitPeripheralPdu(0x0041, 0x0005, new byte[] {
             0x12, 0x09, 0x08, 0x00,
             0x10, 0x00, 0x20, 0x00, 0x14, 0x00, (byte) 0xF4, 0x01
         });
         checkTrue("rtl8762: Veepeak L2CAP 0x12 triggers HCI_LE_Connection_Update",
                 ctl.connUpdateLatch.await(2, TimeUnit.SECONDS));
-        check("rtl8762: slave latency=20 clamped to 0 in HCI_LE_Connection_Update",
-                Integer.valueOf(0), Integer.valueOf(ctl.lastConnUpdateLatency.get()));
+        check("rtl8762: slave latency=20 capped at 4 in HCI_LE_Connection_Update",
+                Integer.valueOf(4), Integer.valueOf(ctl.lastConnUpdateLatency.get()));
+
+        // Battery sensor requesting modest latency=2 is honored verbatim
+        ctl.lastConnUpdateLatency.set(-1);
+        ctl.emitPeripheralPdu(0x0041, 0x0005, new byte[] {
+            0x12, 0x0A, 0x08, 0x00,
+            0x18, 0x00, 0x30, 0x00, 0x02, 0x00, (byte) 0x90, 0x01
+        });
+        for (int i = 0; i < 40 && ctl.lastConnUpdateLatency.get() < 0; i++) Thread.sleep(25);
+        check("rtl8762: modest slave latency=2 honored verbatim",
+                Integer.valueOf(2), Integer.valueOf(ctl.lastConnUpdateLatency.get()));
 
         // Write to write-without-response-only char fff3 even when withResponse=true
         ble.writeCharacteristic("AA:BB:CC:11:22:33", "fff3", new byte[] { 'A', 'T', 'Z', '\r' }, true);
@@ -897,7 +940,7 @@ public final class BleTest {
     // 11. Prior LE_Host_Support (0x0C6C) preserved when stock stack already had LE on
     // -------------------------------------------------------------------------
     private static void testPriorLeHostSupportRestoredOnIdle() throws Exception {
-        // 11a. Stock stack started with LE_Host_Support = (1, 0): active session sets (1, 1),
+        // 11a. Stock stack started with LE_Host_Support = (1, 0): active session keeps (1, 0),
         //      and idle teardown restores exact (1, 0) read via 0x0C6C.
         {
             final FakeController ctl = new FakeController();
@@ -908,10 +951,10 @@ public final class BleTest {
             startServerWorker(central, sp, "batt");
             Ble ble = Ble.attach(sp.clientIn, sp.clientOut, sp.clientClose, new Ble.SimpleListener());
 
-            check("prior-le: 0x0C6C read once before writing (1, 1)",
+            check("prior-le: 0x0C6C read once before writing (1, 0)",
                     Integer.valueOf(1), Integer.valueOf(ctl.readLeHostSupportCount.get()));
-            check("prior-le: active session enables (1, 1)",
-                    "1,1", ctl.leSupportedHost + "," + ctl.simultaneousLeHost);
+            check("prior-le: active session enables (1, 0)",
+                    "1,0", ctl.leSupportedHost + "," + ctl.simultaneousLeHost);
 
             ble.close();
             for (int i = 0; i < 60 && ctl.listening.get(); i++) Thread.sleep(25);
@@ -1109,7 +1152,7 @@ public final class BleTest {
     }
 
     // -------------------------------------------------------------------------
-    // 14. Car Report controller identification (HCI 0x1001 + CONTROLLER query)
+    // 14. Car Report controller identification (cached BTM_ReadLocalVersion + CONTROLLER query)
     // -------------------------------------------------------------------------
     private static void testControllerVersionAndCarReportQuery() throws Exception {
         final FakeController ctl = new FakeController();
@@ -1128,7 +1171,7 @@ public final class BleTest {
         }
 
         // Root (Car Report) queries CONTROLLER before any BLE session has opened:
-        // probes 0x1001 + 0x2002 read-only without touching LE_Host_Support or event masks, then detaches
+        // reads cached BTM_ReadLocalVersion + read-only 0x2002 without HCI 0x1001 or touching masks, then detaches
         {
             final QueuePipe c2s = new QueuePipe(1024);
             final QueuePipe s2c = new QueuePipe(1024);
@@ -1140,12 +1183,46 @@ public final class BleTest {
             check("controller: root CONTROLLER query identifies Broadcom chip, firmware, LE buffers, and BPlus stack",
                     "Broadcom (0x000f), BT 5.0, HCI rev 0x0056, LMP subver 0x6606, LE buffers 27x4, stack bplus",
                     br.readLine());
+            check("controller: idle read-only probe never sent HCI 0x1001",
+                    Integer.valueOf(0), Integer.valueOf(ctl.readLocalVersionHciCount.get()));
             check("controller: idle read-only probe never wrote LE_Host_Support",
                     Boolean.FALSE, Boolean.valueOf(ctl.leHostSupportEnabled.get()));
             check("controller: idle read-only probe never changed HCI event mask",
                     "", ctl.lastEventMaskHex);
             check("controller: idle read-only probe detached native transport when done",
                     Boolean.FALSE, Boolean.valueOf(ctl.ready.get()));
+        }
+
+        // Active session init also reads cached BTM_ReadLocalVersion without sending HCI 0x1001
+        {
+            final FakeController ctl2 = new FakeController();
+            final BleCentral central2 = new BleCentral(ctl2);
+            StreamPair sp = new StreamPair(16384);
+            startServerWorker(central2, sp, "batt");
+            Ble ble = Ble.attach(sp.clientIn, sp.clientOut, sp.clientClose, new Ble.SimpleListener());
+            check("controller: active BLE init never sent HCI 0x1001",
+                    Integer.valueOf(0), Integer.valueOf(ctl2.readLocalVersionHciCount.get()));
+            checkTrue("controller: active BLE init cached version from BTM_ReadLocalVersion",
+                    central2.buildStatusSummary().contains("Broadcom (0x000f), BT 5.0, HCI rev 0x0056"));
+            ble.close();
+            for (int i = 0; i < 60 && ctl2.listening.get(); i++) Thread.sleep(25);
+            sp.closeAll();
+        }
+
+        // Early start before Bluedroid finishes reset: all-zero BTM_ReadLocalVersion is treated
+        // as unknown (not cached as mfg 0x0000 / BT 1.0b) and re-read on the next probe.
+        {
+            final FakeController ctlZero = new FakeController();
+            ctlZero.zeroLocalVersion = true;
+            final BleCentral centralZero = new BleCentral(ctlZero);
+            check("controller: early all-zero BTM_ReadLocalVersion returns null (not cached)",
+                    null, centralZero.probeOrGetController());
+            checkTrue("controller: STATUS reports controller=unknown (does not cache all-zero summary)",
+                    centralZero.buildStatusSummary().contains("controller=unknown\n"));
+            ctlZero.zeroLocalVersion = false;
+            check("controller: next probe after Bluedroid reset reads real Broadcom version",
+                    "Broadcom (0x000f), BT 5.0, HCI rev 0x0056, LMP subver 0x6606, LE buffers 27x4, stack bplus",
+                    centralZero.probeOrGetController());
         }
 
         // STATUS summary includes cached controller string
@@ -1437,6 +1514,7 @@ public final class BleTest {
         volatile boolean sharedAclBuffers = false;
         volatile boolean bt40Only = false;
         volatile boolean veepeakRequiresRandomAddr = false;
+        volatile boolean zeroLocalVersion = false;
         volatile String lastEventMaskHex = "";
         volatile String lastLeEventMaskHex = "";
         final AtomicBoolean ready = new AtomicBoolean(false);
@@ -1445,6 +1523,7 @@ public final class BleTest {
         volatile int simultaneousLeHost = 0;
         final AtomicBoolean leHostSupportEnabled = new AtomicBoolean(false);
         final AtomicInteger readLeHostSupportCount = new AtomicInteger(0);
+        final AtomicInteger readLocalVersionHciCount = new AtomicInteger(0);
         final AtomicBoolean leEventMaskCleared = new AtomicBoolean(false);
         final AtomicBoolean rejectNextCreateConnWith0C = new AtomicBoolean(false);
         final AtomicBoolean failDiscoveryReads = new AtomicBoolean(false);
@@ -1574,6 +1653,11 @@ public final class BleTest {
             if (which == STAT_LISTENING) return listening.get() ? 1 : 0;
             if (which == STAT_LE_HANDLES) return trackedHandles.size();
             if (which == STAT_CBACKS_WORDS) return 10;
+            if (which == STAT_VER_HCI) return ready.get() ? (zeroLocalVersion ? 0 : 0x09) : -1;
+            if (which == STAT_VER_HCI_REV) return ready.get() ? (zeroLocalVersion ? 0 : 0x0056) : -1;
+            if (which == STAT_VER_MFG) return ready.get() ? (zeroLocalVersion ? 0 : 0x000F) : -1;
+            if (which == STAT_VER_LMP_SUB) return ready.get() ? (zeroLocalVersion ? 0 : 0x6606) : -1;
+            if (which == STAT_VER_LMP) return ready.get() ? (zeroLocalVersion ? 0 : 0x09) : -1;
             return 0;
         }
 
@@ -1586,6 +1670,9 @@ public final class BleTest {
         }
 
         void emitCommandComplete(int opcode, byte[] returnParams) {
+            if (opcode == BleCentral.HCI_RESET) {
+                liveControllerHandles.clear();
+            }
             byte[] evt = new byte[5 + returnParams.length];
             evt[0] = 0x0E;
             evt[1] = (byte) (3 + returnParams.length);
@@ -1664,6 +1751,7 @@ public final class BleTest {
 
         private void handleCommand(int opcode, byte[] params) {
             if (opcode == BleCentral.HCI_READ_LOCAL_VERSION) {
+                readLocalVersionHciCount.incrementAndGet();
                 emitCommandComplete(opcode, new byte[] {
                     0x00,
                     0x09,

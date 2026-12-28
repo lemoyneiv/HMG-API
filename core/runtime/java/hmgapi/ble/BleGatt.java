@@ -802,7 +802,8 @@ final class BleGatt {
                             return;
                         }
                         int effMaxInt = Math.max(minInt, Math.min(maxInt, 48));
-                        int effLatency = 0; // Clamp peripheral slave latency (e.g. RTL8762 lat=20) to 0 for low-latency GATT RX
+                        // Honor peripheral slave latency up to 4 so battery sensors can sleep while keeping GATT RX responsive
+                        int effLatency = Math.max(0, Math.min(latency, 4));
                         int effTimeout = Math.max(timeout, 400);
                         byte[] acceptRsp = new byte[] {
                             0x13, (byte) identifier, 0x02, 0x00, 0x00, 0x00

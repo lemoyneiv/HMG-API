@@ -6,7 +6,7 @@
 #      and adapter-restart shutdown/restore);
 #   2. BleAuth caller authorization via hmgapid public/services.txt session IDs & UID map,
 #      BleSession non-blocking bounded queue, BleCentral scoped LE_Host_Support & BT off/on
-#      recovery, controller version identification (0x1001), shared ACL buffer guard,
+#      recovery, controller version identification (BTM_ReadLocalVersion), shared ACL buffer guard,
 #      27-byte LE ACL fragmentation/reassembly, live per-mod revocation, and hmgapi.client.Ble;
 #   3. BleGate + BleHooks owner switch gate (settings/allow/ble, off by default): nothing
 #      hooks or touches com.android.bluetooth when the switch is off.

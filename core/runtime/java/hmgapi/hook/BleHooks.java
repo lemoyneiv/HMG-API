@@ -548,7 +548,8 @@ final class BleHooks {
 
         @Override
         public int stat(int which) {
-            return ready ? Bridge.bleStatNative(which) : 0;
+            if (!ready) return which >= STAT_VER_HCI ? -1 : 0;
+            return Bridge.bleStatNative(which);
         }
 
         @Override

@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Coexistence invariants:
  *   - {@link #onPacket} never blocks on client sockets, HCI commands, ATT requests, or
  *     session locks;
- *   - {@code HCI_Write_LE_Host_Support(1, 1)} and the LE event mask are enabled only while
+ *   - {@code HCI_Write_LE_Host_Support(1, 0)} and the LE event mask are enabled only while
  *     at least one BLE session or peripheral link is active, after reading the controller's
  *     prior {@code LE_Host_Support} via {@code 0x0C6C}, and restored to that prior value
  *     as soon as the last session and link close;
@@ -562,10 +562,7 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
     private void initControllerLeStack(BleSession session) throws IOException {
         gatt.configureLeBuffers(0, 0);
 
-        byte[] verRsp = null;
-        if (controllerSummary == null) {
-            verRsp = sendHciCommandSync(HCI_READ_LOCAL_VERSION, new byte[0], 1500);
-        }
+        byte[] verRsp = (controllerSummary == null) ? readLocalVersionFromStack() : null;
 
         // 1. HCI_Read_LE_Host_Support (0x0C6C): record the controller's prior setting once
         //    before enabling LE host support so idle teardown restores what the car had.
@@ -588,15 +585,17 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             throw new IOException("HCI_Set_Event_Mask failed");
         }
 
-        // 3. HCI_Write_LE_Host_Support(LE_Supported_Host=1, Simultaneous_LE_Host=1)
-        byte[] hostRsp = sendHciCommandSync(HCI_WRITE_LE_HOST_SUPPORT, new byte[] { 0x01, 0x01 }, 2000);
+        // 3. HCI_Write_LE_Host_Support(LE_Supported_Host=1, Simultaneous_LE_Host=0;
+        //    Simultaneous_LE_Host is deprecated from BT 4.1 on).
+        byte[] hostRsp = sendHciCommandSync(HCI_WRITE_LE_HOST_SUPPORT, new byte[] { 0x01, 0x00 }, 2000);
         if (hostRsp == null || hostRsp.length < 1 || hostRsp[0] != 0x00) {
             throw new IOException("HCI_Write_LE_Host_Support failed");
         }
 
-        // 4. HCI_LE_Set_Event_Mask: try BT 4.2 mask (subevents 0x01..0x07 + 0x0A) first,
-        //    falling back to BT 4.0 baseline (subevents 0x01..0x05) if rejected by controller.
-        byte[] leMask42 = new byte[] { 0x7F, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+        // 4. HCI_LE_Set_Event_Mask: try BT 4.2 mask (0x25F: subevents 0x01..0x05, 0x07, 0x0A — bit 5 /
+        //    subevent 0x06 Remote Connection Parameter Request left off so BT 4.1+ peripherals fall back
+        //    to L2CAP 0x12), falling back to BT 4.0 baseline (0x01F: subevents 0x01..0x05) if rejected.
+        byte[] leMask42 = new byte[] { 0x5F, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
         byte[] maskRsp = sendHciCommandSync(HCI_LE_SET_EVENT_MASK, leMask42, 2000);
         if (maskRsp == null || maskRsp.length == 0 || maskRsp[0] != 0x00) {
             byte[] leMask40 = new byte[] { 0x1F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
@@ -630,8 +629,31 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
     }
 
     /**
-     * Returns the cached Bluetooth controller version, or queries read-only HCI 0x1001 + 0x2002
-     * once (without changing event masks or LE_Host_Support) and detaches if idle.
+     * Reads the Bluetooth stack's cached local version (via {@code BTM_ReadLocalVersion})
+     * without issuing HCI 0x1001, whose completion would re-trigger Bluedroid's post-reset init.
+     */
+    private byte[] readLocalVersionFromStack() {
+        int hciVer = transport.stat(BleTransport.STAT_VER_HCI);
+        int hciRev = transport.stat(BleTransport.STAT_VER_HCI_REV);
+        int mfg = transport.stat(BleTransport.STAT_VER_MFG);
+        int lmpSub = transport.stat(BleTransport.STAT_VER_LMP_SUB);
+        if (hciVer < 0 || hciRev < 0 || mfg < 0 || lmpSub < 0) return null;
+        if (hciVer == 0 && mfg == 0) return null;
+        int lmpVer = transport.stat(BleTransport.STAT_VER_LMP);
+        if (lmpVer < 0) lmpVer = hciVer;
+        return new byte[] {
+            0x00,
+            (byte) (hciVer & 0xFF),
+            (byte) (hciRev & 0xFF), (byte) ((hciRev >> 8) & 0xFF),
+            (byte) (lmpVer & 0xFF),
+            (byte) (mfg & 0xFF), (byte) ((mfg >> 8) & 0xFF),
+            (byte) (lmpSub & 0xFF), (byte) ((lmpSub >> 8) & 0xFF)
+        };
+    }
+
+    /**
+     * Returns the cached Bluetooth controller version, or reads BTM_ReadLocalVersion + read-only
+     * HCI 0x2002 once (without changing event masks or LE_Host_Support) and detaches if idle.
      */
     public String probeOrGetController() {
         String cur = controllerSummary;
@@ -641,8 +663,8 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
             boolean wasReady = transport.isReady();
             try {
                 if (!transport.ensureReady(this)) return null;
+                byte[] verRsp = readLocalVersionFromStack();
                 transport.setListening(true);
-                byte[] verRsp = sendHciCommandSync(HCI_READ_LOCAL_VERSION, new byte[0], 1500);
                 byte[] bufRsp = sendHciCommandSync(HCI_LE_READ_BUFFER_SIZE, new byte[0], 1500);
                 int pktLen = -1, totalPkts = -1;
                 if (bufRsp != null && bufRsp.length >= 4 && bufRsp[0] == 0x00) {
@@ -735,14 +757,17 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
         byte[] hostParams = (restoreHost != null && restoreHost.length >= 2)
                 ? new byte[] { restoreHost[0], restoreHost[1] }
                 : new byte[] { 0x00, 0x00 };
+        boolean priorLeOn = (hostParams[0] & 0xFF) != 0;
         try {
-            sendHciCommandSync(HCI_LE_SET_EVENT_MASK, new byte[8], 1500);
+            if (!priorLeOn) {
+                sendHciCommandSync(HCI_LE_SET_EVENT_MASK, new byte[8], 1500);
+            }
             sendHciCommandSync(HCI_WRITE_LE_HOST_SUPPORT, hostParams, 1500);
-            byte[] classicEvtMask = new byte[] {
+            byte[] idleEvtMask = new byte[] {
                 (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF,
-                (byte) 0xFF, (byte) 0xFF, (byte) 0xBF, (byte) 0x1D
+                (byte) 0xFF, (byte) 0xFF, (byte) 0xBF, (byte) (priorLeOn ? 0x3D : 0x1D)
             };
-            sendHciCommandSync(HCI_SET_EVENT_MASK, classicEvtMask, 1500);
+            sendHciCommandSync(HCI_SET_EVENT_MASK, idleEvtMask, 1500);
             info("LE host support restored to idle ("
                     + (hostParams[0] & 0xFF) + ", " + (hostParams[1] & 0xFF) + ")");
         } catch (IOException e) {
@@ -1574,9 +1599,22 @@ public final class BleCentral implements BleTransport.Receiver, BleGatt.HciComma
                     || opcode == HCI_SET_EVENT_MASK
                     || opcode == HCI_WRITE_LE_HOST_SUPPORT
                     || opcode == HCI_LE_SET_EVENT_MASK) {
-                if (opcode == HCI_RESET) {
+                if (opcode == HCI_RESET && evt[5] == 0x00) {
                     hardwareScanEnabled = false;
                     pausedScanForConnect = false;
+                    transport.clearHandles();
+                    gatt.configureLeBuffers(0, 0);
+                    for (Integer h : new ArrayList<Integer>(linksByHandle.keySet())) {
+                        handlePeripheralDisconnected(h.intValue(), 0x16);
+                    }
+                    linksByHandle.clear();
+                    linksByMac.clear();
+                    CountDownLatch connLatch = pendingConnectLatch;
+                    if (connLatch != null) {
+                        pendingConnectStatus = 0x16;
+                        pendingConnectResultHandle = -1;
+                        connLatch.countDown();
+                    }
                 }
                 if (opcode == HCI_RESET || opcode == HCI_WRITE_LE_HOST_SUPPORT) {
                     savedLeHostSupport = null;

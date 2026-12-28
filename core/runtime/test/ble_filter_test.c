@@ -61,6 +61,20 @@ static void fake_gki_freebuf(void *p_buf)
     g_gki_freed++;
 }
 
+static int g_fake_ver_fail = 0;
+static int g_fake_ver_zero = 0;
+static u1 fake_btm_read_ver(btm_version_info_t *p)
+{
+    if (g_fake_ver_fail) return 1; /* BTM_DEV_RESET */
+    if (g_fake_ver_zero) return 0; /* pre-reset: leaves zeroed struct */
+    p->hci_version = 8;            /* BT 4.2 */
+    p->hci_revision = 0x11ee;
+    p->lmp_version = 8;
+    p->manufacturer = 0x000f;      /* Broadcom */
+    p->lmp_subversion = 0x420e;
+    return 0;
+}
+
 static int call_ind(hc_bt_hdr_t *b)
 {
     return my_data_ind(b, (char *)(b->data + b->offset), (int)b->len);
@@ -427,6 +441,59 @@ int main(void)
         n_bleShutdown(0, 0);
         check_true("native: final shutdown restores PROT_READ BPlus pointer", p_cbacks == bplus_ro);
         free(b);
+    }
+
+    /* 11. Cached BTM_ReadLocalVersion via n_bleStat(9..13) + HCI_RESET handle clearing */
+    {
+        check_int("native: tBTM_VERSION_INFO ABI size is 10 bytes", 10, (int)sizeof(btm_version_info_t));
+
+        g_BTM_ReadLocalVersion = 0;
+        check_int("native: missing BTM_ReadLocalVersion returns -1", -1, n_bleStat(0, 0, 9));
+
+        g_BTM_ReadLocalVersion = fake_btm_read_ver;
+        g_fake_ver_fail = 1;
+        check_int("native: BTM_ReadLocalVersion error returns -1", -1, n_bleStat(0, 0, 11));
+
+        g_fake_ver_fail = 0;
+        g_fake_ver_zero = 1;
+        check_int("native: BTM_ReadLocalVersion all-zero hci_version returns -1", -1, n_bleStat(0, 0, 9));
+        check_int("native: BTM_ReadLocalVersion all-zero manufacturer returns -1", -1, n_bleStat(0, 0, 11));
+
+        g_fake_ver_zero = 0;
+        check_int("native: BTM_ReadLocalVersion hci_version", 8, n_bleStat(0, 0, 9));
+        check_int("native: BTM_ReadLocalVersion hci_revision", 0x11ee, n_bleStat(0, 0, 10));
+        check_int("native: BTM_ReadLocalVersion manufacturer", 0x000f, n_bleStat(0, 0, 11));
+        check_int("native: BTM_ReadLocalVersion lmp_subversion", 0x420e, n_bleStat(0, 0, 12));
+        check_int("native: BTM_ReadLocalVersion lmp_version", 8, n_bleStat(0, 0, 13));
+        g_BTM_ReadLocalVersion = 0;
+
+        /* HCI_RESET (0x0C03) Command Complete clears g_le_handles synchronously so reused Classic handle forwards */
+        {
+            const u1 reset_cc[] = { 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x00 };
+            const u1 classic_acl[] = { 0x41, 0x20, 0x04, 0x00, 0xAA, 0xBB, 0xCC, 0xDD };
+            hc_bt_hdr_t *b_rst = mk_pkt(MSG_HC_TO_STACK_HCI_EVT, reset_cc, (int)sizeof reset_cc);
+            hc_bt_hdr_t *b_acl = mk_pkt(MSG_HC_TO_STACK_HCI_ACL, classic_acl, (int)sizeof classic_acl);
+
+            p_cbacks = bplus_ro;
+            g_rx_write_fd = pfd[1];
+            check_int("native: hook for HCI_RESET handle-clear test", 0, install_cbacks_hook(&p_cbacks));
+            n_bleState(0, 0, 1, 0x0041);
+            check_int("native: LE handle 0x0041 tracked before HCI_RESET", 1, n_bleStat(0, 0, 6));
+
+            g_forwarded = 0;
+            call_ind(b_rst);
+            check_int("native: HCI_RESET 0x0E forwarded to Bluedroid", 1, g_forwarded);
+            check_int("native: HCI_RESET clears native LE handle table immediately", 0, n_bleStat(0, 0, 6));
+            (void)read_pipe_frame(pfd[0], &rx_type, rx_buf, (int)sizeof rx_buf);
+
+            g_forwarded = 0;
+            call_ind(b_acl);
+            check_int("native: reused handle 0x0041 ACL forwards to Classic after HCI_RESET", 1, g_forwarded);
+
+            n_bleShutdown(0, 0);
+            free(b_rst);
+            free(b_acl);
+        }
     }
 
     check_int("native: 3-arg data_ind and 2-arg dealloc received exact ABI args", 0, g_bad_args);
